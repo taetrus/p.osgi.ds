@@ -1,5 +1,10 @@
 #!/bin/bash
 
+# "sh run.sh": the script needs bash (PIPESTATUS).
+if [ -z "$BASH_VERSION" ]; then
+    exec bash "$0" "$@"
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # Detect if we're inside a product directory (plugins/ sits next to us)
@@ -52,8 +57,8 @@ in_use() {
 # Keeps the newest 5 files of earlier starts and each open file, and makes the file of this start.
 # Only the owner can read the file. The subshell keeps the umask of the caller for Java.
 new_log_file() (
-    umask 077
     mkdir -p "$LOG_DIR" && cd "$LOG_DIR" || exit 1
+    umask 077
     ls | grep -E '^console-[0-9]{8}-[0-9]{6}\.log$' | sort -r | tail -n +6 | while read -r old; do in_use "$old" || rm -f "$old"; done
     : >> "$1"
 )

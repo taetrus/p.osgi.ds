@@ -103,7 +103,7 @@ mkfifo "$BOX/in"
 exec 8> "$BOX/in"
 for i in 1 2 3 4 5 6 7 8 9 10; do grep -q 'PROMPT>' "$BOX/out" 2>/dev/null && break; sleep 0.3; done
 grep -q 'PROMPT>' "$BOX/out" && content | grep -q 'PROMPT>' && EARLY=1 || EARLY=0
-echo hello >&8
+( echo hello >&8 ) 2>/dev/null # in a subshell: without a reader, SIGPIPE ends only the subshell
 exec 8>&-
 wait
 check typed_input '[ $EARLY = 1 ] && grep -q "GOT\[hello\]" "$BOX/out" && content | grep -q "GOT\[hello\]" && [ "$(cat "$BOX/code")" = 7 ]'
