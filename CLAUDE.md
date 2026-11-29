@@ -52,8 +52,8 @@ in the root. All documentation follows ASD-STE100 Simplified Technical English. 
 | `docs/adding-tests-to-a-tycho-project.md` | How to apply the two-tier test layout to a different Tycho/PDE project (parent pom XML, steps for each bundle, troubleshooting by error message) |
 | `docs/pde-to-tycho-migration.md` | How to migrate an Eclipse PDE workspace to Tycho with `tools/pde2tycho` (or by hand). Troubleshooting by error message. |
 | `docs/claude-automation-recommendations.md` | Recommended Claude Code automations (hooks, subagents, skills, MCP servers) for this repository |
-| `docs/superpowers/specs/` | Design specs written before implementation: ECF remote services, spike multi-frame grid, Mockito in the test suites, two-tier test layout migration, pde2tycho |
-| `docs/superpowers/plans/` | Implementation plans: Swing chatbot bundle, fat JAR, pde2tycho |
+| `docs/superpowers/specs/` | Design specs written before implementation: ECF remote services, spike multi-frame grid, Mockito in the test suites, two-tier test layout migration, pde2tycho, console log file |
+| `docs/superpowers/plans/` | Implementation plans: Swing chatbot bundle, fat JAR, pde2tycho, console log file |
 | `.claude/skills/pde2tycho/` | Project skill: migrate a PDE workspace to Tycho with `tools/pde2tycho` |
 
 ## Build Commands
@@ -146,10 +146,11 @@ To apply the layout to a different project: `docs/adding-tests-to-a-tycho-projec
   rule on `main` requires the 4 CI jobs (`build`, `docs`, `pde2tycho-windows`, `windows-docs`) to pass before a merge.
   The rule needs no review, blocks force pushes and deletion of `main`, and also applies to admins.
 - CI: `.github/workflows/build.yml` runs on each pull request to `main` and each push to `main`, on Temurin 21:
-  1. `build` (Linux): `./mvnw --batch-mode --no-transfer-progress clean verify`, then `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`
+  1. `build` (Linux): `./mvnw --batch-mode --no-transfer-progress clean verify`, then `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`,
+     then `bash distribution/scripts_test/run_sh_test.sh`
   2. `docs` (Linux): `tools/doccheck/check-docs.sh`
   3. `pde2tycho-windows`: the pde2tycho tests with `.\mvnw.cmd`
-  4. `windows-docs`: passes when the 4 parallel `windows-docs-phase` jobs passed. They run 21 Windows commands of the docs,
+  4. `windows-docs`: passes when the 4 parallel `windows-docs-phase` jobs passed. They run 21 Windows commands of the docs and 2 checks of the console log file,
      as the docs show them (`.github/verify-windows/verify.ps1`).
      The script finds each command by the text of its doc line. When you change such a line, change its anchor too.
      When you add a check, change `expected` of its phase in the workflow.
@@ -203,6 +204,11 @@ export OPENROUTER_API_KEY=your_key_here
     -Dopenrouter.embeddings.model=intfloat/multilingual-e5-large \
     -Drag.docs.dir=/path/to/your/documents
 ```
+
+**Console log file:** `run.sh` and `run.bat` keep the console output of each run in `logs/console-<yyyyMMdd-HHmmss>.log`
+in the product directory (the newest 5 old files stay). `CONSOLE_LOG_DIR` sets a different directory. `CONSOLE_LOG=off`
+starts without the file. `./mvnw clean` deletes the default directory. On Windows, `console-tee.ps1` writes the file.
+Details: `docs/running.md`.
 
 **Or run from the built product directory:**
 

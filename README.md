@@ -103,7 +103,7 @@ For more detail, see [`docs/build.md`](docs/build.md).
    distribution\scripts\run.bat
    ```
 
-   The clock window and the chatbot window open.
+   The clock window and the chatbot window open. The script keeps the console output in a file (see [`docs/running.md`](docs/running.md#console-log-file)).
 
 4. Open the services:
    - WebConsole: http://localhost:8080/system/console (user `admin`, password `admin`)
