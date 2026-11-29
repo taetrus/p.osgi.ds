@@ -85,6 +85,37 @@ check cannot_write '[ "$(grep -c "^WARNING: cannot write the console log in $LOG
 new_case owner_only; start
 check owner_only '[ "$(count)" = 1 ] && [ "$(mode "$LOGS/$(logs)")" = 600 ] && grep -qx "UMASK\[$(umask)\]" "$BOX/out"'
 
+# The mode of a new directory follows the umask of the caller. Only the file is private.
+new_case directory_mode; ( umask 022; export CONSOLE_LOG_DIR="$BOX/a/b"; start )
+check directory_mode '[ "$(count "$BOX/a/b")" = 1 ] && [ "$(mode "$BOX/a")" = 755 ] && [ "$(mode "$BOX/a/b")" = 755 ]'
+
+# Typed input reaches Java, and a prompt without a line end shows before the input comes.
+new_case typed_input
+cat > "$BOX/bin/java" <<'JAVA'
+#!/bin/bash
+printf 'PROMPT>'
+read -r line
+echo "GOT[$line]"
+exit 7
+JAVA
+mkfifo "$BOX/in"
+( PATH="$BOX/bin:$PATH" bash "$PRODUCT/run.sh" < "$BOX/in" > "$BOX/out" 2> "$BOX/err"; echo $? > "$BOX/code" ) &
+exec 8> "$BOX/in"
+for i in 1 2 3 4 5 6 7 8 9 10; do grep -q 'PROMPT>' "$BOX/out" 2>/dev/null && break; sleep 0.3; done
+grep -q 'PROMPT>' "$BOX/out" && content | grep -q 'PROMPT>' && EARLY=1 || EARLY=0
+( echo hello >&8 ) 2>/dev/null # in a subshell: without a reader, SIGPIPE ends only the subshell
+exec 8>&-
+wait
+check typed_input '[ $EARLY = 1 ] && grep -q "GOT\[hello\]" "$BOX/out" && content | grep -q "GOT\[hello\]" && [ "$(cat "$BOX/code")" = 7 ]'
+
+# "sh run.sh" with a sh that is not bash, for example on Debian and Ubuntu.
+if command -v dash > /dev/null; then
+    new_case other_shell
+    PATH="$BOX/bin:$PATH" dash "$PRODUCT/run.sh" "-Da=b c" > "$BOX/out" 2> "$BOX/err" < /dev/null
+    CODE=$?
+    check other_shell '[ $CODE = 7 ] && grep -qx "ARG\[-Da=b c\]" "$BOX/out" && content | grep -qx OUT && ! grep -qi "bad substitution" "$BOX/err"'
+fi
+
 # A signal to the whole process group (a service stop, a closed terminal, Ctrl+\ for a thread dump)
 # must not stop tee before Java ends. The fake java prints a last line after the signal.
 for sig in TERM HUP QUIT; do

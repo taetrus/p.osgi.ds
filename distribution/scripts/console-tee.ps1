@@ -1,6 +1,7 @@
 # Copies its input to the console and to the console log file. run.bat uses it, because cmd.exe
 # has no tee. It copies bytes, so a prompt without a line end shows immediately.
-# -Prepare: deletes the old files, makes the new file and prints its name. An error gives no name.
+# -Prepare: deletes the old files, makes the new file and prints its name and a unique ID.
+# An error gives no output.
 # run.bat gives the paths in CONSOLE_TEE_DIR and CONSOLE_TEE_FILE.
 param([switch]$Prepare)
 $ErrorActionPreference = 'Stop'
@@ -58,4 +59,4 @@ Get-ChildItem -LiteralPath $dir |
     ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
 $name = 'console-' + (Get-Date).ToString('yyyyMMdd-HHmmss', [Globalization.CultureInfo]::InvariantCulture) + '.log'
 (New-Object IO.FileStream((Join-Path $dir $name), [IO.FileMode]::Append, [IO.FileAccess]::Write, [IO.FileShare]::ReadWrite)).Dispose()
-Write-Output $name
+Write-Output ($name + ' ' + [Guid]::NewGuid().ToString('N'))
