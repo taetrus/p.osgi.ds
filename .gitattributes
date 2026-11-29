@@ -8,6 +8,9 @@
 # Force CRLF for Windows batch files
 *.bat text eol=crlf
 
+# PowerShell script of the Windows product
+console-tee.ps1 text eol=crlf
+
 # Maven Wrapper scripts
 mvnw text eol=lf
 *.cmd text eol=crlf

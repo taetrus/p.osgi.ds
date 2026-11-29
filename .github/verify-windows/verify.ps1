@@ -60,6 +60,7 @@ switch ($Phase) {
         }
         Write-Result 'V25-console-log-file' 'literal' 'cmd' $okF "console log file: $(if ($file) { $file.Name } else { 'none' })"
         Stop-AllJava
+        Invoke-Doc -Id 'V26-run-bat-test' -Literal '& "$env:GITHUB_WORKSPACE\distribution\scripts_test\run_bat_test.ps1"' -Shell powershell -Expect 'ALL PASS' -NotExpect 'FAIL' -TimeoutSec 300 | Out-Null
         $ws = 'C:\ws-fixture'
         New-Item -ItemType Directory -Force "$ws\.metadata\.plugins\org.eclipse.core.resources\.projects\com.kk.pde.ds.api" | Out-Null
         Copy-Item -Recurse -Force "$Repo\com.kk.pde.ds.api" "$ws\com.kk.pde.ds.api"
