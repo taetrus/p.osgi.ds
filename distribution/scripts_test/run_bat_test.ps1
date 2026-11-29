@@ -58,6 +58,7 @@ function Check([string]$Name, [bool]$Ok) {
 $p = New-Case 'writes'; Start-Bat $p; $l = Get-Logs "$p\logs"
 $t = if ($l.Count) { @(Get-Content -LiteralPath $l[0].FullName) } else { @() }
 Check 'writes_out_and_err' ($l.Count -eq 1 -and $t -contains 'OUT' -and $t -contains 'ERR' -and $out -contains 'OUT' -and $out -contains 'ERR')
+Check 'no_unset_variable_in_arguments' ($out -contains 'ARG[-jar]' -and -not ($out -match '^ARG\[!'))
 Check 'keeps_exit_code' ($l.Count -eq 1 -and $code -eq 7)
 
 $p = New-Case 'args'; Start-Bat $p '"-Da=b c" "-Dq=x & y" "-Dr=100 % z"'
@@ -96,7 +97,7 @@ foreach ($cp in 437, 65001, 932) {
     chcp.com $cp | Out-Null; Start-Bat $p
     $flag = @($out | Where-Object { $_ -match '^ARG\[-Dstdout\.encoding=' }) -join ''
     $want = switch ($cp) { 437 { 'ARG[-Dstdout.encoding=cp437]' } 65001 { 'ARG[-Dstdout.encoding=UTF-8]' } 932 { '' } }
-    Check "code_page_$cp ($flag)" ($flag -eq $want)
+    Check "code_page_$cp ($flag)" ($flag -eq $want -and $out -contains 'ARG[-jar]' -and -not ($out -match '^ARG\[!'))
 }
 chcp.com 437 | Out-Null
 
@@ -108,10 +109,11 @@ $tees = 1..2 | ForEach-Object {
     [Diagnostics.Process]::Start($psi)
 }
 Start-Sleep 6
-1..50 | ForEach-Object { $tees[0].StandardInput.WriteLine("A$_"); $tees[0].StandardInput.Flush(); $tees[1].StandardInput.WriteLine("B$_"); $tees[1].StandardInput.Flush(); Start-Sleep -Milliseconds 20 }
-$tees | ForEach-Object { $_.StandardInput.Close(); $_.WaitForExit() }
+1..50 | ForEach-Object { foreach ($k in 0, 1) { $b = [Text.Encoding]::ASCII.GetBytes("$('AB'[$k])$_`r`n"); $s = $tees[$k].StandardInput.BaseStream; $s.Write($b, 0, $b.Length); $s.Flush() }; Start-Sleep -Milliseconds 20 }
+$tees | ForEach-Object { $_.StandardInput.BaseStream.Close(); $_.WaitForExit() }
 $lines = @(Get-Content -LiteralPath $env:CONSOLE_TEE_FILE)
 Check "two_writers ($($lines.Count) lines)" (@($lines | Where-Object { $_ -match '^A\d+$' }).Count -eq 50 -and @($lines | Where-Object { $_ -match '^B\d+$' }).Count -eq 50)
+if ($lines.Count -ne 100 -or ($lines -notmatch '^[AB]\d+$')) { "  other lines: $(@($lines -notmatch '^[AB]\d+$' | Select-Object -First 5) -join ' | ')" }
 
 $p = New-Case 'cannot'; New-Item -ItemType File "$p\logs" | Out-Null; Start-Bat $p
 Check 'cannot_write' (@($err | Where-Object { $_.Trim() -eq "WARNING: cannot write the console log in $p\logs" }).Count -eq 1 -and $out -contains 'OUT' -and $code -eq 7)

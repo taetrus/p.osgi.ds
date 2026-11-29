@@ -65,9 +65,10 @@ rem A pipe gives the exit code of its last command. The temporary file keeps the
 rem The inner cmd replaces each variable after it parsed the line. Thus a character such as ")" in an
 rem argument has no special meaning. Here the replacement is off, so the inner cmd gets the names.
 set "CODE_FILE=%TEMP%\console-tee-%RANDOM%%RANDOM%.tmp"
-set RUN_ARGS=%*
+rem RUN_ARGS is never empty: cmd keeps the text of a name that has no value.
+set RUN_ARGS=%CHARSET_FLAGS% %OFFLINE_XML% %*
 setlocal disabledelayedexpansion
-cmd /d /s /v:on /c "java !CHARSET_FLAGS! !OFFLINE_XML! !RUN_ARGS! -jar "!OSGI_JAR!" -configuration configuration -console -consoleLog 2>&1 & >"!CODE_FILE!" echo !errorlevel!" | %TEE%
+cmd /d /s /v:on /c "java !RUN_ARGS! -jar "!OSGI_JAR!" -configuration configuration -console -consoleLog 2>&1 & >"!CODE_FILE!" echo !errorlevel!" | %TEE%
 set "JAVA_CODE=1"
 if exist "%CODE_FILE%" (
     set /p JAVA_CODE=<"%CODE_FILE%"
