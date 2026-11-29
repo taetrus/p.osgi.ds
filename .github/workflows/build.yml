@@ -81,11 +81,9 @@ jobs:
         run: |
           Add-Content -Path C:\Windows\System32\drivers\etc\hosts -Value "`r`n127.0.0.1 openrouter.ai`r`n::1 openrouter.ai"
 
-      # Not "package": distribution/pom.xml copies logback.xml into the product in the phase
-      # "verify". Without it, the product logs at DEBUG level and the terminal stream never ends.
       - name: Build the product that the runtime phase starts
         if: matrix.phase == 'runtime'
-        run: .\mvnw.cmd --batch-mode --no-transfer-progress clean verify -DskipTests
+        run: .\mvnw.cmd --batch-mode --no-transfer-progress clean package -DskipTests
 
       - name: Run the checks
         continue-on-error: true

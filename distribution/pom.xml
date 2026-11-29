@@ -43,7 +43,9 @@
 				<executions>
 					<execution>
 						<id>fix-config-ini</id>
-						<phase>verify</phase>
+						<!-- Same phase as materialize-products, which the plugin order runs first.
+						     Thus "package" already makes a complete product. -->
+						<phase>package</phase>
 						<goals>
 							<goal>run</goal>
 						</goals>

@@ -89,7 +89,7 @@ name selects the tier:
 - `*Test` is tier 1. A plain JVM runs it through maven-surefire (phase `test`).
 - `*IT` is tier 2. A live Equinox runs it through `tycho-surefire:plugin-test` (phase `integration-test`).
 
-There are 135 tier-1 tests and 13 tier-2 tests. The Javadoc of each test class is a short tutorial.
+There are 138 tier-1 tests and 13 tier-2 tests. The Javadoc of each test class is a short tutorial.
 This layout is the reference for a larger Tycho project. Keep it clean and easy to copy.
 
 ```bash
@@ -144,7 +144,7 @@ To apply the layout to a different project: `docs/adding-tests-to-a-tycho-projec
   `test(spike): ...`, `docs(claude): ...`, `chore(serena): ...`.
 - Work goes to `main` through PRs from `feat/*`, `fix/*`, `docs/*`, `ci/*` or `chore/*` branches. A branch protection
   rule on `main` requires the 4 CI jobs (`build`, `docs`, `pde2tycho-windows`, `windows-docs`) to pass before a merge.
-  The rule needs no review, blocks force pushes and deletion of `main`, and does not apply to admins.
+  The rule needs no review, blocks force pushes and deletion of `main`, and also applies to admins.
 - CI: `.github/workflows/build.yml` runs on each pull request to `main` and each push to `main`, on Temurin 21:
   1. `build` (Linux): `./mvnw --batch-mode --no-transfer-progress clean verify`, then `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`
   2. `docs` (Linux): `tools/doccheck/check-docs.sh`
