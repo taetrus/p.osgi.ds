@@ -333,7 +333,7 @@ The ECF and spike scripts, the fat JAR and the manual start (Method 3) make no f
 - **File:** `logs/console-<yyyyMMdd-HHmmss>.log` in the product directory. The script prints the path at the start. On macOS, the product directory is `Eclipse.app/Contents/Eclipse`.
 - **Old files:** each start makes a new file. The newest 5 old files stay, and also each file that a running instance has open. The script deletes the other old files. It does not touch files with a different name form. On macOS the script uses `lsof` to find open files.
 - **Size:** the file of one run has no size limit.
-- **Permissions:** on macOS and Linux, only the owner can read the file.
+- **Permissions:** on macOS and Linux, only the owner can read the file. A new directory gets the usual mode of the caller.
 - **Exit code:** the exit code of the script is the exit code of Java.
 
 Two environment variables control the file:
@@ -365,7 +365,7 @@ Test status on 2026-11-29:
 - The real product ran on macOS. After `kill -9` (exit code 137) and after `Ctrl+C` (exit code 130), the file had the output. No process stayed. With a fake `java`, the file also had the lines after SIGTERM, SIGHUP and SIGQUIT to the process group (macOS and Linux).
 - The real product ran on Windows on the CI runner, with no interactive console.
 - On Windows, `run.bat` ran with a small Java program in place of the product. After `Ctrl+C` and after a forced stop of Java, the file had the output. The console showed `äöü` as `äöü` with code page 437 on Java 8, 17 and 21. See the [design](superpowers/specs/2026-11-29-console-log-file-design.md).
-- Not tested: a full disk, code pages other than 437 in a real console, and a start with `sh run.sh`.
+- Not tested: a full disk, and code pages other than 437 in a real console.
 
 ## Remote debugging
 
