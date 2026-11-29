@@ -61,15 +61,25 @@ end does not show. Thus a new script `console-tee.ps1` copies the bytes from its
 to the file. It flushes after each read. `run.bat` starts it in the pipe. `distribution/pom.xml`
 copies it into the Windows product.
 
-Windows is not tested. The first task of the plan tests these points on the CI runner. If one
-fails, I stop and report.
+A spike on the CI runner (2026-11-29, `windows-latest`, runs 46280472181 and 46281279094, a small Java program
+in place of the product) compared two variants and two ways to copy the bytes:
 
-- The output shows immediately, and a typed command still runs.
-- `Ctrl+C` stops the application, and the file keeps the last lines.
-- The exit code of Java reaches the caller of `run.bat`.
-- Text such as `äöü` stays correct in the console. From Java 18, Java uses a different charset when
-  the output is a pipe. `StdCapture` uses the same charset.
-- The stop procedure of the harness (`Stop-AllJava`) leaves no process that blocks the job.
+| Point | Today, no pipe | Copy loop in script code | Copy loop in C# (`Add-Type`) |
+|---|---|---|---|
+| A prompt shows before the input, and the input reaches Java | Yes | Yes | Yes |
+| Exit code 7 of Java reaches the caller | Yes | Yes | Yes |
+| `Ctrl+C`: the last lines of Java show (3 tries) | 3 of 3 | 0 of 3 | 3 of 3, also in the file |
+| Forced stop of Java: no process stays | Yes | Yes | Yes |
+| `äöü` in the console (code page 437; Java 8, 17, 21) | Correct | Not measured | Wrong. Correct with the flags below |
+
+The variants were P (a pipe, and a temporary file for the exit code) and L (PowerShell starts Java).
+With C#, both gave the results above. Selected: **P with C#**, as the rule of the plan says.
+P also keeps a `^` in an argument. Today's `run.bat` and L lose it. Both lose no other tested character,
+but today's `run.bat` and L also lose a `!`.
+
+In a pipe, Java uses the Windows charset and not the code page of the console. Thus `run.bat` reads the code page
+with `chcp` and gives it to Java (`stdout.encoding`, `stderr.encoding`, `sun.stdout.encoding`,
+`sun.stderr.encoding`), before the arguments of the user. The file then has the code page of the console too.
 
 ## Known effects
 
