@@ -449,7 +449,7 @@ Windows other than headless Chrome, and a runtime with no Gogo.
 ## Check the terminal on Windows
 
 Use these commands to check the terminal on Windows without a browser. The commands work in
-Windows PowerShell 5.1 and in PowerShell 7. The `windows-docs` CI job runs them in both shells.
+Windows PowerShell 5.1 and in PowerShell 7. The `windows-docs-phase` CI job runs them in both shells.
 
 1. Start the product with `distribution\scripts\run.bat`. See [running.md](running.md).
 2. Open a second PowerShell window.

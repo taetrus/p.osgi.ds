@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
 
+# A new push to a pull request cancels the older run of the same pull request. Each push to main
+# has its own group (run_id), so a run on main is never canceled and never replaced in the queue.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -35,15 +41,29 @@ jobs:
       - name: Check docs (STE lint and links)
         run: tools/doccheck/check-docs.sh
 
-  windows-docs:
+  windows-docs-phase:
     # Runs the Windows commands of the docs (README.md, docs/*.md) on windows-latest, exactly
     # as the docs show them, in cmd.exe, Windows PowerShell 5.1 and pwsh 7. This includes the
     # full reactor build, the tests, a product start and a pde2tycho scan. The harness finds
     # each command by the text of its line (.github/verify-windows/verify.ps1), so a doc change
-    # that moves or edits such a line must update its anchor. Each phase runs even when an
-    # earlier phase fails; the last step fails the job if any check failed.
+    # that moves or edits such a line must update its anchor. Each phase of verify.ps1 has its
+    # own runner, and the phases run at the same time. No phase uses files of a different phase.
+    # "expected" is the number of checks of the phase. Keep it equal to verify.ps1.
+    name: windows-docs (${{ matrix.phase }})
     runs-on: windows-latest
     timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - phase: ps-build
+            expected: 4
+          - phase: tests
+            expected: 7
+          - phase: runtime
+            expected: 8
+          - phase: resume
+            expected: 2
     defaults:
       run:
         shell: pwsh
@@ -61,21 +81,15 @@ jobs:
         run: |
           Add-Content -Path C:\Windows\System32\drivers\etc\hosts -Value "`r`n127.0.0.1 openrouter.ai`r`n::1 openrouter.ai"
 
-      - name: Builds in PowerShell and cmd
-        continue-on-error: true
-        run: .github/verify-windows/verify.ps1 -Phase ps-build
+      # Not "package": distribution/pom.xml copies logback.xml into the product in the phase
+      # "verify". Without it, the product logs at DEBUG level and the terminal stream never ends.
+      - name: Build the product that the runtime phase starts
+        if: matrix.phase == 'runtime'
+        run: .\mvnw.cmd --batch-mode --no-transfer-progress clean verify -DskipTests
 
-      - name: Test commands
+      - name: Run the checks
         continue-on-error: true
-        run: .github/verify-windows/verify.ps1 -Phase tests
-
-      - name: Runtime commands
-        continue-on-error: true
-        run: .github/verify-windows/verify.ps1 -Phase runtime
-
-      - name: Resume from distribution
-        continue-on-error: true
-        run: .github/verify-windows/verify.ps1 -Phase resume
+        run: .github/verify-windows/verify.ps1 -Phase ${{ matrix.phase }}
 
       - name: Summary
         if: always()
@@ -89,16 +103,31 @@ jobs:
           $s | ForEach-Object { '| ' + ($_.Replace('|', '\|') -replace "`t", ' | ') + ' |' } | Out-File $env:GITHUB_STEP_SUMMARY -Append
           $fail = @($s | Where-Object { ($_ -split "`t")[1] -ne 'PASS' })
           if ($fail.Count) { $fail | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
-          # A phase that crashes writes no result; keep this equal to the checks in verify.ps1.
-          $expected = 21
+          # A phase that crashes writes fewer results.
+          $expected = ${{ matrix.expected }}
           if ($s.Count -ne $expected) { Write-Host "::error::$($s.Count) results, expected $expected"; exit 1 }
           Write-Host "All $($s.Count) checks passed."
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windows-docs-logs
+          name: windows-docs-logs-${{ matrix.phase }}
           path: verify-logs/
+
+  windows-docs:
+    # The branch protection of main requires a check with this name. It passes only when all
+    # phases passed. "always()" is necessary: without it, a failed or canceled phase skips this
+    # job, and GitHub counts a skipped required check as passed.
+    needs: windows-docs-phase
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All phases passed
+        env:
+          RESULT: ${{ needs.windows-docs-phase.result }}
+        run: |
+          echo "windows-docs-phase: $RESULT"
+          test "$RESULT" = success
 
   pde2tycho-windows:
     # pde2tycho generates Windows run scripts and reads Windows paths, so its tests
