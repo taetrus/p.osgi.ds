@@ -69,6 +69,13 @@ new_case log_dir; mkdir "$BOX/caller"
 ( cd "$BOX/caller" && export CONSOLE_LOG_DIR="my logs" && start )
 check log_dir '[ "$(count "$BOX/caller/my logs")" = 1 ] && [ ! -e "$LOGS" ]'
 
+# "pkill -f <product-id>" (docs/running.md) must stop Java, not tee. Thus the command line of tee
+# must not contain the product path. The fake java looks at the running processes.
+new_case tee_has_no_path
+sed -i.bak 's#^exit 7$#sleep 1; ps -A -o args= | grep -E "^(/[^ ]*/)?tee -a -i" | sed "s/^/TEE:/"; exit 7#' "$BOX/bin/java"
+start
+check tee_has_no_path 'grep -q "^TEE:.*console-" "$BOX/out" && ! grep -q "^TEE:.*tee_has_no_path/my product" "$BOX/out"'
+
 new_case off; export CONSOLE_LOG=off; start; unset CONSOLE_LOG
 check off '[ ! -e "$LOGS" ] && grep -qx ERR "$BOX/err" && [ $CODE = 7 ]'
 

@@ -66,7 +66,8 @@ if [ "$CONSOLE_LOG" != "off" ]; then
     if new_log_file "$LOG_FILE" 2>/dev/null; then
         echo "Console log file: $LOG_FILE"
         # -i: Ctrl+C does not stop tee before Java ends. The exit code is that of Java.
-        start_java "$@" 2>&1 | tee -a -i "$LOG_FILE"
+        # tee gets a file name without a path: "pkill -f <product-id>" must not find it.
+        start_java "$@" 2>&1 | (cd "$LOG_DIR" && exec tee -a -i "${LOG_FILE##*/}")
         exit "${PIPESTATUS[0]}"
     fi
     echo "WARNING: cannot write the console log in $LOG_DIR" >&2
