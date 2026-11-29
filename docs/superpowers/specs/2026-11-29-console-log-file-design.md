@@ -30,9 +30,9 @@ you can analyze errors after a crash.
 
 1. Each start makes one new file: `logs/console-<yyyyMMdd-HHmmss>.log` in the product directory.
 2. Before the start, the script deletes the oldest files of this name form. The newest 5 stay, plus the new one.
-   A new file for each start needs no rename. Thus a second instance does not touch the open file of the first one.
+   Files that a running instance has open also stay.
 3. The environment variable `CONSOLE_LOG_DIR` sets a different directory. The default directory is in `target/`
-   for a built product, and `./mvnw clean` deletes it.
+   for a built product, and each build of the product deletes it.
 4. `CONSOLE_LOG=off` starts the application as today.
 5. If the script cannot write the file, it prints one warning and starts the application as today.
 6. The exit code of the script stays the exit code of Java.
@@ -42,8 +42,9 @@ These are environment variables, because the scripts send all arguments to the J
 
 ## macOS and Linux
 
-`java ... 2>&1 | tee -i <file>`, then `exit ${PIPESTATUS[0]}`. With `-i`, `Ctrl+C` does not stop
-`tee` before Java ends.
+`java ... 2>&1 | tee -a -i <file>`, then `exit ${PIPESTATUS[0]}`. With `-i`, `Ctrl+C` does not stop
+`tee` before Java ends. `tee` also ignores SIGTERM, SIGHUP and SIGQUIT. It gets a file name without a path, so
+`pkill -f <product-id>` does not find it. The final review added these two points.
 
 A trial on macOS (2026-11-29, main product, on a pseudo terminal) showed:
 
@@ -80,6 +81,11 @@ but today's `run.bat` and L also lose a `!`.
 In a pipe, Java uses the Windows charset and not the code page of the console. Thus `run.bat` reads the code page
 with `chcp` and gives it to Java (`stdout.encoding`, `stderr.encoding`, `sun.stdout.encoding`,
 `sun.stderr.encoding`), before the arguments of the user. The file then has the code page of the console too.
+Java cannot load the charsets 932, 949 and 950 at its start, so these code pages get no flag.
+
+The left side of the pipe is an inner `cmd /v:on`. It replaces the arguments after it parsed the line. A first
+version used a block in parentheses, and a `)` in an argument ended the block. Run 46284551176 repeated the points
+of the table with the real `run.bat`, and all were correct (`Ctrl+C`: 3 of 3). It did not test the product itself.
 
 ## Known effects
 
@@ -91,7 +97,7 @@ with `chcp` and gives it to Java (`stdout.encoding`, `stderr.encoding`, `sun.std
 
 - macOS: the two cases above with the real `run.sh`, plus `CONSOLE_LOG=off`, `CONSOLE_LOG_DIR`, a directory
   without write permission, and 7 starts (6 files stay).
-- Windows: a new check in `.github/verify-windows/verify.ps1`, in the `runtime` phase. The number `expected` changes to 9.
+- Windows: a new check in `.github/verify-windows/verify.ps1`, in the `runtime` phase. The number `expected` changes to 10, because a second check runs `run_bat_test.ps1`.
 - `./mvnw clean verify` and `tools/doccheck/check-docs.sh`.
 
 ## Documents

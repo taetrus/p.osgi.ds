@@ -91,16 +91,6 @@ $open = New-Object IO.FileStream("$p\logs\console-20200101-000000.log", [IO.File
 Start-Bat $p; $open.Dispose()
 Check 'keeps_open_file' ((Test-Path "$p\logs\console-20200101-000000.log") -and -not (Test-Path "$p\logs\console-20200102-000000.log"))
 
-# Java gets the code page of the console. Java cannot load 932, 949 and 950 at its start: no flag.
-$p = New-Case 'cp'
-foreach ($cp in 437, 65001, 932) {
-    chcp.com $cp | Out-Null; Start-Bat $p
-    $flag = @($out | Where-Object { $_ -match '^ARG\[-Dstdout\.encoding=' }) -join ''
-    $want = switch ($cp) { 437 { 'ARG[-Dstdout.encoding=cp437]' } 65001 { 'ARG[-Dstdout.encoding=UTF-8]' } 932 { '' } }
-    Check "code_page_$cp ($flag)" ($flag -eq $want -and $out -contains 'ARG[-jar]' -and -not ($out -match '^ARG\[!'))
-}
-chcp.com 437 | Out-Null
-
 # Two instances that write to the same file at the same time: each line of both must stay.
 $env:CONSOLE_TEE_FILE = "$tmp\console-20200101-000000.log"
 $tees = 1..2 | ForEach-Object {
@@ -120,6 +110,17 @@ Check 'cannot_write' (@($err | Where-Object { $_.Trim() -eq "WARNING: cannot wri
 
 $p = New-Case 'nops'; Start-Bat $p -SearchPath $noPowerShell
 Check 'no_powershell' (@($err | Where-Object { $_ -match '^WARNING: cannot write the console log' }).Count -eq 1 -and $out -contains 'OUT' -and $code -eq 7)
+
+# The last cases, because .NET sends a byte order mark to a child process after chcp 65001.
+# Java gets the code page of the console. Java cannot load 932, 949 and 950 at its start: no flag.
+$p = New-Case 'cp'
+foreach ($cp in 437, 65001, 932) {
+    chcp.com $cp | Out-Null; Start-Bat $p
+    $flag = @($out | Where-Object { $_ -match '^ARG\[-Dstdout\.encoding=' }) -join ''
+    $want = switch ($cp) { 437 { 'ARG[-Dstdout.encoding=cp437]' } 65001 { 'ARG[-Dstdout.encoding=UTF-8]' } 932 { '' } }
+    Check "code_page_$cp ($flag)" ($flag -eq $want -and $out -contains 'ARG[-jar]' -and -not ($out -match '^ARG\[!'))
+}
+chcp.com 437 | Out-Null
 
 Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 if ($script:failed) { exit 1 }
