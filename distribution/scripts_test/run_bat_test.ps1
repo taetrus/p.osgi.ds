@@ -93,6 +93,8 @@ Check 'keeps_open_file' ((Test-Path "$p\logs\console-20200101-000000.log") -and 
 
 # Two instances that write to the same file at the same time: each line of both must stay.
 $env:CONSOLE_TEE_FILE = "$tmp\console-20200101-000000.log"
+# On a UTF-8 console, .NET writes a byte order mark to the input of a child process. ASCII has none.
+[Console]::InputEncoding = [Text.Encoding]::ASCII
 $tees = 1..2 | ForEach-Object {
     $psi = New-Object Diagnostics.ProcessStartInfo 'powershell.exe', "-NoProfile -ExecutionPolicy Bypass -File `"$scripts\console-tee.ps1`""
     $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true
@@ -111,7 +113,6 @@ Check 'cannot_write' (@($err | Where-Object { $_.Trim() -eq "WARNING: cannot wri
 $p = New-Case 'nops'; Start-Bat $p -SearchPath $noPowerShell
 Check 'no_powershell' (@($err | Where-Object { $_ -match '^WARNING: cannot write the console log' }).Count -eq 1 -and $out -contains 'OUT' -and $code -eq 7)
 
-# The last cases, because .NET sends a byte order mark to a child process after chcp 65001.
 # Java gets the code page of the console. Java cannot load 932, 949 and 950 at its start: no flag.
 $p = New-Case 'cp'
 foreach ($cp in 437, 65001, 932) {
