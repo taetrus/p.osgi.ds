@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System;
 using System.IO;
+using System.Security.AccessControl;
 
 public static class ConsoleTee {
     public static void Run(string path) {
@@ -17,7 +18,9 @@ public static class ConsoleTee {
         Stream output = Console.OpenStandardOutput();
         FileStream file = null;
         try {
-            file = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+            // AppendData: Windows puts each write at the end, also with a second writer.
+            // A buffer size of 1 keeps no data back, so a failed write leaves nothing to flush later.
+            file = new FileStream(path, FileMode.Append, FileSystemRights.AppendData, FileShare.ReadWrite, 1, FileOptions.None);
         } catch (Exception e) {
             Console.Error.WriteLine("WARNING: cannot write the console log: " + e.Message);
         }

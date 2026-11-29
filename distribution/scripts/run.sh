@@ -40,13 +40,21 @@ case "$LOG_DIR" in
     *) LOG_DIR="$PWD/$LOG_DIR" ;;
 esac
 
-# Keeps the newest 5 files of earlier starts and makes the file of this start. A new name for each
-# start needs no rename, so a second instance does not touch the open file of the first one.
+# True if a process has the file open: a running instance still writes to it.
+in_use() {
+    if [ -d /proc/self/fd ]; then
+        ls -l /proc/[0-9]*/fd 2>/dev/null | grep -qF -- "-> $(pwd -P)/$1"
+    else
+        lsof -- "$1" >/dev/null 2>&1
+    fi
+}
+
+# Keeps the newest 5 files of earlier starts and each open file, and makes the file of this start.
 # Only the owner can read the file. The subshell keeps the umask of the caller for Java.
 new_log_file() (
     umask 077
     mkdir -p "$LOG_DIR" && cd "$LOG_DIR" || exit 1
-    ls | grep -E '^console-[0-9]{8}-[0-9]{6}\.log$' | sort -r | tail -n +6 | while read -r old; do rm -f "$old"; done
+    ls | grep -E '^console-[0-9]{8}-[0-9]{6}\.log$' | sort -r | tail -n +6 | while read -r old; do in_use "$old" || rm -f "$old"; done
     : >> "$1"
 )
 
@@ -65,9 +73,10 @@ if [ "$CONSOLE_LOG" != "off" ]; then
     LOG_FILE="$LOG_DIR/console-$(date +%Y%m%d-%H%M%S).log"
     if new_log_file "$LOG_FILE" 2>/dev/null; then
         echo "Console log file: $LOG_FILE"
-        # -i: Ctrl+C does not stop tee before Java ends. The exit code is that of Java.
+        # A signal to the process group must not stop tee before Java ends (-i is for Ctrl+C).
         # tee gets a file name without a path: "pkill -f <product-id>" must not find it.
-        start_java "$@" 2>&1 | (cd "$LOG_DIR" && exec tee -a -i "${LOG_FILE##*/}")
+        # The exit code is that of Java.
+        start_java "$@" 2>&1 | (trap '' HUP QUIT TERM; cd "$LOG_DIR" && exec tee -a -i "${LOG_FILE##*/}")
         exit "${PIPESTATUS[0]}"
     fi
     echo "WARNING: cannot write the console log in $LOG_DIR" >&2

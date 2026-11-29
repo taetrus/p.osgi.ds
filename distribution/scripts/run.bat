@@ -35,7 +35,8 @@ rem Airgapped safety: forbid external DTD/schema/stylesheet fetching during XML 
 set "OFFLINE_XML=-Djavax.xml.accessExternalDTD= -Djavax.xml.accessExternalSchema= -Djavax.xml.accessExternalStylesheet="
 rem %* carries caller -D flags (e.g. -Dopenrouter.api.key, -Drag.docs.dir); they must precede
 rem -jar to reach the JVM as system properties. Equinox launcher args stay after the jar.
-if /i "%CONSOLE_LOG%"=="off" goto direct
+rem Without spaces: "set CONSOLE_LOG=off && run.bat" gives a space at the end of the value.
+if defined CONSOLE_LOG if /i "!CONSOLE_LOG: =!"=="off" goto direct
 
 set "TEE=powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\console-tee.ps1""
 set "LOG_NAME="
@@ -55,12 +56,18 @@ if defined CODE_PAGE set "CODE_PAGE=!CODE_PAGE: =!"
 if defined CODE_PAGE set "CODE_PAGE=!CODE_PAGE:.=!"
 if defined CODE_PAGE set "CONSOLE_CHARSET=cp!CODE_PAGE!"
 if "!CODE_PAGE!"=="65001" set "CONSOLE_CHARSET=UTF-8"
+rem Java cannot load these charsets at its start. Its default is better than the fallback.
+for %%C in (932 949 950) do if "!CODE_PAGE!"=="%%C" set "CONSOLE_CHARSET="
 set "CHARSET_FLAGS="
 if defined CONSOLE_CHARSET set "CHARSET_FLAGS=-Dstdout.encoding=!CONSOLE_CHARSET! -Dstderr.encoding=!CONSOLE_CHARSET! -Dsun.stdout.encoding=!CONSOLE_CHARSET! -Dsun.stderr.encoding=!CONSOLE_CHARSET!"
 
 rem A pipe gives the exit code of its last command. The temporary file keeps the exit code of Java.
+rem The inner cmd replaces each variable after it parsed the line. Thus a character such as ")" in an
+rem argument has no special meaning. Here the replacement is off, so the inner cmd gets the names.
 set "CODE_FILE=%TEMP%\console-tee-%RANDOM%%RANDOM%.tmp"
-(java %CHARSET_FLAGS% %OFFLINE_XML% %* -jar "%OSGI_JAR%" -configuration configuration -console -consoleLog 2>&1 & >"%CODE_FILE%" call echo %%^^errorlevel%%) | %TEE%
+set RUN_ARGS=%*
+setlocal disabledelayedexpansion
+cmd /d /s /v:on /c "java !CHARSET_FLAGS! !OFFLINE_XML! !RUN_ARGS! -jar "!OSGI_JAR!" -configuration configuration -console -consoleLog 2>&1 & >"!CODE_FILE!" echo !errorlevel!" | %TEE%
 set "JAVA_CODE=1"
 if exist "%CODE_FILE%" (
     set /p JAVA_CODE=<"%CODE_FILE%"
