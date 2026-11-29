@@ -100,7 +100,7 @@ The job is a matrix of the four phases of `verify.ps1`. Each phase has its own W
 | `runtime` | 8 | The product start, the MCP call, the terminal commands, the pde2tycho scan |
 | `resume` | 2 | The install and the build that continues from `distribution` |
 
-The `runtime` phase first builds the product with `clean verify -DskipTests`. The goal `package` is not sufficient: `distribution/pom.xml` copies `logback.xml`, the run scripts and `settings/` into the product in the phase `verify`. No phase uses files of a different phase. When you add a check to a phase, also change the number `expected` of that phase in the workflow. Each phase uploads its logs as the artifact `windows-docs-logs-<phase>`.
+The `runtime` phase first builds the product with the quick build, `clean package -DskipTests`. No phase uses files of a different phase. When you add a check to a phase, also change the number `expected` of that phase in the workflow. Each phase uploads its logs as the artifact `windows-docs-logs-<phase>`.
 
 The `windows-docs` job runs after the four phases. It passes only when all phases passed. The branch protection rule requires this job and not the phases. The job has `if: always()`. Without it, a failed phase skips the job, and GitHub counts a skipped required check as passed.
 
@@ -117,7 +117,7 @@ The workflow uses the wrapper and not the system `mvn` of the runner. The reason
 
 The wrapper downloads Maven 3.9.16 from Maven Central when `~/.m2/wrapper/dists` does not contain it. With the cache, a job does not download it again. Thus a short Maven Central outage does not stop the job before Maven starts. The cache key is a hash of `.mvn/wrapper/maven-wrapper.properties`. When you change the Maven version in that file, the next run downloads the new version one time.
 
-A branch protection rule on `main` makes 4 of the 5 jobs required. A pull request can merge only when `build`, `docs`, `pde2tycho-windows` and `windows-docs` pass. The rule needs no review. It blocks force pushes to `main` and the deletion of `main`. It does not apply to repository admins. If you rename a job, also change the rule. Otherwise GitHub waits for a check with the old name, and no pull request can merge.
+A branch protection rule on `main` makes 4 of the 5 jobs required. A pull request can merge only when `build`, `docs`, `pde2tycho-windows` and `windows-docs` pass. The rule needs no review. It blocks force pushes to `main` and the deletion of `main`. It also applies to repository admins. If you rename a job, also change the rule. Otherwise GitHub waits for a check with the old name, and no pull request can merge.
 
 ---
 
@@ -173,7 +173,7 @@ The parent POM has 20 modules. It also sets the versions of the test libraries (
 | `tycho-p2-director-plugin` | Materializes the products (no archives). In `distribution/pom.xml` |
 | `maven-antrun-plugin` (3.1.0) | Post-processes the products and makes the main product archives. In `distribution/pom.xml` |
 
-The `maven-antrun-plugin` step runs in the `verify` phase. It does these tasks:
+The `maven-antrun-plugin` step runs in the `package` phase, after the products exist. Thus the quick build (`clean package -DskipTests`) also makes complete products. The step does these tasks:
 
 1. It changes the bundle paths in each `config.ini` from `reference:file:` to `reference:file:../plugins/`. This lets `java -jar` start the product.
 2. It copies `settings/mcp.json`, `logback.xml`, the health check `*.config` files and `run.sh`/`run.bat` into the main product.
@@ -637,7 +637,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 |--------|-------|
 | Maven modules | 20 in the root pom. The reactor has 21 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
 | Application bundles | 17 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 148 in 22 classes across 5 bundles: 135 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Tests | 151 in 22 classes across 5 bundles: 138 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |
 | Health checks | 7 (1 custom and 6 file-based) |

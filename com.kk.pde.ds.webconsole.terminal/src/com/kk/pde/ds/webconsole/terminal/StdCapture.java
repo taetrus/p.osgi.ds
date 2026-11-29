@@ -1,5 +1,6 @@
 package com.kk.pde.ds.webconsole.terminal;
 
+import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.io.UnsupportedEncodingException;
@@ -12,6 +13,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * {@code System.err}, so it cannot call itself.
  */
 public final class StdCapture {
+
+    // Present for a thread whose output must not go to the hub (runWithoutCapture).
+    private static final ThreadLocal<Boolean> PAUSED = new ThreadLocal<Boolean>();
 
     private final OutputHub hub;
     private final long partialFlushMillis;
@@ -73,6 +77,26 @@ public final class StdCapture {
             Thread.currentThread().interrupt();
         }
         flusher = null;
+    }
+
+    /** The body of {@link #runWithoutCapture}. */
+    interface Body {
+        void run() throws IOException;
+    }
+
+    /**
+     * Runs the body. What this thread prints in the body goes to the original stream only, not to
+     * the hub. The other threads are captured as before. The stream of the hub needs this: the
+     * HTTP server can log each write on the thread that writes (Jetty at DEBUG level). With the
+     * capture, each line that goes to a page would make new lines, with no end.
+     */
+    static void runWithoutCapture(Body body) throws IOException {
+        PAUSED.set(Boolean.TRUE);
+        try {
+            body.run();
+        } finally {
+            PAUSED.remove(); // the thread goes back to the pool of the HTTP server
+        }
     }
 
     /** The System.err from before {@link #install()}. */
@@ -156,7 +180,7 @@ public final class StdCapture {
         public void write(byte[] b, int off, int len) {
             original.write(b, off, len);
             LineAssembler a = assembler;
-            if (a == null) {
+            if (a == null || PAUSED.get() != null) {
                 return;
             }
             writes++;

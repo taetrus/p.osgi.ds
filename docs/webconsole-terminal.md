@@ -270,6 +270,23 @@ ends.
 Thus do not stop, update or refresh the Gogo runtime from a Gogo command. Use the Bundles page, or
 restart the application. An `update` or a `refresh` of the Gogo runtime is not tested.
 
+### No feedback loop
+
+The HTTP server can log each write of a response. Jetty does this at `DEBUG` level, on the thread
+that writes. Without protection, each line that goes to a page makes new lines for the page. Thus
+`stream` and `export` run in `StdCapture.runWithoutCapture`. What their thread prints goes to the
+local console only, not to the page. The other threads are captured as before.
+
+Product runs on 2026-11-29 on macOS, with no `logback.xml` (everything at `DEBUG` level):
+
+| Case | Before | After |
+|------|--------|-------|
+| New lines in the local console during a 10-second stream | 2,340,589 | 31,639 |
+| New lines in the buffer from two exports (before: protection on `stream` only) | 64,058, then 205,442 | 288, then 286 |
+
+Some lines of other Jetty threads still go to the buffer at `DEBUG` level. They did not increase
+without end in these runs: a 30-second slow client added 548 lines.
+
 ## Limits
 
 - **The export holds only the last `terminal.scrollback.lines` lines** of the server buffer.

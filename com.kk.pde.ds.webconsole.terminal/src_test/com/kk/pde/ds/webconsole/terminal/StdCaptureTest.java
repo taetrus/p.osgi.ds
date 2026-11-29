@@ -3,8 +3,10 @@ package com.kk.pde.ds.webconsole.terminal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -75,6 +77,37 @@ class StdCaptureTest {
         assertEquals(1, lines.size());
         assertEquals("out", lines.get(0).type);
         assertEquals("hello", lines.get(0).text);
+    }
+
+    /** Only the thread that runs the body is not captured, and only until the body ends. */
+    @Test
+    void runWithoutCapturePausesOnlyItsOwnThread() throws Exception {
+        capture = new StdCapture(hub, 1000);
+        capture.install();
+        Thread other = new Thread(() -> System.out.println("other thread"));
+        try {
+            StdCapture.runWithoutCapture(() -> {
+                System.out.println("paused out");
+                System.err.println("paused err");
+                other.start();
+                try {
+                    other.join(5000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                throw new IOException("the body failed");
+            });
+            fail("the exception of the body must reach the caller");
+        } catch (IOException e) {
+            assertEquals("the body failed", e.getMessage());
+        }
+        System.out.println("after");
+        assertTrue(text(outBytes).contains("paused out"));
+        assertTrue(text(errBytes).contains("paused err"));
+        List<OutputHub.Line> lines = hub.since(0).lines;
+        assertEquals(2, lines.size());
+        assertEquals("other thread", lines.get(0).text);
+        assertEquals("after", lines.get(1).text);
     }
 
     @Test
