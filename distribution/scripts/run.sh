@@ -32,6 +32,24 @@ if [ -z "$OSGI_JAR" ]; then
     exit 1
 fi
 
+# Console log file: CONSOLE_LOG_DIR sets the directory (relative to the directory of the caller).
+# CONSOLE_LOG=off starts without the file.
+LOG_DIR="${CONSOLE_LOG_DIR:-$PRODUCT_DIR/logs}"
+case "$LOG_DIR" in
+    /*) ;;
+    *) LOG_DIR="$PWD/$LOG_DIR" ;;
+esac
+
+# Keeps the newest 5 files of earlier starts and makes the file of this start. A new name for each
+# start needs no rename, so a second instance does not touch the open file of the first one.
+# Only the owner can read the file. The subshell keeps the umask of the caller for Java.
+new_log_file() (
+    umask 077
+    mkdir -p "$LOG_DIR" && cd "$LOG_DIR" || exit 1
+    ls | grep -E '^console-[0-9]{8}-[0-9]{6}\.log$' | sort -r | tail -n +6 | while read -r old; do rm -f "$old"; done
+    : >> "$1"
+)
+
 echo "Starting OSGi framework: $OSGI_JAR"
 cd "$PRODUCT_DIR"
 # Airgapped safety: forbid any external DTD/schema/stylesheet fetching during XML
@@ -39,4 +57,18 @@ cd "$PRODUCT_DIR"
 OFFLINE_XML="-Djavax.xml.accessExternalDTD= -Djavax.xml.accessExternalSchema= -Djavax.xml.accessExternalStylesheet="
 # "$@" carries caller -D flags (e.g. -Dopenrouter.api.key, -Drag.docs.dir); they must precede
 # -jar to reach the JVM as system properties. Equinox launcher args stay after the jar.
-java $OFFLINE_XML "$@" -jar "$OSGI_JAR" -configuration configuration -console -consoleLog
+start_java() {
+    java $OFFLINE_XML "$@" -jar "$OSGI_JAR" -configuration configuration -console -consoleLog
+}
+
+if [ "$CONSOLE_LOG" != "off" ]; then
+    LOG_FILE="$LOG_DIR/console-$(date +%Y%m%d-%H%M%S).log"
+    if new_log_file "$LOG_FILE" 2>/dev/null; then
+        echo "Console log file: $LOG_FILE"
+        # -i: Ctrl+C does not stop tee before Java ends. The exit code is that of Java.
+        start_java "$@" 2>&1 | tee -a -i "$LOG_FILE"
+        exit "${PIPESTATUS[0]}"
+    fi
+    echo "WARNING: cannot write the console log in $LOG_DIR" >&2
+fi
+start_java "$@"

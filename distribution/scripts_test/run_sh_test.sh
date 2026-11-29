@@ -1,0 +1,81 @@
+#!/bin/bash
+# Tests the console log file of run.sh with a fake java. No build and no product is necessary.
+# Run: bash distribution/scripts_test/run_sh_test.sh
+RUN_SH="$(cd "$(dirname "$0")/../scripts" && pwd)/run.sh"
+NAME='^console-[0-9]{8}-[0-9]{6}\.log$'
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+FAILED=0
+unset CONSOLE_LOG CONSOLE_LOG_DIR
+
+# A new product directory (with a space in its name) and a fake java, in a new sandbox.
+new_case() {
+    BOX="$TMP/$1"
+    PRODUCT="$BOX/my product"
+    LOGS="$PRODUCT/logs"
+    mkdir -p "$PRODUCT/plugins" "$BOX/bin"
+    : > "$PRODUCT/plugins/org.eclipse.osgi_1.jar"
+    cp "$RUN_SH" "$PRODUCT/run.sh"
+    cat > "$BOX/bin/java" <<'JAVA'
+#!/bin/bash
+for a in "$@"; do echo "ARG[$a]"; done
+echo OUT
+echo ERR >&2
+echo "UMASK[$(umask)]"
+exit 7
+JAVA
+    chmod +x "$BOX/bin/java"
+}
+
+# Runs the script. Sets CODE, and the files $BOX/out and $BOX/err.
+start() {
+    PATH="$BOX/bin:$PATH" bash "$PRODUCT/run.sh" "$@" > "$BOX/out" 2> "$BOX/err" < /dev/null
+    CODE=$?
+}
+
+check() {
+    if eval "$2"; then
+        echo "PASS $1"
+    else
+        echo "FAIL $1: $2"
+        FAILED=1
+    fi
+}
+
+logs() { ls "${1:-$LOGS}" 2>/dev/null | grep -E "$NAME"; }
+count() { logs "$@" | wc -l | tr -d ' '; }
+content() { cat "$LOGS"/console-*.log 2>/dev/null; }
+mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+
+new_case writes_out_and_err; start
+check writes_out_and_err '[ "$(count)" = 1 ] && content | grep -qx OUT && content | grep -qx ERR && grep -qx OUT "$BOX/out" && grep -qx ERR "$BOX/out"'
+
+new_case keeps_exit_code; start
+check keeps_exit_code '[ $CODE = 7 ] && [ "$(count)" = 1 ]'
+
+new_case keeps_arguments; start "-Da=b c" '-Dq="x"'
+check keeps_arguments '[ "$(grep -E "^ARG\[(-Da|-Dq|-jar)" "$BOX/out" | tr "\n" "|")" = "ARG[-Da=b c]|ARG[-Dq=\"x\"]|ARG[-jar]|" ]'
+
+new_case keeps_five_old_files; mkdir -p "$LOGS"
+for i in 1 2 3 4 5 6 7; do : > "$LOGS/console-2020010$i-000000.log"; done
+: > "$LOGS/console-notes.log"; start
+check keeps_five_old_files '[ "$(count)" = 6 ] && [ -f "$LOGS/console-notes.log" ] && [ ! -e "$LOGS/console-20200102-000000.log" ] && [ -f "$LOGS/console-20200103-000000.log" ]'
+
+new_case same_second
+printf '#!/bin/bash\necho 20260101-120000\n' > "$BOX/bin/date"; chmod +x "$BOX/bin/date"; start; start
+check same_second '[ "$(count)" = 1 ] && [ "$(content | grep -cx OUT)" = 2 ]'
+
+new_case log_dir; mkdir "$BOX/caller"
+( cd "$BOX/caller" && export CONSOLE_LOG_DIR="my logs" && start )
+check log_dir '[ "$(count "$BOX/caller/my logs")" = 1 ] && [ ! -e "$LOGS" ]'
+
+new_case off; export CONSOLE_LOG=off; start; unset CONSOLE_LOG
+check off '[ ! -e "$LOGS" ] && grep -qx ERR "$BOX/err" && [ $CODE = 7 ]'
+
+new_case cannot_write; : > "$LOGS"; start
+check cannot_write '[ "$(grep -c "^WARNING: cannot write the console log in $LOGS\$" "$BOX/err")" = 1 ] && [ "$(wc -l < "$BOX/err" | tr -d " ")" = 2 ] && grep -qx OUT "$BOX/out" && [ $CODE = 7 ]'
+
+new_case owner_only; start
+check owner_only '[ "$(count)" = 1 ] && [ "$(mode "$LOGS/$(logs)")" = 600 ] && grep -qx "UMASK\[$(umask)\]" "$BOX/out"'
+
+exit $FAILED
