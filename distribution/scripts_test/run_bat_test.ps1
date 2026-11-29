@@ -64,6 +64,9 @@ $p = New-Case 'args'; Start-Bat $p '"-Da=b c" "-Dq=x & y" "-Dr=100 % z"'
 $a = @($out | Where-Object { $_ -match '^ARG\[-(Da|Dq|Dr|jar)' }) -join '|'
 Check 'keeps_arguments' ($a -eq 'ARG[-Da=b c]|ARG[-Dq=x & y]|ARG[-Dr=100 % z]|ARG[-jar]')
 
+$p = New-Case 'paren'; Start-Bat $p '-Da=b(c) "-Dq=x^y"'
+Check 'keeps_unquoted_parentheses' ($out -contains 'ARG[-Da=b(c)]' -and $out -contains 'ARG[-Dq=x^y]' -and $code -eq 7)
+
 $p = New-Case 'five'; New-Item -ItemType Directory "$p\logs" | Out-Null
 1..7 | ForEach-Object { New-Item -ItemType File "$p\logs\console-2020010$_-000000.log" | Out-Null }
 New-Item -ItemType File "$p\logs\console-notes.log" | Out-Null
@@ -77,6 +80,38 @@ Check 'log_dir' ((Get-Logs "$tmp\caller\$name").Count -eq 1 -and -not (Test-Path
 
 $p = New-Case 'off'; $env:CONSOLE_LOG = 'off'; Start-Bat $p; $env:CONSOLE_LOG = ''
 Check 'off' (-not (Test-Path "$p\logs") -and $err -contains 'ERR' -and $code -eq 7)
+
+$p = New-Case 'offspace'; $env:CONSOLE_LOG = 'off '; Start-Bat $p; $env:CONSOLE_LOG = ''
+Check 'off_with_space' (-not (Test-Path "$p\logs") -and $code -eq 7)
+
+$p = New-Case 'open'; New-Item -ItemType Directory "$p\logs" | Out-Null
+1..7 | ForEach-Object { New-Item -ItemType File "$p\logs\console-2020010$_-000000.log" | Out-Null }
+$open = New-Object IO.FileStream("$p\logs\console-20200101-000000.log", [IO.FileMode]::Append, [IO.FileAccess]::Write, [IO.FileShare]::ReadWrite)
+Start-Bat $p; $open.Dispose()
+Check 'keeps_open_file' ((Test-Path "$p\logs\console-20200101-000000.log") -and -not (Test-Path "$p\logs\console-20200102-000000.log"))
+
+# Java gets the code page of the console. Java cannot load 932, 949 and 950 at its start: no flag.
+$p = New-Case 'cp'
+foreach ($cp in 437, 65001, 932) {
+    chcp.com $cp | Out-Null; Start-Bat $p
+    $flag = @($out | Where-Object { $_ -match '^ARG\[-Dstdout\.encoding=' }) -join ''
+    $want = switch ($cp) { 437 { 'ARG[-Dstdout.encoding=cp437]' } 65001 { 'ARG[-Dstdout.encoding=UTF-8]' } 932 { '' } }
+    Check "code_page_$cp ($flag)" ($flag -eq $want)
+}
+chcp.com 437 | Out-Null
+
+# Two instances that write to the same file at the same time: each line of both must stay.
+$env:CONSOLE_TEE_FILE = "$tmp\console-20200101-000000.log"
+$tees = 1..2 | ForEach-Object {
+    $psi = New-Object Diagnostics.ProcessStartInfo 'powershell.exe', "-NoProfile -ExecutionPolicy Bypass -File `"$scripts\console-tee.ps1`""
+    $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true
+    [Diagnostics.Process]::Start($psi)
+}
+Start-Sleep 6
+1..50 | ForEach-Object { $tees[0].StandardInput.WriteLine("A$_"); $tees[0].StandardInput.Flush(); $tees[1].StandardInput.WriteLine("B$_"); $tees[1].StandardInput.Flush(); Start-Sleep -Milliseconds 20 }
+$tees | ForEach-Object { $_.StandardInput.Close(); $_.WaitForExit() }
+$lines = @(Get-Content -LiteralPath $env:CONSOLE_TEE_FILE)
+Check "two_writers ($($lines.Count) lines)" (@($lines | Where-Object { $_ -match '^A\d+$' }).Count -eq 50 -and @($lines | Where-Object { $_ -match '^B\d+$' }).Count -eq 50)
 
 $p = New-Case 'cannot'; New-Item -ItemType File "$p\logs" | Out-Null; Start-Bat $p
 Check 'cannot_write' (@($err | Where-Object { $_.Trim() -eq "WARNING: cannot write the console log in $p\logs" }).Count -eq 1 -and $out -contains 'OUT' -and $code -eq 7)

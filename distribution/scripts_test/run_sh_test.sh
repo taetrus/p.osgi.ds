@@ -85,4 +85,36 @@ check cannot_write '[ "$(grep -c "^WARNING: cannot write the console log in $LOG
 new_case owner_only; start
 check owner_only '[ "$(count)" = 1 ] && [ "$(mode "$LOGS/$(logs)")" = 600 ] && grep -qx "UMASK\[$(umask)\]" "$BOX/out"'
 
+# A signal to the whole process group (a service stop, a closed terminal, Ctrl+\ for a thread dump)
+# must not stop tee before Java ends. The fake java prints a last line after the signal.
+for sig in TERM HUP QUIT; do
+    new_case "signal_$sig"
+    cat > "$BOX/bin/java" <<'JAVA'
+#!/bin/bash
+trap 'GOT=1' TERM HUP QUIT
+echo READY
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+    sleep 0.2
+    if [ -n "$GOT" ]; then sleep 1; echo LAST; exit 0; fi
+done
+JAVA
+    set -m
+    start > /dev/null 2>&1 &
+    JOB=$!
+    set +m
+    for i in 1 2 3 4 5 6 7 8 9 10; do content | grep -q READY && break; sleep 0.3; done
+    kill -$sig -- -$JOB
+    sleep 3
+    wait $JOB 2>/dev/null
+    check "signal_$sig" 'content | grep -qx LAST && grep -qx LAST "$BOX/out"'
+done
+
+# The file of a running instance stays, although newer starts make it the oldest one.
+new_case keeps_open_file; mkdir -p "$LOGS"
+for i in 1 2 3 4 5 6 7; do : > "$LOGS/console-2020010$i-000000.log"; done
+exec 9>> "$LOGS/console-20200101-000000.log"
+start
+exec 9>&-
+check keeps_open_file '[ -f "$LOGS/console-20200101-000000.log" ] && [ ! -e "$LOGS/console-20200102-000000.log" ]'
+
 exit $FAILED
