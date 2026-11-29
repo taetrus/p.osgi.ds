@@ -100,7 +100,7 @@ The job is a matrix of the four phases of `verify.ps1`. Each phase has its own W
 | `runtime` | 8 | The product start, the MCP call, the terminal commands, the pde2tycho scan |
 | `resume` | 2 | The install and the build that continues from `distribution` |
 
-The `runtime` phase first builds the product with `clean package -DskipTests`. No phase uses files of a different phase. When you add a check to a phase, also change the number `expected` of that phase in the workflow. Each phase uploads its logs as the artifact `windows-docs-logs-<phase>`.
+The `runtime` phase first builds the product with `clean verify -DskipTests`. The goal `package` is not sufficient: `distribution/pom.xml` copies `logback.xml`, the run scripts and `settings/` into the product in the phase `verify`. No phase uses files of a different phase. When you add a check to a phase, also change the number `expected` of that phase in the workflow. Each phase uploads its logs as the artifact `windows-docs-logs-<phase>`.
 
 The `windows-docs` job runs after the four phases. It passes only when all phases passed. The branch protection rule requires this job and not the phases. The job has `if: always()`. Without it, a failed phase skips the job, and GitHub counts a skipped required check as passed.
 
