@@ -72,7 +72,7 @@ For the test commands, see [testing.md](testing.md).
 
 Maven Tycho builds this Eclipse PDE / OSGi DS project without an IDE. Tycho resolves the target platform from Maven Central. Then it makes a p2 repository and runnable products for each platform.
 
-GitHub Actions runs the workflow on each push to `main` and on each pull request to `main`. The workflow is [.github/workflows/build.yml](../.github/workflows/build.yml). It has four jobs. The `build` job runs on `ubuntu-latest` and has these steps:
+GitHub Actions runs the workflow on each push to `main` and on each pull request to `main`. The workflow is [.github/workflows/build.yml](../.github/workflows/build.yml). It has five jobs. The `build` job runs on `ubuntu-latest` and has these steps:
 
 1. Set up JDK 21 (Temurin) with `actions/setup-java@v6` and `cache: maven`. This step restores two caches: the Maven repository (`~/.m2/repository`) and the Maven distribution of the wrapper (`~/.m2/wrapper/dists`). The other jobs use the same step.
 2. Run `./mvnw --batch-mode --no-transfer-progress clean verify`.
@@ -80,7 +80,7 @@ GitHub Actions runs the workflow on each push to `main` and on each pull request
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
 
-The `windows-docs` job runs the Windows commands of the docs on `windows-latest`. It runs each command exactly as the doc shows it, in `cmd.exe`, Windows PowerShell 5.1 and PowerShell 7. The job has 21 checks:
+The `windows-docs-phase` job runs the Windows commands of the docs on `windows-latest`. It runs each command exactly as the doc shows it, in `cmd.exe`, Windows PowerShell 5.1 and PowerShell 7. The job has 21 checks:
 
 - The full build with `.\mvnw.cmd` and `mvnw.cmd`, the fat JAR, and a build without tests.
 - The single-test commands of [testing.md](testing.md), in each shell.
@@ -90,6 +90,21 @@ The `windows-docs` job runs the Windows commands of the docs on `windows-latest`
 
 The harness script `.github/verify-windows/verify.ps1` finds each command by the text of its line in the doc. If you change such a line, change the anchor in the script too.
 If an anchor finds no line, or more than one line, the check fails. If one check fails, the job fails. The job summary shows a table of all results.
+
+The job is a matrix of the four phases of `verify.ps1`. Each phase has its own Windows runner, and the phases run at the same time:
+
+| Phase | Checks | Content |
+|-------|--------|---------|
+| `ps-build` | 4 | The full build in two shells, the fat JAR, the build without tests |
+| `tests` | 7 | The single-test commands |
+| `runtime` | 8 | The product start, the MCP call, the terminal commands, the pde2tycho scan |
+| `resume` | 2 | The install and the build that continues from `distribution` |
+
+The `runtime` phase first builds the product with `clean package -DskipTests`. No phase uses files of a different phase. When you add a check to a phase, also change the number `expected` of that phase in the workflow. Each phase uploads its logs as the artifact `windows-docs-logs-<phase>`.
+
+The `windows-docs` job runs after the four phases. It passes only when all phases passed. The branch protection rule requires this job and not the phases. The job has `if: always()`. Without it, a failed phase skips the job, and GitHub counts a skipped required check as passed.
+
+A new push to a pull request cancels the older run of the same pull request (`concurrency` in the workflow). A run on `main` is never canceled this way.
 
 The `docs` job runs on `ubuntu-latest`. It runs [tools/doccheck/check-docs.sh](../tools/doccheck/check-docs.sh). The script does two checks:
 
@@ -102,7 +117,7 @@ The workflow uses the wrapper and not the system `mvn` of the runner. The reason
 
 The wrapper downloads Maven 3.9.16 from Maven Central when `~/.m2/wrapper/dists` does not contain it. With the cache, a job does not download it again. Thus a short Maven Central outage does not stop the job before Maven starts. The cache key is a hash of `.mvn/wrapper/maven-wrapper.properties`. When you change the Maven version in that file, the next run downloads the new version one time.
 
-A branch protection rule on `main` makes the 4 jobs required. A pull request can merge only when `build`, `docs`, `pde2tycho-windows` and `windows-docs` pass. The rule needs no review. It blocks force pushes to `main` and the deletion of `main`. It does not apply to repository admins. If you rename a job, also change the rule. Otherwise GitHub waits for a check with the old name, and no pull request can merge.
+A branch protection rule on `main` makes 4 of the 5 jobs required. A pull request can merge only when `build`, `docs`, `pde2tycho-windows` and `windows-docs` pass. The rule needs no review. It blocks force pushes to `main` and the deletion of `main`. It does not apply to repository admins. If you rename a job, also change the rule. Otherwise GitHub waits for a check with the old name, and no pull request can merge.
 
 ---
 
@@ -384,8 +399,8 @@ p.osgi.ds/
 ├── pom.xml                           # Parent POM (Tycho build, 20 modules)
 ├── mvnw, mvnw.cmd                    # Maven Wrapper (use these, not the system mvn)
 ├── .mvn/wrapper/                     # Wrapper config (pins Maven 3.9.16)
-├── .github/workflows/build.yml       # CI: 4 jobs on Temurin 21 (see Continuous integration)
-├── .github/verify-windows/           # Harness of the windows-docs job
+├── .github/workflows/build.yml       # CI: 5 jobs on Temurin 21 (see Continuous integration)
+├── .github/verify-windows/           # Harness of the windows-docs-phase job
 ├── .github/pull_request_template.md  # PR description, with the documentation checklist
 ├── CLAUDE.md                         # IDE guidance
 ├── README.md                         # Project overview
@@ -564,7 +579,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | `*/pom.xml` | Module-specific POMs |
 | `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties` | Maven Wrapper (Maven 3.9.16) |
 | `.github/workflows/build.yml` | CI workflow |
-| `.github/verify-windows/verify.ps1`, `lib.ps1` | Harness of the `windows-docs` job: the Windows commands of the docs and their anchors |
+| `.github/verify-windows/verify.ps1`, `lib.ps1` | Harness of the `windows-docs-phase` job: the Windows commands of the docs and their anchors |
 | `.github/pull_request_template.md` | PR description template, with the documentation checklist |
 | `com.kk.pde.ds.target/*.target` | Target platform definition |
 
