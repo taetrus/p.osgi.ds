@@ -24,10 +24,57 @@ if not defined OSGI_JAR (
     exit /b 1
 )
 
+rem Console log file: CONSOLE_LOG_DIR sets the directory (relative to the directory of the caller).
+rem CONSOLE_LOG=off starts without the file.
+set "CONSOLE_TEE_DIR=!PRODUCT_DIR!\logs"
+if defined CONSOLE_LOG_DIR for %%A in ("%CONSOLE_LOG_DIR%") do set "CONSOLE_TEE_DIR=%%~fA"
+
 echo Starting OSGi framework: %OSGI_JAR%
 cd /d "!PRODUCT_DIR!"
 rem Airgapped safety: forbid external DTD/schema/stylesheet fetching during XML parsing.
 set "OFFLINE_XML=-Djavax.xml.accessExternalDTD= -Djavax.xml.accessExternalSchema= -Djavax.xml.accessExternalStylesheet="
 rem %* carries caller -D flags (e.g. -Dopenrouter.api.key, -Drag.docs.dir); they must precede
 rem -jar to reach the JVM as system properties. Equinox launcher args stay after the jar.
+rem Without spaces: "set CONSOLE_LOG=off && run.bat" gives a space at the end of the value.
+if defined CONSOLE_LOG if /i "!CONSOLE_LOG: =!"=="off" goto direct
+
+set "TEE=powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\console-tee.ps1""
+set "LOG_NAME="
+for /f "delims=" %%N in ('%TEE% -Prepare 2^>nul ^<nul') do set "LOG_NAME=%%N"
+if not defined LOG_NAME (
+    echo WARNING: cannot write the console log in !CONSOLE_TEE_DIR! 1>&2
+    goto direct
+)
+set "CONSOLE_TEE_FILE=!CONSOLE_TEE_DIR!\!LOG_NAME!"
+echo Console log file: !CONSOLE_TEE_FILE!
+
+rem In a pipe, Java does not use the code page of the console. Give it to Java.
+set "CODE_PAGE="
+set "CONSOLE_CHARSET="
+for /f "tokens=2 delims=:" %%C in ('chcp') do set "CODE_PAGE=%%C"
+if defined CODE_PAGE set "CODE_PAGE=!CODE_PAGE: =!"
+if defined CODE_PAGE set "CODE_PAGE=!CODE_PAGE:.=!"
+if defined CODE_PAGE set "CONSOLE_CHARSET=cp!CODE_PAGE!"
+if "!CODE_PAGE!"=="65001" set "CONSOLE_CHARSET=UTF-8"
+rem Java cannot load these charsets at its start. Its default is better than the fallback.
+for %%C in (932 949 950) do if "!CODE_PAGE!"=="%%C" set "CONSOLE_CHARSET="
+set "CHARSET_FLAGS="
+if defined CONSOLE_CHARSET set "CHARSET_FLAGS=-Dstdout.encoding=!CONSOLE_CHARSET! -Dstderr.encoding=!CONSOLE_CHARSET! -Dsun.stdout.encoding=!CONSOLE_CHARSET! -Dsun.stderr.encoding=!CONSOLE_CHARSET!"
+
+rem A pipe gives the exit code of its last command. The temporary file keeps the exit code of Java.
+rem The inner cmd replaces each variable after it parsed the line. Thus a character such as ")" in an
+rem argument has no special meaning. Here the replacement is off, so the inner cmd gets the names.
+set "CODE_FILE=%TEMP%\console-tee-%RANDOM%%RANDOM%.tmp"
+rem RUN_ARGS is never empty: cmd keeps the text of a name that has no value.
+set RUN_ARGS=%CHARSET_FLAGS% %OFFLINE_XML% %*
+setlocal disabledelayedexpansion
+cmd /d /s /v:on /c "java !RUN_ARGS! -jar "!OSGI_JAR!" -configuration configuration -console -consoleLog 2>&1 & >"!CODE_FILE!" echo !errorlevel!" | %TEE%
+set "JAVA_CODE=1"
+if exist "%CODE_FILE%" (
+    set /p JAVA_CODE=<"%CODE_FILE%"
+    del "%CODE_FILE%"
+)
+exit /b %JAVA_CODE%
+
+:direct
 java %OFFLINE_XML% %* -jar "%OSGI_JAR%" -configuration configuration -console -consoleLog

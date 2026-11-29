@@ -289,7 +289,9 @@ without end in these runs: a 30-second slow client added 548 lines.
 
 ## Limits
 
-- **The export holds only the last `terminal.scrollback.lines` lines** of the server buffer.
+- **The export holds only the last `terminal.scrollback.lines` lines** of the server buffer, and
+  only of the current run. For the output of an earlier run, see the
+  [console log file](running.md#console-log-file).
 - **No output from before the bundle start.** The capture starts with the bundle. Earlier output
   is not captured. A writer that kept a reference to the original stream before the start is also
   not captured.

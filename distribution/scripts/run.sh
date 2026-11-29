@@ -32,6 +32,32 @@ if [ -z "$OSGI_JAR" ]; then
     exit 1
 fi
 
+# Console log file: CONSOLE_LOG_DIR sets the directory (relative to the directory of the caller).
+# CONSOLE_LOG=off starts without the file.
+LOG_DIR="${CONSOLE_LOG_DIR:-$PRODUCT_DIR/logs}"
+case "$LOG_DIR" in
+    /*) ;;
+    *) LOG_DIR="$PWD/$LOG_DIR" ;;
+esac
+
+# True if a process has the file open: a running instance still writes to it.
+in_use() {
+    if [ -d /proc/self/fd ]; then
+        ls -l /proc/[0-9]*/fd 2>/dev/null | grep -qF -- "-> $(pwd -P)/$1"
+    else
+        lsof -- "$1" >/dev/null 2>&1
+    fi
+}
+
+# Keeps the newest 5 files of earlier starts and each open file, and makes the file of this start.
+# Only the owner can read the file. The subshell keeps the umask of the caller for Java.
+new_log_file() (
+    umask 077
+    mkdir -p "$LOG_DIR" && cd "$LOG_DIR" || exit 1
+    ls | grep -E '^console-[0-9]{8}-[0-9]{6}\.log$' | sort -r | tail -n +6 | while read -r old; do in_use "$old" || rm -f "$old"; done
+    : >> "$1"
+)
+
 echo "Starting OSGi framework: $OSGI_JAR"
 cd "$PRODUCT_DIR"
 # Airgapped safety: forbid any external DTD/schema/stylesheet fetching during XML
@@ -39,4 +65,20 @@ cd "$PRODUCT_DIR"
 OFFLINE_XML="-Djavax.xml.accessExternalDTD= -Djavax.xml.accessExternalSchema= -Djavax.xml.accessExternalStylesheet="
 # "$@" carries caller -D flags (e.g. -Dopenrouter.api.key, -Drag.docs.dir); they must precede
 # -jar to reach the JVM as system properties. Equinox launcher args stay after the jar.
-java $OFFLINE_XML "$@" -jar "$OSGI_JAR" -configuration configuration -console -consoleLog
+start_java() {
+    java $OFFLINE_XML "$@" -jar "$OSGI_JAR" -configuration configuration -console -consoleLog
+}
+
+if [ "$CONSOLE_LOG" != "off" ]; then
+    LOG_FILE="$LOG_DIR/console-$(date +%Y%m%d-%H%M%S).log"
+    if new_log_file "$LOG_FILE" 2>/dev/null; then
+        echo "Console log file: $LOG_FILE"
+        # A signal to the process group must not stop tee before Java ends (-i is for Ctrl+C).
+        # tee gets a file name without a path: "pkill -f <product-id>" must not find it.
+        # The exit code is that of Java.
+        start_java "$@" 2>&1 | (trap '' HUP QUIT TERM; cd "$LOG_DIR" && exec tee -a -i "${LOG_FILE##*/}")
+        exit "${PIPESTATUS[0]}"
+    fi
+    echo "WARNING: cannot write the console log in $LOG_DIR" >&2
+fi
+start_java "$@"

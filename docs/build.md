@@ -77,15 +77,17 @@ GitHub Actions runs the workflow on each push to `main` and on each pull request
 1. Set up JDK 21 (Temurin) with `actions/setup-java@v6` and `cache: maven`. This step restores two caches: the Maven repository (`~/.m2/repository`) and the Maven distribution of the wrapper (`~/.m2/wrapper/dists`). The other jobs use the same step.
 2. Run `./mvnw --batch-mode --no-transfer-progress clean verify`.
 3. Run `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`. This step tests the PDE-to-Tycho migration tool, which is outside the Tycho reactor.
+4. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh`.
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
 
-The `windows-docs-phase` job runs the Windows commands of the docs on `windows-latest`. It runs each command exactly as the doc shows it, in `cmd.exe`, Windows PowerShell 5.1 and PowerShell 7. The job has 21 checks:
+The `windows-docs-phase` job runs the Windows commands of the docs on `windows-latest`. It runs each command exactly as the doc shows it, in `cmd.exe`, Windows PowerShell 5.1 and PowerShell 7. The job has 23 checks:
 
 - The full build with `.\mvnw.cmd` and `mvnw.cmd`, the fat JAR, and a build without tests.
 - The single-test commands of [testing.md](testing.md), in each shell.
 - A start of the product with `run.bat`, an HTTP request to `/api/greet` and a PowerShell call to the MCP server.
 - With the same product, the terminal commands of [webconsole-terminal.md](webconsole-terminal.md#check-the-terminal-on-windows), in each PowerShell. They send `exec` without and with the token, read the stream and look for `echo äöü` output.
+- The console log file of `run.bat`: the file of the running product, and `distribution/scripts_test/run_bat_test.ps1` with a fake `java.exe`. These two checks are not commands of the docs.
 - A pde2tycho scan with `pde2tycho.bat`, and a build that continues from `distribution`.
 
 The harness script `.github/verify-windows/verify.ps1` finds each command by the text of its line in the doc. If you change such a line, change the anchor in the script too.
@@ -97,7 +99,7 @@ The job is a matrix of the four phases of `verify.ps1`. Each phase has its own W
 |-------|--------|---------|
 | `ps-build` | 4 | The full build in two shells, the fat JAR, the build without tests |
 | `tests` | 7 | The single-test commands |
-| `runtime` | 8 | The product start, the MCP call, the terminal commands, the pde2tycho scan |
+| `runtime` | 10 | The product start, the MCP call, the terminal commands, the console log file, the pde2tycho scan |
 | `resume` | 2 | The install and the build that continues from `distribution` |
 
 The `runtime` phase first builds the product with the quick build, `clean package -DskipTests`. No phase uses files of a different phase. When you add a check to a phase, also change the number `expected` of that phase in the workflow. Each phase uploads its logs as the artifact `windows-docs-logs-<phase>`.
@@ -176,7 +178,7 @@ The parent POM has 20 modules. It also sets the versions of the test libraries (
 The `maven-antrun-plugin` step runs in the `package` phase, after the products exist. Thus the quick build (`clean package -DskipTests`) also makes complete products. The step does these tasks:
 
 1. It changes the bundle paths in each `config.ini` from `reference:file:` to `reference:file:../plugins/`. This lets `java -jar` start the product.
-2. It copies `settings/mcp.json`, `logback.xml`, the health check `*.config` files and `run.sh`/`run.bat` into the main product.
+2. It copies `settings/mcp.json`, `logback.xml`, the health check `*.config` files and `run.sh`/`run.bat` into the main product. The Windows product also gets `console-tee.ps1`.
 3. It copies `logback.xml` and the related run scripts into the ECF and spike products.
 4. It sets mode 755 on the `.sh` scripts.
 5. It makes the three main product archives again, with the changed `config.ini`. The `.tar.gz` archives keep mode 755 on `run.sh`.
@@ -557,8 +559,10 @@ p.osgi.ds/
     │   ├── logback.xml               # Logging configuration
     │   └── configs/                  # Health check configs
     │       └── *.config                 # 6 health check files
+    ├── scripts_test/                 # Tests of run.sh and run.bat (not shipped)
     └── scripts/                      # 10 launchers (.sh and .bat for each)
         ├── run.sh / run.bat                            # Main product
+        ├── console-tee.ps1                             # Console log file on Windows
         ├── run-ecf-host.sh / run-ecf-host.bat
         ├── run-ecf-consumer.sh / run-ecf-consumer.bat
         ├── run-spike-master.sh / run-spike-master.bat
@@ -600,6 +604,8 @@ The tables below give the purpose of the important files. The tree in [Project s
 |------|---------|
 | `distribution/scripts/run.sh` | Linux/macOS launcher for the main product |
 | `distribution/scripts/run.bat` | Windows launcher for the main product |
+| `distribution/scripts/console-tee.ps1` | Writes the console log file for `run.bat` |
+| `distribution/scripts_test/` | Tests of the console log file: `run_sh_test.sh` and `run_bat_test.ps1` |
 | `distribution/scripts/run-ecf-{host,consumer}.{sh,bat}` | ECF host and consumer launchers |
 | `distribution/scripts/run-spike-{master,detail}.{sh,bat}` | Spike master and detail launchers |
 

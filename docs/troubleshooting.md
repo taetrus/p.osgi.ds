@@ -104,6 +104,18 @@ For the build procedure, refer to [build.md](build.md).
 1. Build the product from the repository root: `./mvnw clean verify`.
 2. On Windows, use `run.bat`. `run.sh` supports macOS and Linux only.
 
+### The script cannot write the console log
+
+**Symptom:** `run.sh` or `run.bat` shows `WARNING: cannot write the console log in <directory>`. The product starts without the file.
+
+**Cause:** the script cannot make the directory or the file. On Windows, also: PowerShell is not available, or a policy blocks `console-tee.ps1`.
+
+**Fix:**
+
+1. Make sure that you can write to the directory. Make sure that no file has the name of the directory.
+2. Set `CONSOLE_LOG_DIR` to a different directory. See [running.md](running.md#console-log-file).
+3. To start without the file and without the warning, set `CONSOLE_LOG=off`.
+
 ### Configuration has no effect
 
 **Symptom:** changes to `config.ini` or `logback.xml` have no effect.

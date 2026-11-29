@@ -50,7 +50,17 @@ switch ($Phase) {
                 }
             }
         }
+        # Console log file: run.bat must keep the console output of the running product in a file.
+        $logs = "$Repo\distribution\target\products\com.kk.pde.ds.product\win32\win32\x86_64\logs"
+        $file = Get-ChildItem -LiteralPath $logs -Filter 'console-*.log' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+        $okF = $false
+        if ($file) {
+            $text = Read-Log ([pscustomobject]@{ Log = $file.FullName })
+            $okF = ($file.Name -match '^console-\d{8}-\d{6}\.log$') -and $text.Contains('App.start()')
+        }
+        Write-Result 'V25-console-log-file' 'literal' 'cmd' $okF "console log file: $(if ($file) { $file.Name } else { 'none' })"
         Stop-AllJava
+        Invoke-Doc -Id 'V26-run-bat-test' -Literal '& "$env:GITHUB_WORKSPACE\distribution\scripts_test\run_bat_test.ps1"' -Shell powershell -Expect 'ALL PASS' -NotExpect 'FAIL' -TimeoutSec 300 | Out-Null
         $ws = 'C:\ws-fixture'
         New-Item -ItemType Directory -Force "$ws\.metadata\.plugins\org.eclipse.core.resources\.projects\com.kk.pde.ds.api" | Out-Null
         Copy-Item -Recurse -Force "$Repo\com.kk.pde.ds.api" "$ws\com.kk.pde.ds.api"
