@@ -50,6 +50,15 @@ switch ($Phase) {
                 }
             }
         }
+        # Console log file: run.bat must keep the console output of the running product in a file.
+        $logs = "$Repo\distribution\target\products\com.kk.pde.ds.product\win32\win32\x86_64\logs"
+        $file = Get-ChildItem -LiteralPath $logs -Filter 'console-*.log' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+        $okF = $false
+        if ($file) {
+            $text = Read-Log ([pscustomobject]@{ Log = $file.FullName })
+            $okF = ($file.Name -match '^console-\d{8}-\d{6}\.log$') -and $text.Contains('App.start()')
+        }
+        Write-Result 'V25-console-log-file' 'literal' 'cmd' $okF "console log file: $(if ($file) { $file.Name } else { 'none' })"
         Stop-AllJava
         $ws = 'C:\ws-fixture'
         New-Item -ItemType Directory -Force "$ws\.metadata\.plugins\org.eclipse.core.resources\.projects\com.kk.pde.ds.api" | Out-Null
