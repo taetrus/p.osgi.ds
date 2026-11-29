@@ -150,8 +150,8 @@ To apply the layout to a different project: `docs/adding-tests-to-a-tycho-projec
      then `bash distribution/scripts_test/run_sh_test.sh`
   2. `docs` (Linux): `tools/doccheck/check-docs.sh`
   3. `pde2tycho-windows`: the pde2tycho tests with `.\mvnw.cmd`
-  4. `windows-docs`: passes when the 4 parallel `windows-docs-phase` jobs passed. They run 21 Windows commands of the docs and 2 checks of the console log file,
-     as the docs show them (`.github/verify-windows/verify.ps1`).
+  4. `windows-docs`: passes when the 4 parallel `windows-docs-phase` jobs passed. They run 21 Windows commands of the docs,
+     as the docs show them, and 2 checks of the console log file (`.github/verify-windows/verify.ps1`).
      The script finds each command by the text of its doc line. When you change such a line, change its anchor too.
      When you add a check, change `expected` of its phase in the workflow.
 - A new push to a pull request cancels the older run of that pull request. Runs on `main` are not canceled.
@@ -207,7 +207,7 @@ export OPENROUTER_API_KEY=your_key_here
 
 **Console log file:** `run.sh` and `run.bat` keep the console output of each run in `logs/console-<yyyyMMdd-HHmmss>.log`
 in the product directory (the newest 5 old files stay). `CONSOLE_LOG_DIR` sets a different directory. `CONSOLE_LOG=off`
-starts without the file. `./mvnw clean` deletes the default directory. On Windows, `console-tee.ps1` writes the file.
+starts without the file. `./mvnw clean` removes the default directory. On Windows, `console-tee.ps1` writes the file.
 Details: `docs/running.md`.
 
 **Or run from the built product directory:**

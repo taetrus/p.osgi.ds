@@ -360,7 +360,13 @@ Effects:
 - If the script cannot make the file, it prints one `WARNING: cannot write the console log in <directory>` and starts the product without it.
 - On Windows, `console-tee.ps1` writes the file. It needs Windows PowerShell. `run.bat` starts PowerShell two times, so the start is slower. The file has the code page of the console.
 
-Tests: `distribution/scripts_test/run_sh_test.sh` (macOS and Linux) and `run_bat_test.ps1` (Windows) use a fake `java`. On macOS, the real product also ran on 2026-11-29: after `kill -9` (exit code 137) and after `Ctrl+C` (exit code 130), the file had the output, and no process stayed. On Windows, the `Ctrl+C` behavior was tested only with a small Java program (see `docs/superpowers/specs/2026-11-29-console-log-file-design.md`). A full disk is not tested.
+Test status on 2026-11-29:
+
+- `distribution/scripts_test/run_sh_test.sh` (macOS and Linux) and `run_bat_test.ps1` (Windows) passed. They use a fake `java`.
+- The real product ran on macOS. After `kill -9` (exit code 137) and after `Ctrl+C` (exit code 130), the file had the output. No process stayed.
+- The real product ran on Windows on the CI runner, with no interactive console.
+- On Windows, a test of `Ctrl+C` ran only with a small Java program. See the [design](superpowers/specs/2026-11-29-console-log-file-design.md).
+- Not tested: a full disk.
 
 ## Remote debugging
 
