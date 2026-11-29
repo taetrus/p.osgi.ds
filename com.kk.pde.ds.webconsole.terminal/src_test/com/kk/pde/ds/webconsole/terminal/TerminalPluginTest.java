@@ -18,6 +18,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.io.Writer;
@@ -275,6 +276,54 @@ class TerminalPluginTest {
         assertTrue(text.startsWith("id: 3\nevent: gone\ndata: 2\n"), text);
     }
 
+    /**
+     * Jetty logs each write of the response at DEBUG level, on the thread that writes. A captured
+     * line about the stream would go to the stream and cause the next line, with no end. Thus
+     * the output of the stream thread goes to the console only, until the stream ends.
+     */
+    @Test
+    @Timeout(10)
+    void streamDoesNotCaptureTheOutputOfItsOwnWrites() throws Exception {
+        assertNotCaptured("/terminal/stream");
+    }
+
+    /** The same for the export: without this, each export makes the next export larger. */
+    @Test
+    @Timeout(10)
+    void exportDoesNotCaptureTheOutputOfItsOwnWrites() throws Exception {
+        assertNotCaptured("/terminal/export");
+    }
+
+    private void assertNotCaptured(String path) throws Exception {
+        PrintStream savedOut = System.out;
+        ByteArrayOutputStream console = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(console, true, "UTF-8"));
+        StdCapture capture = new StdCapture(hub, 1000);
+        capture.install();
+        try {
+            hub.append("out", "one");
+            when(res.getWriter()).thenReturn(new PrintWriter(new FailingWriter() {
+                @Override
+                public void write(char[] cbuf, int off, int len) {
+                    System.out.println("DEBUG write");
+                    super.write(cbuf, off, len);
+                }
+            }));
+            when(req.getPathInfo()).thenReturn(path);
+            plugin().doGet(req, res);
+            System.out.println("after");
+        } finally {
+            capture.uninstall();
+            System.setOut(savedOut);
+        }
+        assertTrue(console.toString("UTF-8").contains("DEBUG write"), "the console gets the line");
+        StringBuilder captured = new StringBuilder();
+        for (OutputHub.Line line : hub.since(0).lines) {
+            captured.append(line.text).append('|');
+        }
+        assertEquals("one|after|", captured.toString());
+    }
+
     private String export() throws Exception {
         StringWriter body = new StringWriter();
         when(res.getWriter()).thenReturn(new PrintWriter(body));
@@ -440,7 +489,7 @@ class TerminalPluginTest {
     }
 
     /** Keeps the text. The second flush fails, as when the browser closes the connection. */
-    private static final class FailingWriter extends Writer {
+    private static class FailingWriter extends Writer {
         final StringBuilder text = new StringBuilder();
         private int flushes;
 

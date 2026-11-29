@@ -192,14 +192,15 @@ public class TerminalPlugin extends AbstractWebConsolePlugin {
     }
 
     @Override
-    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
+    protected void doGet(final HttpServletRequest req, final HttpServletResponse res)
+            throws ServletException, IOException {
         String path = req.getPathInfo();
         if (STREAM_PATH.equals(path)) {
-            stream(req, res);
+            StdCapture.runWithoutCapture(() -> stream(req, res)); // no feedback loop
             return;
         }
         if (EXPORT_PATH.equals(path)) {
-            export(res);
+            StdCapture.runWithoutCapture(() -> export(res));
             return;
         }
         if (path != null && path.startsWith(RES_PREFIX)) {
