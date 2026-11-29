@@ -9,7 +9,13 @@ Add-Type -OutputType ConsoleApplication -OutputAssembly "$tmp\bin\java.exe" -Typ
 using System;
 public static class FakeJava {
     public static int Main(string[] args) {
+        if (Environment.GetEnvironmentVariable("FAKE_PROMPT") == "1") {
+            Console.Write("PROMPT>");
+            Console.WriteLine("GOT[" + Console.In.ReadLine() + "]");
+            return 7;
+        }
         foreach (string a in args) Console.WriteLine("ARG[" + a + "]");
+        Console.WriteLine("CODE_FILE[" + Environment.GetEnvironmentVariable("CODE_FILE") + "]");
         Console.WriteLine("OUT");
         Console.Error.WriteLine("ERR");
         return 7;
@@ -78,6 +84,42 @@ $p = New-Case 'dir'; New-Item -ItemType Directory "$tmp\caller" | Out-Null
 $name = 'my l' + [char]0xF6 + 'gs'
 $env:CONSOLE_LOG_DIR = $name; Start-Bat $p -From "$tmp\caller"; $env:CONSOLE_LOG_DIR = ''
 Check 'log_dir' ((Get-Logs "$tmp\caller\$name").Count -eq 1 -and -not (Test-Path "$p\logs"))
+
+$env:CONSOLE_LOG_DIR = "`"$tmp\quoted logs`""; $p = New-Case 'quotes'; Start-Bat $p; $env:CONSOLE_LOG_DIR = ''
+Check 'log_dir_with_quotes' ((Get-Logs "$tmp\quoted logs").Count -eq 1 -and $code -eq 7)
+
+$env:CONSOLE_LOG_DIR = "$tmp\my!logs & (x)!"; $p = New-Case 'bang'; Start-Bat $p; $env:CONSOLE_LOG_DIR = ''
+Check 'log_dir_with_special_characters' ((Get-Logs "$tmp\my!logs & (x)!").Count -eq 1 -and $code -eq 7)
+
+$p = New-Case 'a & b'; Start-Bat $p
+Check 'ampersand_in_script_path' ((Get-Logs "$p\logs").Count -eq 1 -and $out -contains 'OUT' -and $code -eq 7 -and -not $err)
+
+# Two starts must not share the file for the exit code.
+$p = New-Case 'codefile'
+$names = 1..2 | ForEach-Object { Start-Bat $p; @($out | Where-Object { $_ -match '^CODE_FILE\[' }) -join '' }
+Check "unique_code_file ($($names[0]))" ($names[0] -match 'console-tee-[0-9a-f]{32}\.tmp\]$' -and $names[0] -ne $names[1] -and -not (Test-Path "$env:TEMP\console-tee-*.tmp"))
+
+# Typed input reaches Java, and a prompt without a line end shows before the input comes.
+$p = New-Case 'typed'
+$psi = New-Object Diagnostics.ProcessStartInfo $env:ComSpec, "/d /s /c `"`"$p\run.bat`"`""
+$psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true
+$psi.EnvironmentVariables['PATH'] = $path; $psi.EnvironmentVariables['FAKE_PROMPT'] = '1'
+$run = [Diagnostics.Process]::Start($psi)
+$early = ''
+$watch = [Diagnostics.Stopwatch]::StartNew()
+$buffer = New-Object char[] 1024
+while ($watch.Elapsed.TotalSeconds -lt 30 -and -not $early.Contains('PROMPT>')) {
+    $task = $run.StandardOutput.ReadAsync($buffer, 0, $buffer.Length)
+    if (-not $task.Wait(30000)) { break }
+    if ($task.Result -eq 0) { break }
+    $early += New-Object string ($buffer, 0, $task.Result)
+}
+$shown = $early.Contains('PROMPT>') -and -not $early.Contains('GOT[')
+$bytes = [Text.Encoding]::ASCII.GetBytes("hello`r`n")
+$run.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length); $run.StandardInput.BaseStream.Close()
+if (-not $task.IsCompleted) { $run.Kill() }
+$late = $run.StandardOutput.ReadToEnd(); $run.WaitForExit(); $script:code = $run.ExitCode
+Check 'typed_input' ($shown -and $late -match 'GOT\[.*hello\]' -and $code -eq 7 -and ((Get-Content -Raw -LiteralPath (Get-Logs "$p\logs")[0].FullName) -match 'PROMPT>GOT\['))
 
 $p = New-Case 'off'; $env:CONSOLE_LOG = 'off'; Start-Bat $p; $env:CONSOLE_LOG = ''
 Check 'off' (-not (Test-Path "$p\logs") -and $err -contains 'ERR' -and $code -eq 7)
