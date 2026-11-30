@@ -469,7 +469,7 @@ Invoke-RestMethod -Method POST -Uri http://localhost:8080/mcp `
 
 ### Check the bundles in the OSGi console
 
-The application shows an `osgi>` prompt after it starts.
+The application shows a `g!` prompt after it starts.
 
 1. Enter this command:
 

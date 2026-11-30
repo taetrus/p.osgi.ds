@@ -171,7 +171,7 @@ demo.
    contains the product ID. The `osgi.noShutdown` setting is now in
    `distribution/configuration/config.ini`, not on the command line. To stop a
    process, use one of these methods:
-   - Type `exit` at the `osgi>` prompt. Then type `y` when Equinox asks.
+   - Type `exit` at the `g!` prompt. Then type `y` when Equinox asks.
    - Run `pkill -f com.kk.pde.ds.ecf.host.product` or
      `pkill -f com.kk.pde.ds.ecf.consumer.product` from a different terminal.
 
@@ -212,7 +212,7 @@ Central, with the groupId `org.eclipse.ecf`.
    distribution\scripts\run-ecf-consumer.bat
    ```
 4. Make sure that the consumer log shows `Remote response: Hello, ECF! (served remotely by host)`.
-5. To call the host again, type `ecf:greet World` at the consumer `osgi>` prompt.
+5. To call the host again, type `ecf:greet World` at the consumer `g!` prompt.
 
 `ecf:greet` is a custom Gogo shell command. `GreetCommand` in
 `com.kk.pde.ds.ecf.consumer` supplies it.

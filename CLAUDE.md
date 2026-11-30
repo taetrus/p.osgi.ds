@@ -419,7 +419,7 @@ EDEF** (no ZooKeeper or mDNS daemon).
 ./distribution/scripts/run-ecf-host.sh       # terminal 1 — exports IRemoteGreet
 ./distribution/scripts/run-ecf-consumer.sh   # terminal 2 — imports + invokes greet("ECF")
 ```
-The consumer logs `Remote response: Hello, ECF! (served remotely by host)`. At the `osgi>`
+The consumer logs `Remote response: Hello, ECF! (served remotely by host)`. At the `g!`
 prompt of the consumer, `ecf:greet World` calls the host again.
 
 **Spike (multi-frame / multi-JVM UI):** the same two-terminal pattern over ECF, on port 3289.

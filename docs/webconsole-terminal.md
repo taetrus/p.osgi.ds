@@ -25,7 +25,7 @@ the export, the themes and the font settings is in
 
 ## What it is
 
-An OSGi application shows its output and its `osgi>` prompt only in the terminal that started
+An OSGi application shows its output and its prompt only in the terminal that started
 it. This plugin shows the same output in the browser, in a terminal emulator (xterm.js). The user
 can also type Gogo commands, for example `ss` and `scr:list`.
 

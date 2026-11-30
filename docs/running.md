@@ -111,7 +111,7 @@ The manual command does not set the three `-Djavax.xml.accessExternal*=` flags. 
 
 Use one of these methods:
 
-- Type `exit` at the `osgi>` prompt. Equinox asks `Really want to stop Equinox? (y/n; default=y)`. Type `y`.
+- Type `exit` at the `g!` prompt. Equinox asks `Really want to stop Equinox? (y/n; default=y)`. Type `y`.
 - From a different terminal, run `pkill -f <product-id>`. For example: `pkill -f com.kk.pde.ds.product`. The run scripts give the absolute path of the OSGi jar to `-jar`. That path contains the product ID, so `pkill -f` finds the process.
 
 `config.ini` sets `osgi.noShutdown=true`. Thus the framework continues to run after the start sequence.
@@ -334,7 +334,7 @@ The ECF and spike scripts, the fat JAR and the manual start (Method 3) make no f
 - **Old files:** each start makes a new file. The newest 5 old files stay, and also each file that a running instance has open. The script deletes the other old files. It does not touch files with a different name form. On macOS the script uses `lsof` to find open files.
 - **Size:** the file of one run has no size limit.
 - **Permissions:** on macOS and Linux, only the owner can read the file. A new directory gets the usual mode of the caller.
-- **Exit code:** the exit code of the script is the exit code of Java.
+- **Exit code:** the exit code of the script is the exit code of Java. On Windows, this is not so after `Ctrl+C` and the answer `Y`. Refer to the effects below.
 
 Two environment variables control the file:
 
@@ -358,14 +358,19 @@ Effects:
 - `System.out` and `System.err` go to the same pipe. A redirect of the script (`2> err.txt`) no longer separates them. To separate them, set `CONSOLE_LOG=off`.
 - If the script cannot make the file, it prints one `WARNING: cannot write the console log in <directory>` and starts the product without it.
 - On Windows, `console-tee.ps1` writes the file. It needs Windows PowerShell. `run.bat` starts PowerShell two times, so the start is slower. The file has the code page of the console. On the code pages 932, 949 and 950, Java uses its default charset.
+- On Windows, `Ctrl+C` stops Java, and then `cmd` asks `Terminate batch job (Y/N)?`. Java has already stopped. The log is complete with each answer:
+  - `N`: the exit code in `cmd` is the exit code of Java (130).
+  - `Y`: `cmd` stops the script before its end. The exit code was 0 in `cmd` (130 with `CONSOLE_LOG=off`) and 255 in PowerShell. One small file `console-tee-<ID>.tmp` stays in `%TEMP%`. A later start deletes these files when they are older than one day.
 
-Test status on 2026-11-29:
+Test status on 2026-11-30:
 
 - `distribution/scripts_test/run_sh_test.sh` (macOS and Linux) and `run_bat_test.ps1` (Windows) passed. They use a fake `java`.
 - The real product ran on macOS. After `kill -9` (exit code 137) and after `Ctrl+C` (exit code 130), the file had the output. No process stayed. With a fake `java`, the file also had the lines after SIGTERM, SIGHUP and SIGQUIT to the process group (macOS and Linux).
 - The real product ran on Windows on the CI runner, with no interactive console.
 - On Windows, `run.bat` ran with a small Java program in place of the product. After `Ctrl+C` and after a forced stop of Java, the file had the output. The console showed `äöü` as `äöü` with code page 437 on Java 8, 17 and 21. See the [design](superpowers/specs/2026-11-29-console-log-file-design.md).
+- The real product ran on Windows on the CI runner in an interactive console (ConPTY, Java 21). After the commands `ss` and `echo`, the test sent the `Ctrl+C` key. It did this 3 times in `cmd` with `Y`, 2 times in `cmd` with `N`, and 2 times in PowerShell with `Y`. Each time, the file had the output of the commands and the last line of the shell. No process stayed, and port 8080 was free.
 - Not tested: a full disk, and code pages other than 437 in a real console.
+- Not tested in an interactive Windows console: the answer `N` in PowerShell, and the product on a Java version other than 21.
 
 ## Remote debugging
 
@@ -513,7 +518,7 @@ Checked against VS Code 1.142 and https://code.visualstudio.com/docs/java/java-d
 
 ## OSGi console commands
 
-The `-console -consoleLog` flags give you the Gogo shell at the `osgi>` prompt.
+The `-console -consoleLog` flags give you the Gogo shell at the `g!` prompt. The Terminal page of the WebConsole has its own prompt, `osgi> ` by default.
 
 ### Bundle commands
 
@@ -552,13 +557,13 @@ The `-console -consoleLog` flags give you the Gogo shell at the `osgi>` prompt.
 The bundle IDs change with the bundle set. Use the IDs that `lb` shows.
 
 ```
-osgi> lb
-osgi> scr:list
-osgi> scr:info com.kk.pde.ds.app.App
-osgi> services "(objectClass=com.kk.pde.ds.api.IGreet)"
-osgi> stop <id of com.kk.pde.ds.app>     # App.stop() closes the Clock and Chat windows
-osgi> start <id of com.kk.pde.ds.app>    # App.start() opens them again
-osgi> exit                               # then type y
+g! lb
+g! scr:list
+g! scr:info com.kk.pde.ds.app.App
+g! services "(objectClass=com.kk.pde.ds.api.IGreet)"
+g! stop <id of com.kk.pde.ds.app>     # App.stop() closes the Clock and Chat windows
+g! start <id of com.kk.pde.ds.app>    # App.start() opens them again
+g! exit                               # then type y
 ```
 
 ## Related documents
