@@ -162,7 +162,7 @@ Caused by: java.net.BindException: Address already in use
    ```cmd
    netstat -ano | findstr :8080
    ```
-2. Stop that process. For an earlier product instance, type `exit` and then `y` at its `osgi>` prompt. As an alternative, run `pkill -f com.kk.pde.ds.product`.
+2. Stop that process. For an earlier product instance, type `exit` and then `y` at its `g!` prompt. As an alternative, run `pkill -f com.kk.pde.ds.product`.
 3. If you must keep the other process, start the product on a different port:
    ```bash
    ./distribution/scripts/run.sh -Dorg.osgi.service.http.port=8081 -Dmcp.server.url=http://localhost:8081/mcp

@@ -10,7 +10,7 @@
 
       ./distribution/scripts/run-ecf-consumer.sh
 
-  Interactive: type `ecf:greet <name>` at the osgi> console prompt.
+  Interactive: type `ecf:greet <name>` at the g! console prompt.
 -->
 <product uid="com.kk.pde.ds.ecf.consumer.product" version="1.0.0.qualifier" type="bundles" includeLaunchers="false" autoIncludeRequirements="true">
 

@@ -110,7 +110,7 @@ For more detail, see [`docs/build.md`](docs/build.md).
    - Terminal (console output and Gogo commands): http://localhost:8080/system/console/terminal (same login)
    - REST API: http://localhost:8080/api/greet
 
-5. To stop the application, type `exit` at the `osgi>` prompt. Then type `y`.
+5. To stop the application, type `exit` at the `g!` prompt. Then type `y`.
 
 For all start methods, the fat JAR, debugging and IDE setup, see [`docs/running.md`](docs/running.md). If a step fails, see [`docs/troubleshooting.md`](docs/troubleshooting.md).
 

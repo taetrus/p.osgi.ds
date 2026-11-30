@@ -1,6 +1,6 @@
 # Copies its input to the console and to the console log file. run.bat uses it, because cmd.exe
 # has no tee. It copies bytes, so a prompt without a line end shows immediately.
-# -Prepare: deletes the old files, makes the new file and prints its name and a unique ID.
+# -Prepare: deletes the old files (also old files of the exit code), makes the new file and prints its name and a unique ID.
 # An error gives no output.
 # run.bat gives the paths in CONSOLE_TEE_DIR and CONSOLE_TEE_FILE.
 param([switch]$Prepare)
@@ -59,4 +59,11 @@ Get-ChildItem -LiteralPath $dir |
     ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
 $name = 'console-' + (Get-Date).ToString('yyyyMMdd-HHmmss', [Globalization.CultureInfo]::InvariantCulture) + '.log'
 (New-Object IO.FileStream((Join-Path $dir $name), [IO.FileMode]::Append, [IO.FileAccess]::Write, [IO.FileShare]::ReadWrite)).Dispose()
+# Ctrl+C and "Y" stop run.bat before it deletes its file of the exit code. A new file can belong to
+# a running start, so only files older than one day are deleted. An error must not stop the start.
+try {
+    Get-ChildItem -LiteralPath $env:TEMP -Filter 'console-tee-*.tmp' |
+        Where-Object { $_.Name -match '^console-tee-[0-9a-f]{32}\.tmp$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-1) } |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+} catch { }
 Write-Output ($name + ' ' + [Guid]::NewGuid().ToString('N'))
