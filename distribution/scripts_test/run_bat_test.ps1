@@ -97,7 +97,18 @@ Check 'ampersand_in_script_path' ((Get-Logs "$p\logs").Count -eq 1 -and $out -co
 # Two starts must not share the file for the exit code.
 $p = New-Case 'codefile'
 $names = 1..2 | ForEach-Object { Start-Bat $p; @($out | Where-Object { $_ -match '^CODE_FILE\[' }) -join '' }
-Check "unique_code_file ($($names[0]))" ($names[0] -match 'console-tee-[0-9a-f]{32}\.tmp\]$' -and $names[0] -ne $names[1] -and -not (Test-Path "$env:TEMP\console-tee-*.tmp"))
+Check "unique_code_file ($($names[0]))" ($names[0] -match 'console-tee-[0-9a-f]{32}\.tmp\]$' -and $names[0] -ne $names[1] -and -not (Test-Path -LiteralPath @($names | ForEach-Object { $_ -replace '^CODE_FILE\[|\]$' }) | Where-Object { $_ }))
+
+# Ctrl+C and "Y" stop run.bat before it deletes its file. The next start deletes such files, but not
+# a file that is newer than one day (it can belong to a running start) or has a different name form.
+$id = [Guid]::NewGuid().ToString('N')
+$files = "$env:TEMP\console-tee-$id.tmp", "$env:TEMP\console-tee-$([Guid]::NewGuid().ToString('N')).tmp", "$env:TEMP\console-tee-notes-$id.tmp"
+$files | ForEach-Object { New-Item -ItemType File $_ | Out-Null }
+foreach ($k in 0, 2) { (Get-Item -LiteralPath $files[$k]).LastWriteTime = (Get-Date).AddDays(-2) }
+$p = New-Case 'oldcode'; Start-Bat $p
+$stay = @($files | ForEach-Object { Test-Path -LiteralPath $_ }) -join ' '
+Check "deletes_old_code_file ($stay)" ($stay -eq 'False True True' -and $code -eq 7 -and (Get-Logs "$p\logs").Count -eq 1)
+$files | Remove-Item -ErrorAction SilentlyContinue
 
 # Typed input reaches Java, and a prompt without a line end shows before the input comes.
 $p = New-Case 'typed'
