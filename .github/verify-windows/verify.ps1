@@ -59,6 +59,21 @@ switch ($Phase) {
             $okF = ($file.Name -match '^console-\d{8}-\d{6}\.log$') -and $text.Contains('App.start()')
         }
         Write-Result 'V25-console-log-file' 'literal' 'cmd' $okF "console log file: $(if ($file) { $file.Name } else { 'none' })"
+        # Logback must use the charset that run.bat gives to Java, so that the file has one charset.
+        curl.exe -s -o NUL 'http://localhost:8080/api/greet/LOGB%C3%A4%C3%B6%C3%BC'
+        Start-Sleep 3
+        $java = @(Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" | Where-Object { $_.CommandLine -match '-Dsun\.stdout\.encoding=(\S+)' })
+        $charset = if ($java.Count -and $java[0].CommandLine -match '-Dsun\.stdout\.encoding=(\S+)') { $Matches[1] } else { 'none' }
+        $okL = $false
+        if ($file -and $charset -ne 'none') {
+            $latin1 = [Text.Encoding]::GetEncoding(28591)
+            $want = $latin1.GetString([Text.Encoding]::GetEncoding($charset -replace '^cp(\d+)$', 'IBM$1').GetBytes('LOGB' + [char]0xE4 + [char]0xF6 + [char]0xFC))
+            $stream = [IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite')
+            $reader = New-Object IO.StreamReader($stream, $latin1, $false)
+            $okL = $reader.ReadToEnd().Contains($want + ' called')
+            $reader.Dispose()
+        }
+        Write-Result 'V27-logback-charset' 'literal' 'cmd' $okL "Logback line in the console log file, charset $charset"
         Stop-AllJava
         Invoke-Doc -Id 'V26-run-bat-test' -Literal '& "$env:GITHUB_WORKSPACE\distribution\scripts_test\run_bat_test.ps1"' -Shell powershell -Expect 'ALL PASS' -NotExpect 'FAIL' -TimeoutSec 300 | Out-Null
         $ws = 'C:\ws-fixture'
