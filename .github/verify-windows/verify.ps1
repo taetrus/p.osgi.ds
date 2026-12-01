@@ -66,15 +66,15 @@ switch ($Phase) {
         # Logback must use the charset that run.bat gives to Java, so that the file has one charset.
         curl.exe -s -o NUL 'http://localhost:8080/api/greet/LOGB%C3%A4%C3%B6%C3%BC'
         Start-Sleep 3
-        $java = @(Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" | Where-Object { $_.CommandLine -match '-Dsun\.stdout\.encoding=(\S+)' })
+        $java = @(Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" | Where-Object { $_.CommandLine -match '-Dsun\.stdout\.encoding=' })
         $charset = if ($java.Count -and $java[0].CommandLine -match '-Dsun\.stdout\.encoding=(\S+)') { $Matches[1] } else { 'none' }
         $okL = $false
-        if ($file -and $charset -ne 'none') {
+        if ($file) {
             $latin1 = [Text.Encoding]::GetEncoding(28591)
-            $want = $latin1.GetString([Text.Encoding]::GetEncoding($charset -replace '^cp(\d+)$', 'IBM$1').GetBytes('LOGB' + [char]0xE4 + [char]0xF6 + [char]0xFC))
             $stream = [IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite')
             $reader = New-Object IO.StreamReader($stream, $latin1, $false)
-            $okL = $charset -eq 'cp437' -and $reader.ReadToEnd().Contains($want + ' called')
+            # The bytes of "LOGB" and three umlauts in cp437: 84 94 81.
+            $okL = $charset -eq 'cp437' -and $reader.ReadToEnd().Contains('LOGB' + [char]0x84 + [char]0x94 + [char]0x81 + ' called')
             $reader.Dispose()
         }
         Write-Result 'V27-logback-charset' 'literal' 'cmd' $okL "Logback line in the console log file, charset $charset"
