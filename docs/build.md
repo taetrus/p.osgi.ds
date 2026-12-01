@@ -77,7 +77,7 @@ GitHub Actions runs the workflow on each push to `main` and on each pull request
 1. Set up JDK 21 (Temurin) with `actions/setup-java@v6` and `cache: maven`. This step restores two caches: the Maven repository (`~/.m2/repository`) and the Maven distribution of the wrapper (`~/.m2/wrapper/dists`). The other jobs use the same step.
 2. Run `./mvnw --batch-mode --no-transfer-progress clean verify`.
 3. Run `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`. This step tests the PDE-to-Tycho migration tool, which is outside the Tycho reactor.
-4. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh`.
+4. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh` and the Java check of the ECF and spike scripts.
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
 
@@ -607,7 +607,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | `distribution/scripts/run.bat` | Windows launcher for the main product |
 | `distribution/scripts/console-tee.ps1` | Writes the console log file for `run.bat` |
 | `distribution/scripts/console-charset.bat` | Finds the code page of the Windows console for the `.bat` launchers. The build copies it into each Windows product. |
-| `distribution/scripts_test/` | Tests of the console log file and of the console charset: `run_sh_test.sh` and `run_bat_test.ps1` |
+| `distribution/scripts_test/` | Tests of the console log file, of the console charset and of the Java check: `run_sh_test.sh` and `run_bat_test.ps1` |
 | `distribution/scripts/run-ecf-{host,consumer}.{sh,bat}` | ECF host and consumer launchers |
 | `distribution/scripts/run-spike-{master,detail}.{sh,bat}` | Spike master and detail launchers |
 

@@ -79,7 +79,7 @@ Use the Maven Wrapper `./mvnw` for all builds. It pins the Maven version that CI
 ```
 
 The build needs JDK 21 or later, because Tycho 5 runs on Java 21. CI uses Temurin 21. The main product runs on Java 8+.
-The ECF and spike products need Java 17+.
+The ECF and spike products need Java 17+. Their scripts stop with an error on an older Java.
 
 ## Testing
 

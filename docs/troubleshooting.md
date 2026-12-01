@@ -10,6 +10,8 @@ This document lists known problems with the build and the running product. Each 
   - [`-pl X -am` cannot find an OSGi bundle](#-pl-x--am-cannot-find-an-osgi-bundle)
 - [Start problems](#start-problems)
   - [The script cannot find the OSGi jar](#the-script-cannot-find-the-osgi-jar)
+  - [The ECF or spike script needs Java 17](#the-ecf-or-spike-script-needs-java-17)
+  - [The script cannot write the console log](#the-script-cannot-write-the-console-log)
   - [Configuration has no effect](#configuration-has-no-effect)
   - [Port 8080 is already in use](#port-8080-is-already-in-use)
 - [Bundle and service problems](#bundle-and-service-problems)
@@ -77,7 +79,7 @@ For the build procedure, refer to [build.md](build.md).
    ```bash
    JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw clean verify
    ```
-2. The main product still runs on Java 8 or later. The ECF and spike products need Java 17 or later. This requirement is for the build only.
+2. The main product still runs on Java 8 or later. The ECF and spike products need Java 17 or later. The JDK 21 requirement is for the build only.
 
 ### `-pl X -am` cannot find an OSGi bundle
 
@@ -103,6 +105,14 @@ For the build procedure, refer to [build.md](build.md).
 
 1. Build the product from the repository root: `./mvnw clean verify`.
 2. On Windows, use `run.bat`. `run.sh` supports macOS and Linux only.
+
+### The ECF or spike script needs Java 17
+
+**Symptom:** the script stops with `ERROR: This product needs Java 17 or newer.` and the version of the `java` on your `PATH`.
+
+**Cause:** three Equinox bundles of the ECF and spike products need `JavaSE-17`. On Java 8 the framework starts, but the ECF bundles do not resolve.
+
+**Fix:** put a Java 17 or newer first on your `PATH`. Then start the script again.
 
 ### The script cannot write the console log
 
