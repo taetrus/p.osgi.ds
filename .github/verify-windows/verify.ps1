@@ -20,9 +20,13 @@ switch ($Phase) {
         }
     }
     'runtime' {
+        # V27 needs a code page that is not UTF-8, and run.bat reads the code page at the start.
+        $oldCodePage = [Console]::OutputEncoding.CodePage
+        chcp.com 437 | Out-Null
         $r = Start-Doc -Id 'V20-readme-start' -File 'README.md' -Anchor 'set OPENROUTER_API_KEY=your_key_here', 'distribution\scripts\run.bat' -Shell cmd
         if ($r) {
             $okS = Wait-Http -Run $r
+            chcp.com $oldCodePage | Out-Null
             Show-Log $r 20
             Write-Result $r.Id $r.Where 'cmd' $okS 'product answers /api/greet'
             if ($okS) {
@@ -70,7 +74,7 @@ switch ($Phase) {
             $want = $latin1.GetString([Text.Encoding]::GetEncoding($charset -replace '^cp(\d+)$', 'IBM$1').GetBytes('LOGB' + [char]0xE4 + [char]0xF6 + [char]0xFC))
             $stream = [IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite')
             $reader = New-Object IO.StreamReader($stream, $latin1, $false)
-            $okL = $reader.ReadToEnd().Contains($want + ' called')
+            $okL = $charset -eq 'cp437' -and $reader.ReadToEnd().Contains($want + ' called')
             $reader.Dispose()
         }
         Write-Result 'V27-logback-charset' 'literal' 'cmd' $okL "Logback line in the console log file, charset $charset"
