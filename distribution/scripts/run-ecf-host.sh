@@ -35,6 +35,15 @@ if [ -z "$OSGI_JAR" ]; then
     exit 1
 fi
 
+# Some bundles need Java 17. On an older Java the framework starts, but these bundles do not resolve.
+JAVA_SPEC="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.specification\.version = //p')"
+case "$JAVA_SPEC" in
+    1.*|9|1[0-6])
+        echo "ERROR: This product needs Java 17 or newer. The java on your PATH is Java $JAVA_SPEC."
+        exit 1
+        ;;
+esac
+
 echo "Starting ECF HOST: $OSGI_JAR"
 cd "$PRODUCT_DIR"
 java "$@" -jar "$OSGI_JAR" -configuration configuration -console -consoleLog

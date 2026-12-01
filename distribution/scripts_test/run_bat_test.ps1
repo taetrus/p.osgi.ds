@@ -1,4 +1,4 @@
-# Tests the console log file of run.bat, and the console charset of each .bat file, with a fake java.exe. No build and no product is necessary.
+# Tests the console log file of run.bat, the console charset of each .bat file and the Java check of the ECF and spike scripts, with a fake java.exe. No build and no product is necessary.
 # Run in Windows PowerShell 5.1: powershell -ExecutionPolicy Bypass -File distribution\scripts_test\run_bat_test.ps1
 $scripts = (Resolve-Path "$PSScriptRoot\..\scripts").Path
 $tmp = Join-Path $env:TEMP ('run bat test ' + [Guid]::NewGuid().ToString('N'))
@@ -13,6 +13,11 @@ public static class FakeJava {
             Console.Write("PROMPT>");
             Console.WriteLine("GOT[" + Console.In.ReadLine() + "]");
             return 7;
+        }
+        string spec = Environment.GetEnvironmentVariable("FAKE_SPEC");
+        if (args.Length > 0 && args[0] == "-XshowSettings:properties") {
+            if (!String.IsNullOrEmpty(spec)) Console.Error.WriteLine("    java.specification.version = " + spec + "\r\n    java.vm.specification.version = 99");
+            return 0;
         }
         foreach (string a in args) Console.WriteLine("ARG[" + a + "]");
         Console.WriteLine("CODE_FILE[" + Environment.GetEnvironmentVariable("CODE_FILE") + "]");
@@ -205,6 +210,17 @@ foreach ($s in 'ecf-host', 'ecf-consumer', 'spike-master', 'spike-detail') {
             "ARG[-Dstdout.encoding=$c] ARG[-Dstderr.encoding=$c] ARG[-Dsun.stdout.encoding=$c] ARG[-Dsun.stderr.encoding=$c]"
         }
         Check "${s}_charset_$cp ($flags)" ($flags -eq $want -and $out -contains 'ARG[-Da=b c]' -and $out -contains 'ARG[-jar]' -and $code -eq 7 -and -not (Test-Path "$p\logs"))
+    }
+}
+# The ECF and spike products need Java 17. FAKE_SPEC is the version that the fake java shows.
+chcp.com 437 | Out-Null
+foreach ($s in 'ecf-host', 'ecf-consumer', 'spike-master', 'spike-detail') {
+    foreach ($v in '1.8', '9', '11', '16', '17', '21', '100', '') {
+        $env:FAKE_SPEC = $v; Start-Bat $p '"-Da=b c"' -Script "run-$s.bat"; $env:FAKE_SPEC = ''
+        if ($v -in '1.8', '9', '11', '16') {
+            $ok = $code -eq 1 -and $out -contains "ERROR: This product needs Java 17 or newer. The java on your PATH is Java $v." -and -not ($out -match '^ARG')
+        } else { $ok = $code -eq 7 -and $out -contains 'ARG[-Da=b c]' -and $out -contains 'ARG[-jar]' -and -not ($out -match 'ERROR') }
+        Check "${s}_java_$v" $ok
     }
 }
 $p = New-Case 'a ^ b'; chcp.com 437 | Out-Null; Start-Bat $p

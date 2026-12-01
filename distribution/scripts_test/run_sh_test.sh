@@ -1,7 +1,8 @@
 #!/bin/bash
-# Tests the console log file of run.sh with a fake java. No build and no product is necessary.
+# Tests the console log file of run.sh, and the Java check of the ECF and spike scripts, with a fake java. No build and no product is necessary.
 # Run: bash distribution/scripts_test/run_sh_test.sh
-RUN_SH="$(cd "$(dirname "$0")/../scripts" && pwd)/run.sh"
+SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
+RUN_SH="$SCRIPTS/run.sh"
 NAME='^console-[0-9]{8}-[0-9]{6}\.log$'
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -147,5 +148,28 @@ exec 9>> "$LOGS/console-20200101-000000.log"
 start
 exec 9>&-
 check keeps_open_file '[ -f "$LOGS/console-20200101-000000.log" ] && [ ! -e "$LOGS/console-20200102-000000.log" ]'
+
+# The ECF and spike products need Java 17. FAKE_SPEC is the version that the fake java shows.
+new_case java17
+for n in ecf-host ecf-consumer spike-master spike-detail; do cp "$SCRIPTS/run-$n.sh" "$PRODUCT"; done
+cat > "$BOX/bin/java" <<'JAVA'
+#!/bin/bash
+if [ "$1" = "-XshowSettings:properties" ]; then
+    [ -n "$FAKE_SPEC" ] && printf 'Property settings:\n    java.specification.version = %s\n    java.vm.specification.version = 99\n' "$FAKE_SPEC" >&2
+    exit 0
+fi
+for a in "$@"; do echo "ARG[$a]"; done
+exit 7
+JAVA
+for n in ecf-host ecf-consumer spike-master spike-detail; do
+    for v in 1.8 9 11 16 17 21 100 ''; do
+        FAKE_SPEC="$v" PATH="$BOX/bin:$PATH" bash "$PRODUCT/run-$n.sh" "-Da=b c" > "$BOX/out" 2> "$BOX/err" < /dev/null
+        CODE=$?
+        case "$v" in
+            1.8|9|11|16) check "${n}_java_$v" '[ $CODE = 1 ] && grep -qxF "ERROR: This product needs Java 17 or newer. The java on your PATH is Java $v." "$BOX/out" && ! grep -q "^ARG" "$BOX/out"' ;;
+            *) check "${n}_java_${v:-unknown}" '[ $CODE = 7 ] && grep -qxF "ARG[-Da=b c]" "$BOX/out" && grep -qx "ARG\[-jar\]" "$BOX/out" && ! grep -q ERROR "$BOX/out"' ;;
+        esac
+    done
+done
 
 exit $FAILED

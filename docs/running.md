@@ -26,7 +26,7 @@ This document tells you how to start, configure, log, debug and control the OSGi
 ## Requirements
 
 - Java 8 or newer runs the main product. The run scripts use the `java` on your `PATH`. CI uses Java 21.
-- The ECF and spike products need Java 17 or newer, because some of their Equinox bundles need `JavaSE-17`. On Java 8 the ECF bundles do not resolve, and the prompt still shows.
+- The ECF and spike products need Java 17 or newer, because some of their Equinox bundles need `JavaSE-17`. On an older Java, the scripts of these products stop with an `ERROR` line and exit code 1. Without the script, the prompt shows on Java 8, but the ECF bundles do not resolve.
 - JDK 21 or newer builds the product, because Tycho 5 runs on Java 21. For the build, refer to [build.md](build.md).
 - The run scripts use the `java` command on your `PATH`.
 
@@ -391,6 +391,7 @@ Test status on 2026-12-01:
 - A person used a physical keyboard on a Windows PC (10.0.26300, code page 437, Java 25) in PowerShell. Backspace worked. `echo ğüşıöç` came back wrong at `g!` and right on the Terminal page. After `Ctrl+C` and `Y`, the file had the last line of the shell. No process stayed, and port 8080 was free.
 - On the same PC, the test sent `Ctrl+C` through a remote terminal in `cmd` and PowerShell, with `Y` and with `N`. The four files were complete. The exit codes were 0 (`cmd`) and 255 (PowerShell) with `Y`, and 130 with `N`.
 - The ECF and spike products ran in an interactive console (ConPTY) with their `.bat` scripts. They ran on 857 and 932 on Java 17 and 21, and on 1254 on Java 21 (20 runs). The Logback lines with letters of the code page were right.
+- The ECF and spike scripts stopped with the error on Java 8 (macOS and Windows) and on Java 11 (Windows). They started the products on Java 17 (macOS and Windows) and Java 21 (Windows).
 - Not tested: a physical keyboard in `cmd` or with the answer `N`, and other code pages.
 
 ## Remote debugging
