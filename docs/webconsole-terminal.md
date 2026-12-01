@@ -367,9 +367,18 @@ refuses the Gogo package. The test showed these facts:
 - `getDeclaredMethods()` of the plugin class works. SCR and `HttpServlet.doOptions` call it.
 - The public constructor and `activate` work.
 - The page renders. It is read-only (`data-shell="false"`).
-- `exec` answers 503. On 503, `terminal.js` shows `[shell not available]` and stops the input (not tested in a browser without Gogo).
+- `exec` answers 503.
 
-An application with no Gogo bundle is not tested. WebConsole 5 (`jakarta.servlet`) is not supported.
+Browser runs on 2026-12-01 also tested a product without Gogo. They used Java 21, Chrome, Edge and Firefox on Windows,
+Firefox on Linux and Safari on macOS. The results were the same in each browser:
+
+- **No Gogo bundle** (the three Gogo bundles and the Equinox console were not in `osgi.bundles`): the terminal bundle was `ACTIVE`. The page showed
+  the output and no prompt (`data-shell="false"`). Typed text had no effect. `exec` answered 503. The export had the lines.
+  The log had no `NoClassDefFoundError`.
+- **Gogo stopped while the page was open** (with the Bundles page of the WebConsole): the next command showed `[shell not available]`,
+  and the input stopped. New output still showed. After a reload the page was read-only.
+
+WebConsole 5 (`jakarta.servlet`) is not supported.
 
 ## Manual test procedure
 
@@ -427,7 +436,8 @@ Row 13 has two results. The timing of the restart selects one of them:
 
 While the product is down, the page writes `[connection lost, connecting again]` first.
 
-The tests and the browser run used JDK 21. A run on Java 8 used `curl` only (2026-11-25, Temurin 1.8.0_512,
+The tests and the first browser run used JDK 21. For browser runs on Java 8, refer to [Browser runs](#browser-runs).
+The first run on Java 8 used `curl` only (2026-11-25, Temurin 1.8.0_512,
 macOS x86_64, the product of commit `fc7ef9c`):
 
 1. The product started. The terminal bundle was `ACTIVE`.
@@ -487,7 +497,15 @@ These runs used GitHub Actions runners on 2026-12-01, on Java 21, with visible b
 - `window.onerror` received the notice `ResizeObserver loop completed with undelivered notifications.` in each browser.
   The console of Chrome and Edge on Windows was empty. The terminal worked.
 
-Not tested: a browser on Java 8, rows 13 and 14 in a browser other than Chrome, and a runtime with no Gogo.
+More runs on the same day:
+
+| Check | Browsers | Result |
+|-------|----------|--------|
+| Row 13, 3 restarts in each browser (Java 21) | Chrome, Edge and Firefox (Windows), Firefox (Linux), Safari 26.6 (macOS) | Passed. Each restart (15) gave the first result, `[the page is old, load it again]`. |
+| Row 14 (Java 21) | The same | Passed. `exec` answered 403. |
+| Rows 1 to 12, 14 and 15 to 22, and row 13 (3 restarts), product on Java 8 | Chrome, Edge and Firefox (Windows), Firefox (Linux) | Passed. Each restart (12) gave the first result. |
+
+The Java 8 test read the Java version from the output of the product (1.8.0_512 on Windows, 1.8.0_514 on Linux).
 
 ## Check the terminal on Windows
 
