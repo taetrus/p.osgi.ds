@@ -63,10 +63,22 @@ The assembly descriptor (`fatjar/src/assembly/fatjar.xml`) puts these items into
 
 - The compiled `Main` class.
 - All `*.jar` files from the `plugins/` directory of the built product, in `bundles/`.
-- `fatjar/src/main/resources/configuration/logback.xml`. This file is not the same file as `distribution/configuration/logback.xml`. Both use the [log charset](running.md#log-charset). On Windows, the fat JAR ran on code page 857. Its log lines had the right letters on Java 8 and 17, but not on Java 21.
+- `fatjar/src/main/resources/configuration/logback.xml`. This file is not the same file as `distribution/configuration/logback.xml`. Both use the [log charset](running.md#log-charset). For Windows, refer to [Log letters on Windows](#log-letters-on-windows).
 - The health check files `distribution/configuration/configs/*.config`, in `configuration/configs/`.
 
 The JAR contains only the main product. The ECF and spike bundles are not in it.
+
+### Log letters on Windows
+
+On code page 857, the log lines had the right letters on Java 8 and 17. On Java 21, letters that are not ASCII were wrong,
+because the fat JAR has no script that gives the code page to Java. Give it on the command line:
+
+```bat
+java -Dsun.stdout.encoding=cp857 -jar fatjar\target\osgi-fatjar.jar
+```
+
+Use the number that `chcp` shows. With this property, the line was right on code page 857 and Java 21. On code page 932, use
+`-Dconsole.charset=MS932`. This was also right on Java 21. Other code pages are not tested with the fat JAR.
 
 ---
 

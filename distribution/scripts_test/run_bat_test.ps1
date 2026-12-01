@@ -1,4 +1,4 @@
-# Tests the console log file of run.bat with a fake java.exe. No build and no product is necessary.
+# Tests the console log file of run.bat, and the console charset of each .bat file, with a fake java.exe. No build and no product is necessary.
 # Run in Windows PowerShell 5.1: powershell -ExecutionPolicy Bypass -File distribution\scripts_test\run_bat_test.ps1
 $scripts = (Resolve-Path "$PSScriptRoot\..\scripts").Path
 $tmp = Join-Path $env:TEMP ('run bat test ' + [Guid]::NewGuid().ToString('N'))

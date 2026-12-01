@@ -126,7 +126,7 @@ The two scripts are `distribution/scripts/run.sh` and `distribution/scripts/run.
 3. The script finds `plugins/org.eclipse.osgi_*.jar`. If there is no jar, it shows an error and tells you to build first.
 4. The script changes to the product directory, makes the [console log file](#console-log-file) and starts Java.
 
-The Java command is the same in the two scripts. With the console log file, `run.bat` also gives the code page of the console to Java.
+The Java command is the same in the two scripts. `run.bat` also gives the code page of the console to Java.
 
 ```bash
 # run.sh ("$@" carries your arguments; run.bat uses %*)
@@ -170,7 +170,7 @@ x86_64/
 │   └── mcp.json                # MCP client config (not read by the application)
 ├── p2/, artifacts.xml, eclipse.ini
 ├── logs/                       # Console log files, after the first start
-└── run.sh                      # Linux only (Windows: run.bat and console-tee.ps1)
+└── run.sh                      # Linux only (Windows: run.bat, console-charset.bat and console-tee.ps1)
 ```
 
 macOS (`macosx/cocoa/x86_64/`):
@@ -290,11 +290,11 @@ The source file is `distribution/configuration/logback.xml`. The build copies it
 
 ### Log charset
 
-Logback uses the charset in the system property `console.charset`. If it is not set, Logback uses `sun.stdout.encoding`, and then the default charset of Java. On Windows, `run.bat` sets one of the two properties to the code page of the console, with and without the console log file. Thus the log lines have the right letters on the screen, in the console log file and on the Terminal page.
+Logback uses the charset in the system property `console.charset`. If it is not set, Logback uses `sun.stdout.encoding`, and then the default charset of Java. On Windows, `run.bat` and the `.bat` scripts of the ECF and spike products set one of the two properties to the code page of the console. `run.bat` does this with and without the console log file. The helper script `console-charset.bat` finds the code page. Thus the log lines have the right letters on the screen, in the console log file and on the Terminal page.
 
 - A letter that the code page does not have becomes `?`. Example: `ğ` on code page 437. To keep all letters, run `chcp 65001` before `run.bat`.
-- On the code pages 932, 949 and 950, `run.bat` sets `console.charset` (`MS932`, `MS949`, `MS950`). Java cannot load these charsets at its start, so `System.out` itself keeps the default charset of Java. Only Logback and the Terminal page use `console.charset`.
-- The scripts of the ECF and spike products, and the fat JAR, set neither property. On Windows with code page 857, their log lines were wrong on Java 21 for letters that are not ASCII. They were right on Java 17. On Java 8 the fat JAR and the spike products were right. The main product with `run.bat` does not have this limit.
+- On the code pages 932, 949 and 950, the scripts set `console.charset` (`MS932`, `MS949`, `MS950`). Java cannot load these charsets at its start, so `System.out` itself keeps the default charset of Java. Only Logback and the Terminal page use `console.charset`.
+- The fat JAR has no script, so nothing sets the property. Refer to [fat-jar.md](fat-jar.md#log-letters-on-windows).
 - `run.sh` does not set the properties. The bytes of the log lines were the same as with no `<charset>` (macOS and Linux, with and without a UTF-8 locale).
 - The second property is not `stdout.encoding`: on Java 21 that is `US-ASCII` with `LANG=C`, and the log lines would lose letters.
 
@@ -390,6 +390,7 @@ Test status on 2026-12-01:
 - A full disk (Windows, macOS and Linux, Java 21): the product continued, and the screen showed all later lines. One message showed that the disk is full. The last of these lines was not in the file. After the disk had space again, the file received new lines on macOS only. On Windows and Linux it received none for the rest of the run.
 - A person used a physical keyboard on a Windows PC (10.0.26300, code page 437, Java 25) in PowerShell. Backspace worked. `echo ğüşıöç` came back wrong at `g!` and right on the Terminal page. After `Ctrl+C` and `Y`, the file had the last line of the shell. No process stayed, and port 8080 was free.
 - On the same PC, the test sent `Ctrl+C` through a remote terminal in `cmd` and PowerShell, with `Y` and with `N`. The four files were complete. The exit codes were 0 (`cmd`) and 255 (PowerShell) with `Y`, and 130 with `N`.
+- The ECF and spike products ran in an interactive console (ConPTY) with their `.bat` scripts. They ran on 857 and 932 on Java 17 and 21, and on 1254 on Java 21 (20 runs). The Logback lines with letters of the code page were right.
 - Not tested: a physical keyboard in `cmd` or with the answer `N`, and other code pages.
 
 ## Remote debugging
