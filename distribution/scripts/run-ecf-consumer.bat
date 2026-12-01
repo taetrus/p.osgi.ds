@@ -26,6 +26,14 @@ if not defined OSGI_JAR (
     exit /b 1
 )
 
+rem Some bundles need Java 17. On an older Java the framework starts, but these bundles do not resolve.
+set "JAVA_SPEC="
+for /f "tokens=2 delims== " %%V in ('java -XshowSettings:properties -version 2^>^&1 ^| findstr /l /c:" java.specification.version "') do set "JAVA_SPEC=%%V"
+if defined JAVA_SPEC for /f "delims=." %%V in ("!JAVA_SPEC!") do if %%V LSS 17 (
+    echo ERROR: This product needs Java 17 or newer. The java on your PATH is Java !JAVA_SPEC!.
+    exit /b 1
+)
+
 echo Starting ECF CONSUMER: %OSGI_JAR%
 rem Sets CHARSET_FLAGS: the code page of the console.
 rem A call doubles each "^" in a quoted path. Thus the call has no path.
