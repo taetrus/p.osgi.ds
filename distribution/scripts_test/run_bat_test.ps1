@@ -174,6 +174,16 @@ foreach ($cp in 437, 65001, 932) {
     $want = switch ($cp) { 437 { 'ARG[-Dstdout.encoding=cp437]' } 65001 { 'ARG[-Dstdout.encoding=UTF-8]' } 932 { '' } }
     Check "code_page_$cp ($flag)" ($flag -eq $want -and $out -contains 'ARG[-jar]' -and -not ($out -match '^ARG\[!'))
 }
+
+# The same without the file, because Logback uses the property and Java 19+ does not set it.
+$p = New-Case 'cpoff'; $env:CONSOLE_LOG = 'off'
+foreach ($cp in 437, 932) {
+    chcp.com $cp | Out-Null; Start-Bat $p
+    $flag = @($out | Where-Object { $_ -match '^ARG\[-Dsun\.stdout\.encoding=' }) -join ''
+    $want = switch ($cp) { 437 { 'ARG[-Dsun.stdout.encoding=cp437]' } 932 { '' } }
+    Check "off_code_page_$cp ($flag)" ($flag -eq $want -and $out -contains 'ARG[-jar]' -and $code -eq 7 -and -not (Test-Path "$p\logs"))
+}
+$env:CONSOLE_LOG = ''
 chcp.com 437 | Out-Null
 
 Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

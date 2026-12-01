@@ -2,6 +2,10 @@
 <configuration>
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
+            <!-- Windows: run.bat or Java (8 to 18) sets sun.stdout.encoding to the code page of the
+                 console. If it is not set, this is the default charset. Not stdout.encoding: without
+                 a locale on Linux and macOS it is US-ASCII, and the letters would be lost. -->
+            <charset>${sun.stdout.encoding:-${file.encoding}}</charset>
             <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
         </encoder>
     </appender>

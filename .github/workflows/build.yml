@@ -64,7 +64,7 @@ jobs:
           - phase: tests
             expected: 7
           - phase: runtime
-            expected: 10
+            expected: 11
           - phase: resume
             expected: 2
     defaults:

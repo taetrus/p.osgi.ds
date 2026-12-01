@@ -268,6 +268,7 @@ The source file is `distribution/configuration/logback.xml`. The build copies it
 <configuration>
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
+            <charset>${sun.stdout.encoding:-${file.encoding}}</charset>
             <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
         </encoder>
     </appender>
@@ -285,6 +286,15 @@ The source file is `distribution/configuration/logback.xml`. The build copies it
     <logger name="org.eclipse.jetty" level="WARN" />
 </configuration>
 ```
+
+### Log charset
+
+Logback uses the charset in the system property `sun.stdout.encoding`, or the default charset of Java if it is not set. On Windows, `run.bat` sets the property to the code page of the console, with and without the console log file. Thus the log lines have the right letters on the screen, in the console log file and on the Terminal page.
+
+- A letter that the code page does not have becomes `?`. Example: `ğ` on code page 437. To keep all letters, run `chcp 65001` before `run.bat`.
+- `run.bat` does not set the property on the code pages 932, 949 and 950. Logback then uses the default charset, and a letter that is not ASCII can be wrong.
+- `run.sh` does not set the property. The bytes of the log lines were the same as with no `<charset>` (macOS and Linux, with and without a UTF-8 locale).
+- The property is not `stdout.encoding`: on Java 21 that is `US-ASCII` with `LANG=C`, and the log lines would lose letters.
 
 ### Log levels
 
@@ -357,19 +367,22 @@ Effects:
 
 - `System.out` and `System.err` go to the same pipe. A redirect of the script (`2> err.txt`) no longer separates them. To separate them, set `CONSOLE_LOG=off`.
 - If the script cannot make the file, it prints one `WARNING: cannot write the console log in <directory>` and starts the product without it.
-- On Windows, `console-tee.ps1` writes the file. It needs Windows PowerShell. `run.bat` starts PowerShell two times, so the start is slower. The file has the code page of the console. On the code pages 932, 949 and 950, Java uses its default charset.
+- On Windows, `console-tee.ps1` writes the file. It needs Windows PowerShell. `run.bat` starts PowerShell two times, so the start is slower. The file has the code page of the console: `System.out`, `System.err` and the Logback lines. On the code pages 932, 949 and 950, Java uses its default charset.
+- On Windows, text that is not ASCII comes back wrong when you type it at the `g!` prompt. This is also so without the file and on code page 65001. Example: `echo ğ`. A probable cause (not tested): Gogo reads each byte as one character and prints in the default charset of Java. The Terminal page does not have this problem for `äöü`. Refer to [its Windows check](webconsole-terminal.md#check-the-terminal-on-windows).
 - On Windows, `Ctrl+C` stops Java, and then `cmd` asks `Terminate batch job (Y/N)?`. Java has already stopped. The log is complete with each answer:
   - `N`: the exit code in `cmd` is the exit code of Java (130).
   - `Y`: `cmd` stops the script before its end. The exit code was 0 in `cmd` (130 with `CONSOLE_LOG=off`) and 255 in PowerShell. One small file `console-tee-<ID>.tmp` stays in `%TEMP%`. A later start deletes these files when they are older than one day.
 
-Test status on 2026-11-30:
+Test status on 2026-12-01:
 
 - `distribution/scripts_test/run_sh_test.sh` (macOS and Linux) and `run_bat_test.ps1` (Windows) passed. They use a fake `java`.
 - The real product ran on macOS. After `kill -9` (exit code 137) and after `Ctrl+C` (exit code 130), the file had the output. No process stayed. With a fake `java`, the file also had the lines after SIGTERM, SIGHUP and SIGQUIT to the process group (macOS and Linux).
 - The real product ran on Windows on the CI runner, with no interactive console.
 - On Windows, `run.bat` ran with a small Java program in place of the product. After `Ctrl+C` and after a forced stop of Java, the file had the output. The console showed `äöü` as `äöü` with code page 437 on Java 8, 17 and 21. See the [design](superpowers/specs/2026-11-29-console-log-file-design.md).
 - The real product ran on Windows on the CI runner in an interactive console (ConPTY, Java 21). After the commands `ss` and `echo`, the test sent the `Ctrl+C` key. It did this 3 times in `cmd` with `Y`, 2 times in `cmd` with `N`, and 2 times in PowerShell with `Y`. Each time, the file had the output of the commands and the last line of the shell. No process stayed, and port 8080 was free.
-- Not tested: a full disk, and code pages other than 437 in a real console.
+- On Windows in an interactive console (ConPTY), `run.bat` ran with the small Java program on code page 857. The console and the file showed `ğĞşŞıİüÜöÖçÇ` on Java 8, 17 and 21.
+- The real product ran there on code page 857 (Java 8, 17 and 21). On Java 21 it also ran on 437, 1254, 65001 and 932. A Logback line with the same letters was right on 857, 1254 and 65001: on the screen, in the file and on the Terminal page. On 437 the letters `ğĞşŞıİ` became `?`. On 932 the line was wrong.
+- Not tested: a full disk, and other code pages.
 - Not tested in an interactive Windows console: the answer `N` in PowerShell, and the product on a Java version other than 21.
 
 ## Remote debugging

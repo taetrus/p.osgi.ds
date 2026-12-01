@@ -20,9 +20,13 @@ switch ($Phase) {
         }
     }
     'runtime' {
+        # V27 needs a code page that is not UTF-8, and run.bat reads the code page at the start.
+        $oldCodePage = [Console]::OutputEncoding.CodePage
+        chcp.com 437 | Out-Null
         $r = Start-Doc -Id 'V20-readme-start' -File 'README.md' -Anchor 'set OPENROUTER_API_KEY=your_key_here', 'distribution\scripts\run.bat' -Shell cmd
         if ($r) {
             $okS = Wait-Http -Run $r
+            chcp.com $oldCodePage | Out-Null
             Show-Log $r 20
             Write-Result $r.Id $r.Where 'cmd' $okS 'product answers /api/greet'
             if ($okS) {
@@ -59,6 +63,21 @@ switch ($Phase) {
             $okF = ($file.Name -match '^console-\d{8}-\d{6}\.log$') -and $text.Contains('App.start()')
         }
         Write-Result 'V25-console-log-file' 'literal' 'cmd' $okF "console log file: $(if ($file) { $file.Name } else { 'none' })"
+        # Logback must use the charset that run.bat gives to Java, so that the file has one charset.
+        curl.exe -s -o NUL 'http://localhost:8080/api/greet/LOGB%C3%A4%C3%B6%C3%BC'
+        Start-Sleep 3
+        $java = @(Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" | Where-Object { $_.CommandLine -match '-Dsun\.stdout\.encoding=' })
+        $charset = if ($java.Count -and $java[0].CommandLine -match '-Dsun\.stdout\.encoding=(\S+)') { $Matches[1] } else { 'none' }
+        $okL = $false
+        if ($file) {
+            $latin1 = [Text.Encoding]::GetEncoding(28591)
+            $stream = [IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite')
+            $reader = New-Object IO.StreamReader($stream, $latin1, $false)
+            # The bytes of "LOGB" and three umlauts in cp437: 84 94 81.
+            $okL = $charset -eq 'cp437' -and $reader.ReadToEnd().Contains('LOGB' + [char]0x84 + [char]0x94 + [char]0x81 + ' called')
+            $reader.Dispose()
+        }
+        Write-Result 'V27-logback-charset' 'literal' 'cmd' $okL "Logback line in the console log file, charset $charset"
         Stop-AllJava
         Invoke-Doc -Id 'V26-run-bat-test' -Literal '& "$env:GITHUB_WORKSPACE\distribution\scripts_test\run_bat_test.ps1"' -Shell powershell -Expect 'ALL PASS' -NotExpect 'FAIL' -TimeoutSec 300 | Out-Null
         $ws = 'C:\ws-fixture'
