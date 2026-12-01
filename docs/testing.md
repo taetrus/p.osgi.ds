@@ -532,7 +532,7 @@ log. The file is in `src_test/`, thus it is not in the bundle jar.
 
 ### D.1 Test classes
 
-The project contains eighteen tier 1 classes with **138 tests** and four tier 2 classes with
+The project contains eighteen tier 1 classes with **139 tests** and four tier 2 classes with
 **13 tests**. The Javadoc of each class is a short lesson about one test idea.
 
 | Bundle | Class | Tier | Tests | What the class teaches |
@@ -547,7 +547,7 @@ The project contains eighteen tier 1 classes with **138 tests** and four tier 2 
 | `com.kk.pde.ds.spike.master` | `MasterAppTest` | 1 | 6 | **Mockito, part 2.** `when(...).thenReturn(...)`, `ArgumentCaptor`, `InOrder`, `spy()` and its two problems. Swing code without a screen, with `SwingUtilities.invokeAndWait`. |
 | `com.kk.pde.ds.webconsole.terminal` | `OutputHubTest` | 1 | 9 | A bounded ring buffer: sequence numbers, continue after a number, lines that are gone, only the new lines from a full buffer. The count of lines that are gone does not count the end markers of commands. |
 | `com.kk.pde.ds.webconsole.terminal` | `LineAssemblerTest` | 1 | 6 | Bytes to lines: decoding, line ends and a partial line. |
-| `com.kk.pde.ds.webconsole.terminal` | `StdCaptureTest` | 1 | 8 | A tee on `System.out` and `System.err`: write to both targets, put the streams back, and do not replace a foreign stream. |
+| `com.kk.pde.ds.webconsole.terminal` | `StdCaptureTest` | 1 | 9 | A tee on `System.out` and `System.err`: write to both targets, put the streams back, and do not replace a foreign stream. |
 | `com.kk.pde.ds.webconsole.terminal` | `TextSanitizerTest` | 1 | 15 | Control characters and escape sequences in output: keep the colors, remove the rest. `plain` also removes the colors, for the export file. |
 | `com.kk.pde.ds.webconsole.terminal` | `SseEncoderTest` | 1 | 3 | The text format of Server-Sent Events. |
 | `com.kk.pde.ds.webconsole.terminal` | `TokenTest` | 1 | 4 | The random request token and its check. |

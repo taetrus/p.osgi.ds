@@ -77,7 +77,7 @@ For the build procedure, refer to [build.md](build.md).
    ```bash
    JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw clean verify
    ```
-2. The product still runs on Java 8 or later. This requirement is for the build only.
+2. The main product still runs on Java 8 or later. The ECF and spike products need Java 17 or later. This requirement is for the build only.
 
 ### `-pl X -am` cannot find an OSGi bundle
 

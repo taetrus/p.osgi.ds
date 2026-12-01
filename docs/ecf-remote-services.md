@@ -129,6 +129,7 @@ demo.
    and the BREE declaration, not the runtime. ECF moved to Java 11/17 at version 3.15.
    For consistency, we pinned the **3.14.x line**, the last line with `JavaSE-1.8`
    BREEs. The runtime is Java 21, so the Java 17 Equinox bundles also resolve.
+   On Java 8 these bundles do not resolve, so the ECF and spike products need Java 17 or newer.
    Lesson: check the JVM that runs the product, not the value in the manifest.
 
 2. **Maven does not see OSGi dependencies.** The Tycho Maven location resolves Maven
