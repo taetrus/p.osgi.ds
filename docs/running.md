@@ -370,7 +370,7 @@ Effects:
 - `System.out` and `System.err` go to the same pipe. A redirect of the script (`2> err.txt`) no longer separates them. To separate them, set `CONSOLE_LOG=off`.
 - If the script cannot make the file, it prints one `WARNING: cannot write the console log in <directory>` and starts the product without it.
 - On Windows, `console-tee.ps1` writes the file. It needs Windows PowerShell. `run.bat` starts PowerShell two times, so the start is slower. The file has the code page of the console: `System.out`, `System.err` and the Logback lines. On the code pages 932, 949 and 950, only the Logback lines have the code page. `System.out` uses the default charset of Java.
-- On Windows, text that is not ASCII comes back wrong when you type it at the `g!` prompt. This is also so without the file and on code page 65001. Example: `echo ğ`. The cause is in the bytecode of Gogo (shell 1.1.4, runtime 1.1.6). Gogo reads each byte as one character. It prints in the default charset of Java. No property changes this. The Terminal page does not have this problem for `äöü`. Refer to [its Windows check](webconsole-terminal.md#check-the-terminal-on-windows).
+- On Windows, text that is not ASCII comes back wrong when you type it at the `g!` prompt. This is also so without the file and on code page 65001. Example: `echo ğ`. The cause is in the bytecode of Gogo (shell 1.1.4, runtime 1.1.6). Gogo reads each byte as one character. It prints in the default charset of Java. No property changes this. The Terminal page does not have this problem for `äöü` and `ğüşıöç`. Refer to [its Windows check](webconsole-terminal.md#check-the-terminal-on-windows).
 - On Windows, `Ctrl+C` stops Java, and then `cmd` asks `Terminate batch job (Y/N)?`. Java has already stopped. The log is complete with each answer:
   - `N`: the exit code in `cmd` is the exit code of Java (130).
   - `Y`: `cmd` stops the script before its end. The exit code was 0 in `cmd` (130 with `CONSOLE_LOG=off`) and 255 in PowerShell. One small file `console-tee-<ID>.tmp` stays in `%TEMP%`. A later start deletes these files when they are older than one day.
@@ -388,7 +388,9 @@ Test status on 2026-12-01:
 - The real product also ran on Java 21 on 437, 850, 852, 857, 866, 1250, 1251, 1252, 1253, 1254 and 65001. A line with letters of the code page was right in the three places.
 - The test sent `Ctrl+C` to the real product in `cmd` and in PowerShell, with `Y` and with `N`. It did this on Java 8, 17 and 21 (12 runs). Each time, the file had the last line of the shell. No process stayed, and port 8080 was free. The exit code in PowerShell was 130 with `N` and 255 with `Y`.
 - A full disk (Windows, macOS and Linux, Java 21): the product continued, and the screen showed all later lines. One message showed that the disk is full. The last of these lines was not in the file. After the disk had space again, the file received new lines on macOS only. On Windows and Linux it received none for the rest of the run.
-- Not tested: a physical keyboard on Windows (the tests send the keys through ConPTY), and other code pages.
+- A person used a physical keyboard on a Windows PC (10.0.26300, code page 437, Java 25) in PowerShell. Backspace worked. `echo ğüşıöç` came back wrong at `g!` and right on the Terminal page. After `Ctrl+C` and `Y`, the file had the last line of the shell. No process stayed, and port 8080 was free.
+- On the same PC, the test sent `Ctrl+C` through a remote terminal in `cmd` and PowerShell, with `Y` and with `N`. The four files were complete. The exit codes were 0 (`cmd`) and 255 (PowerShell) with `Y`, and 130 with `N`.
+- Not tested: a physical keyboard in `cmd` or with the answer `N`, and other code pages.
 
 ## Remote debugging
 
