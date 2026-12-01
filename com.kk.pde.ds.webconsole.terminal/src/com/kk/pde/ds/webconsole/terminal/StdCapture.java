@@ -41,8 +41,8 @@ public final class StdCapture {
         originalOut = System.out;
         originalErr = System.err;
         AtomicBoolean reported = new AtomicBoolean();
-        Charset outCharset = consoleCharset("stdout.encoding", "sun.stdout.encoding");
-        Charset errCharset = consoleCharset("stderr.encoding", "sun.stderr.encoding");
+        Charset outCharset = consoleCharset("console.charset", "stdout.encoding", "sun.stdout.encoding");
+        Charset errCharset = consoleCharset("console.charset", "stderr.encoding", "sun.stderr.encoding");
         teeOut = new Tee(originalOut, assembler("out", outCharset), originalErr, reported);
         teeErr = new Tee(originalErr, assembler("err", errCharset), originalErr, reported);
         streamOut = printStream(teeOut, outCharset);
@@ -105,12 +105,13 @@ public final class StdCapture {
     }
 
     /**
-     * The charset of a console stream: the system property {@code property} (Java 18+), else
-     * {@code legacyProperty} (Java 8 to 17), else the default charset. An unknown or invalid
-     * name falls back to the next option. Thus the tee writes the same bytes as before.
+     * The charset of a console stream: the first of the system properties with a known name,
+     * else the default charset. {@code stdout.encoding} is for Java 18+ and
+     * {@code sun.stdout.encoding} for Java 8 to 17. With these, the tee writes the same bytes as
+     * before. {@code console.charset} is for a console charset that Java cannot load at its start.
      */
-    static Charset consoleCharset(String property, String legacyProperty) {
-        for (String key : new String[] { property, legacyProperty }) {
+    static Charset consoleCharset(String... properties) {
+        for (String key : properties) {
             String name = System.getProperty(key);
             if (name != null) {
                 try {

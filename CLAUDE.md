@@ -78,7 +78,8 @@ Use the Maven Wrapper `./mvnw` for all builds. It pins the Maven version that CI
 ./mvnw -f tools/pde2tycho verify
 ```
 
-The build needs JDK 21 or later, because Tycho 5 runs on Java 21. CI uses Temurin 21. The product runs on Java 8+.
+The build needs JDK 21 or later, because Tycho 5 runs on Java 21. CI uses Temurin 21. The main product runs on Java 8+.
+The ECF and spike products need Java 17+.
 
 ## Testing
 
@@ -89,7 +90,7 @@ name selects the tier:
 - `*Test` is tier 1. A plain JVM runs it through maven-surefire (phase `test`).
 - `*IT` is tier 2. A live Equinox runs it through `tycho-surefire:plugin-test` (phase `integration-test`).
 
-There are 138 tier-1 tests and 13 tier-2 tests. The Javadoc of each test class is a short tutorial.
+There are 139 tier-1 tests and 13 tier-2 tests. The Javadoc of each test class is a short tutorial.
 This layout is the reference for a larger Tycho project. Keep it clean and easy to copy.
 
 ```bash
@@ -177,7 +178,7 @@ After a successful build:
 
 ## Running the Application
 
-> **Java requirement:** Java 8+ at runtime. The run scripts use the `java` on your `PATH`. Only CI pins Java 21.
+> **Java requirement:** Java 8+ at runtime (Java 17+ for the ECF and spike products). The run scripts use the `java` on your `PATH`. Only CI pins Java 21.
 
 **Simplest: run from the source tree. The scripts find the OS and the product path automatically.**
 
@@ -469,7 +470,7 @@ Design and findings: see the spike documents in the Documentation Map.
 
 ## Technology Stack
 
-- **Java 8+** at runtime. All shipped bundles and the fat JAR launcher use Java 8 bytecode.
+- **Java 8+** at runtime (17+ for the ECF and spike products). All shipped bundles and the fat JAR launcher use Java 8 bytecode.
   The build and the tests need JDK 21 or later.
 - **Tycho 5.0.4** (Maven OSGi build)
 - **Equinox 3.23 (2025-03 line)**: `org.eclipse.osgi` 3.23.0. The target platform comes from Maven Central, with no p2 URLs.

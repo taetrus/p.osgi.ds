@@ -175,6 +175,15 @@ foreach ($cp in 437, 65001, 932) {
     Check "code_page_$cp ($flag)" ($flag -eq $want -and $out -contains 'ARG[-jar]' -and -not ($out -match '^ARG\[!'))
 }
 
+# Java cannot load these charsets at its start, but Logback and the Terminal page can load them later.
+$p = New-Case 'cpasia'
+foreach ($cp in 437, 932, 949, 950) {
+    chcp.com $cp | Out-Null; Start-Bat $p
+    $flag = @($out | Where-Object { $_ -match '^ARG\[-Dconsole\.charset=' }) -join ''
+    $want = if ($cp -eq 437) { '' } else { "ARG[-Dconsole.charset=MS$cp]" }
+    Check "console_charset_$cp ($flag)" ($flag -eq $want -and $out -contains 'ARG[-jar]' -and $code -eq 7)
+}
+
 # The same without the file, because Logback uses the property and Java 19+ does not set it.
 $p = New-Case 'cpoff'; $env:CONSOLE_LOG = 'off'
 foreach ($cp in 437, 932) {

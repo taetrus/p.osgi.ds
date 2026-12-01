@@ -56,6 +56,8 @@ if "!CODE_PAGE!"=="65001" set "CONSOLE_CHARSET=UTF-8"
 rem Java cannot load these charsets at its start. Its default is better than the fallback.
 for %%C in (932 949 950) do if "!CODE_PAGE!"=="%%C" set "CONSOLE_CHARSET="
 set "CHARSET_FLAGS="
+rem Logback and the Terminal page load the charset later, so they can use it.
+for %%C in (932 949 950) do if "!CODE_PAGE!"=="%%C" set "CHARSET_FLAGS=-Dconsole.charset=MS%%C"
 if defined CONSOLE_CHARSET set "CHARSET_FLAGS=-Dstdout.encoding=!CONSOLE_CHARSET! -Dstderr.encoding=!CONSOLE_CHARSET! -Dsun.stdout.encoding=!CONSOLE_CHARSET! -Dsun.stderr.encoding=!CONSOLE_CHARSET!"
 
 rem Without spaces: "set CONSOLE_LOG=off && run.bat" gives a space at the end of the value.

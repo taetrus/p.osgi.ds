@@ -103,6 +103,10 @@ flags both work.
 | `terminal.shell.enabled` | `true` | `false` makes the page read-only. `exec` answers with status 403. The output stream stays on. |
 | `terminal.prompt` | `osgi> ` | The prompt text on the page. |
 
+The capture of `System.out` and `System.err` decodes the bytes with the charset in the system property
+`console.charset`, if it is set. `run.bat` sets it on the Windows code pages 932, 949 and 950. Refer to
+[Log charset](running.md#log-charset).
+
 Example:
 
 ```bash
@@ -382,8 +386,8 @@ window (1200 x 800). All rows passed in the two runs. After the review fixes (Ex
 button, Solarized Dark red `#ff5f56`, `aria-live` on the size label), the two runs passed again
 on the same day. Red has a contrast of at least 4.5:1 in each theme except Dark. Dark keeps the
 xterm.js default red (4.1:1). The checks read the state of xterm.js, the
-computed colors at the edges of the terminal, and screenshots. Firefox and Safari are not tested.
-A run on Windows is not tested.
+computed colors at the edges of the terminal, and screenshots. For other browsers and Windows, refer to
+[Browser runs](#browser-runs).
 
 | # | Action | Expected result |
 |---|--------|-----------------|
@@ -462,8 +466,28 @@ A macOS run on the final code repeated rows 1 and 5 in headless Google Chrome 15
 (2026-11-25). Row 1 passed in 5 of 5 new tabs (top 132 px, height 665 px, window height 813
 px). Row 5 passed.
 
-Not tested: a browser on Java 8, a headed (visible) browser, Firefox, Safari, a browser on
-Windows other than headless Chrome, and a runtime with no Gogo.
+### Browser runs
+
+These runs used GitHub Actions runners on 2026-12-01, on Java 21, with visible browser windows.
+
+| System | Browser | Rows 1 to 12 and 15 to 22 |
+|--------|---------|---------------------------|
+| Windows Server | Chrome 158, Edge 158, Firefox 160 | 32 of 32 checks passed in each browser |
+| Linux | Firefox 160 | 32 of 32 checks passed |
+| macOS | Firefox 154 and 160 | 32 of 32 checks passed in each version |
+| macOS | Safari 26.6 and 27.2 | 28 of 32 checks passed in each version. The 4 failures come from the driver (see below). |
+
+- Selenium sent the keys. A local proxy added the login and a hook to read the xterm.js object.
+- On Windows, the 31 DevTools checks of rows 15 to 22 also passed in headless Chrome, visible Chrome and visible Edge.
+- On Windows, rows 23 and 24 passed with `curl.exe`.
+- `safaridriver` does not send a letter together with `Cmd` or `Ctrl`. In a plain text field, its `Cmd+V` also had no effect.
+  Thus copy, the two paste rows and the reload row failed in Safari.
+- A second Safari run (macOS 15.7.9) used no driver. The test sent the keys through System Events. Typing, `Ctrl+C`,
+  row 9, row 10 and row 11 passed (8 of 8 checks).
+- `window.onerror` received the notice `ResizeObserver loop completed with undelivered notifications.` in each browser.
+  The console of Chrome and Edge on Windows was empty. The terminal worked.
+
+Not tested: a browser on Java 8, rows 13 and 14 in a browser other than Chrome, and a runtime with no Gogo.
 
 ## Check the terminal on Windows
 
@@ -510,7 +534,7 @@ Notes:
   The body goes as UTF-8 bytes.
 - Step 5 checks the shell output path. The command output goes from the Gogo session through a
   UTF-8 stream of the plugin to the hub, and then to the stream. Step 5 does not check the
-  capture of `System.out` (`StdCapture`). That path uses the console charset of the JVM.
+  capture of `System.out` (`StdCapture`). That path uses `console.charset` or the console charset of the JVM.
 
 ## Related documents
 

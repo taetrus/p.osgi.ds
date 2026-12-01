@@ -178,6 +178,31 @@ class StdCaptureTest {
         }
     }
 
+    // run.bat sets console.charset on the code pages 932, 949 and 950. Java cannot use these
+    // charsets for System.out at its start, so stdout.encoding has a different value there.
+    @Test
+    void consoleCharsetPropertyComesFirst() {
+        String saved = System.getProperty("stdout.encoding");
+        System.setProperty("stdout.encoding", "ISO-8859-1");
+        System.setProperty("console.charset", "MS932");
+        try {
+            capture = new StdCapture(hub, 1000);
+            capture.install();
+            System.out.println("\u3042");
+            byte[] bytes = outBytes.toByteArray();
+            assertEquals((byte) 0x82, bytes[0]);
+            assertEquals((byte) 0xA0, bytes[1]);
+            assertEquals("\u3042", hub.since(0).lines.get(0).text);
+        } finally {
+            System.clearProperty("console.charset");
+            if (saved == null) {
+                System.clearProperty("stdout.encoding");
+            } else {
+                System.setProperty("stdout.encoding", saved);
+            }
+        }
+    }
+
     @Test
     void controlSequencesAreCleaned() {
         capture = new StdCapture(hub, 1000);

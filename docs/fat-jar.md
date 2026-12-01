@@ -63,7 +63,7 @@ The assembly descriptor (`fatjar/src/assembly/fatjar.xml`) puts these items into
 
 - The compiled `Main` class.
 - All `*.jar` files from the `plugins/` directory of the built product, in `bundles/`.
-- `fatjar/src/main/resources/configuration/logback.xml`. This file is not the same file as `distribution/configuration/logback.xml`. Both use the [log charset](running.md#log-charset). The fat JAR with this charset is not tested on Windows.
+- `fatjar/src/main/resources/configuration/logback.xml`. This file is not the same file as `distribution/configuration/logback.xml`. Both use the [log charset](running.md#log-charset). On Windows, the fat JAR ran on code page 857. Its log lines had the right letters on Java 8 and 17, but not on Java 21.
 - The health check files `distribution/configuration/configs/*.config`, in `configuration/configs/`.
 
 The JAR contains only the main product. The ECF and spike bundles are not in it.
