@@ -34,6 +34,9 @@ out/
 # VS Code
 .vscode/
 
+# The chatbot makes this file in <working directory>/settings. It can hold an API key in plaintext.
+chatbot.properties
+
 # Claude Code local settings
 .claude/settings.local.json
 
