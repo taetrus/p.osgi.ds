@@ -43,6 +43,21 @@ rem Airgapped safety: forbid external DTD/schema/stylesheet fetching during XML 
 set "OFFLINE_XML=-Djavax.xml.accessExternalDTD= -Djavax.xml.accessExternalSchema= -Djavax.xml.accessExternalStylesheet="
 rem %* carries caller -D flags (e.g. -Dopenrouter.api.key, -Drag.docs.dir); they must precede
 rem -jar to reach the JVM as system properties. Equinox launcher args stay after the jar.
+
+rem In a pipe, Java does not use the code page of the console. Give it to Java. Logback reads
+rem sun.stdout.encoding, which Java 19+ does not set, so this is necessary without the file too.
+set "CODE_PAGE="
+set "CONSOLE_CHARSET="
+for /f "tokens=2 delims=:" %%C in ('chcp') do set "CODE_PAGE=%%C"
+if defined CODE_PAGE set "CODE_PAGE=!CODE_PAGE: =!"
+if defined CODE_PAGE set "CODE_PAGE=!CODE_PAGE:.=!"
+if defined CODE_PAGE set "CONSOLE_CHARSET=cp!CODE_PAGE!"
+if "!CODE_PAGE!"=="65001" set "CONSOLE_CHARSET=UTF-8"
+rem Java cannot load these charsets at its start. Its default is better than the fallback.
+for %%C in (932 949 950) do if "!CODE_PAGE!"=="%%C" set "CONSOLE_CHARSET="
+set "CHARSET_FLAGS="
+if defined CONSOLE_CHARSET set "CHARSET_FLAGS=-Dstdout.encoding=!CONSOLE_CHARSET! -Dstderr.encoding=!CONSOLE_CHARSET! -Dsun.stdout.encoding=!CONSOLE_CHARSET! -Dsun.stderr.encoding=!CONSOLE_CHARSET!"
+
 rem Without spaces: "set CONSOLE_LOG=off && run.bat" gives a space at the end of the value.
 if defined CONSOLE_LOG if /i "!CONSOLE_LOG: =!"=="off" goto direct
 
@@ -60,19 +75,6 @@ if not defined LOG_NAME (
 set "CONSOLE_TEE_FILE=!CONSOLE_TEE_DIR!\!LOG_NAME!"
 echo Console log file: !CONSOLE_TEE_FILE!
 
-rem In a pipe, Java does not use the code page of the console. Give it to Java.
-set "CODE_PAGE="
-set "CONSOLE_CHARSET="
-for /f "tokens=2 delims=:" %%C in ('chcp') do set "CODE_PAGE=%%C"
-if defined CODE_PAGE set "CODE_PAGE=!CODE_PAGE: =!"
-if defined CODE_PAGE set "CODE_PAGE=!CODE_PAGE:.=!"
-if defined CODE_PAGE set "CONSOLE_CHARSET=cp!CODE_PAGE!"
-if "!CODE_PAGE!"=="65001" set "CONSOLE_CHARSET=UTF-8"
-rem Java cannot load these charsets at its start. Its default is better than the fallback.
-for %%C in (932 949 950) do if "!CODE_PAGE!"=="%%C" set "CONSOLE_CHARSET="
-set "CHARSET_FLAGS="
-if defined CONSOLE_CHARSET set "CHARSET_FLAGS=-Dstdout.encoding=!CONSOLE_CHARSET! -Dstderr.encoding=!CONSOLE_CHARSET! -Dsun.stdout.encoding=!CONSOLE_CHARSET! -Dsun.stderr.encoding=!CONSOLE_CHARSET!"
-
 rem A pipe gives the exit code of its last command. The temporary file keeps the exit code of Java.
 rem The inner cmd replaces each variable after it parsed the line. Thus a character such as ")" in an
 rem argument has no special meaning. Here the replacement is off, so the inner cmd gets the names.
@@ -88,4 +90,4 @@ if exist "%CODE_FILE%" (
 exit /b %JAVA_CODE%
 
 :direct
-java %OFFLINE_XML% %* -jar "%OSGI_JAR%" -configuration configuration -console -consoleLog
+java %CHARSET_FLAGS% %OFFLINE_XML% %* -jar "%OSGI_JAR%" -configuration configuration -console -consoleLog
