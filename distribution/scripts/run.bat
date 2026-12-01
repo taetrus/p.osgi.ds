@@ -38,27 +38,16 @@ if not defined OSGI_JAR (
 if not defined CONSOLE_TEE_DIR set "CONSOLE_TEE_DIR=!PRODUCT_DIR!\logs"
 
 echo Starting OSGi framework: !OSGI_JAR!
-cd /d "!PRODUCT_DIR!"
 rem Airgapped safety: forbid external DTD/schema/stylesheet fetching during XML parsing.
 set "OFFLINE_XML=-Djavax.xml.accessExternalDTD= -Djavax.xml.accessExternalSchema= -Djavax.xml.accessExternalStylesheet="
 rem %* carries caller -D flags (e.g. -Dopenrouter.api.key, -Drag.docs.dir); they must precede
 rem -jar to reach the JVM as system properties. Equinox launcher args stay after the jar.
 
-rem In a pipe, Java does not use the code page of the console. Give it to Java. Logback reads
-rem sun.stdout.encoding, which Java 19+ does not set, so this is necessary without the file too.
-set "CODE_PAGE="
-set "CONSOLE_CHARSET="
-for /f "tokens=2 delims=:" %%C in ('chcp') do set "CODE_PAGE=%%C"
-if defined CODE_PAGE set "CODE_PAGE=!CODE_PAGE: =!"
-if defined CODE_PAGE set "CODE_PAGE=!CODE_PAGE:.=!"
-if defined CODE_PAGE set "CONSOLE_CHARSET=cp!CODE_PAGE!"
-if "!CODE_PAGE!"=="65001" set "CONSOLE_CHARSET=UTF-8"
-rem Java cannot load these charsets at its start. Its default is better than the fallback.
-for %%C in (932 949 950) do if "!CODE_PAGE!"=="%%C" set "CONSOLE_CHARSET="
-set "CHARSET_FLAGS="
-rem Logback and the Terminal page load the charset later, so they can use it.
-for %%C in (932 949 950) do if "!CODE_PAGE!"=="%%C" set "CHARSET_FLAGS=-Dconsole.charset=MS%%C"
-if defined CONSOLE_CHARSET set "CHARSET_FLAGS=-Dstdout.encoding=!CONSOLE_CHARSET! -Dstderr.encoding=!CONSOLE_CHARSET! -Dsun.stdout.encoding=!CONSOLE_CHARSET! -Dsun.stderr.encoding=!CONSOLE_CHARSET!"
+rem Sets CHARSET_FLAGS: the code page of the console. It is also necessary without the file.
+rem A call doubles each "^" in a quoted path. Thus the call has no path.
+cd /d "!SCRIPT_DIR!"
+call .\console-charset.bat
+cd /d "!PRODUCT_DIR!"
 
 rem Without spaces: "set CONSOLE_LOG=off && run.bat" gives a space at the end of the value.
 if defined CONSOLE_LOG if /i "!CONSOLE_LOG: =!"=="off" goto direct

@@ -209,6 +209,7 @@ export OPENROUTER_API_KEY=your_key_here
 **Console log file:** `run.sh` and `run.bat` keep the console output of each run in `logs/console-<yyyyMMdd-HHmmss>.log`
 in the product directory (the newest 5 old files and the open files stay). `CONSOLE_LOG_DIR` sets a different directory. `CONSOLE_LOG=off`
 starts without the file. A build of the product removes the default directory. On Windows, `console-tee.ps1` writes the file.
+On Windows, each `.bat` launcher calls `console-charset.bat`, which gives the code page of the console to Java.
 Details: `docs/running.md`.
 
 **Or run from the built product directory:**

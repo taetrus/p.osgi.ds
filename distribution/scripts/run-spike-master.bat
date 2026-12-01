@@ -28,5 +28,9 @@ if not defined OSGI_JAR (
 )
 
 echo Starting spike MASTER (App-1): %OSGI_JAR%
+rem Sets CHARSET_FLAGS: the code page of the console.
+rem A call doubles each "^" in a quoted path. Thus the call has no path.
+cd /d "!SCRIPT_DIR!"
+call .\console-charset.bat
 cd /d "!PRODUCT_DIR!"
-java %* -jar "%OSGI_JAR%" -configuration configuration -console -consoleLog
+java %CHARSET_FLAGS% %* -jar "%OSGI_JAR%" -configuration configuration -console -consoleLog

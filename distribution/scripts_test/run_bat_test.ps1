@@ -1,4 +1,4 @@
-# Tests the console log file of run.bat with a fake java.exe. No build and no product is necessary.
+# Tests the console log file of run.bat, and the console charset of each .bat file, with a fake java.exe. No build and no product is necessary.
 # Run in Windows PowerShell 5.1: powershell -ExecutionPolicy Bypass -File distribution\scripts_test\run_bat_test.ps1
 $scripts = (Resolve-Path "$PSScriptRoot\..\scripts").Path
 $tmp = Join-Path $env:TEMP ('run bat test ' + [Guid]::NewGuid().ToString('N'))
@@ -30,13 +30,13 @@ function New-Case([string]$Name) {
     $p = "$tmp\$Name\my product"
     New-Item -ItemType Directory -Force "$p\plugins" | Out-Null
     New-Item -ItemType File "$p\plugins\org.eclipse.osgi_1.jar" | Out-Null
-    Copy-Item "$scripts\run.bat", "$scripts\console-tee.ps1" $p
+    Copy-Item "$scripts\*" $p
     return $p
 }
 
-# Runs run.bat from the directory $From. Sets $script:out, $script:err and $script:code.
-function Start-Bat([string]$Product, [string]$Arguments = '', [string]$From = $tmp, [string]$SearchPath = $path) {
-    $psi = New-Object Diagnostics.ProcessStartInfo $env:ComSpec, "/d /s /c `"`"$Product\run.bat`" $Arguments`""
+# Runs $Script from the directory $From. Sets $script:out, $script:err and $script:code.
+function Start-Bat([string]$Product, [string]$Arguments = '', [string]$From = $tmp, [string]$SearchPath = $path, [string]$Script = 'run.bat') {
+    $psi = New-Object Diagnostics.ProcessStartInfo $env:ComSpec, "/d /s /c `"`"$Product\$Script`" $Arguments`""
     $psi.UseShellExecute = $false
     $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $psi.WorkingDirectory = $From
@@ -193,6 +193,22 @@ foreach ($cp in 437, 932) {
     Check "off_code_page_$cp ($flag)" ($flag -eq $want -and $out -contains 'ARG[-jar]' -and $code -eq 7 -and -not (Test-Path "$p\logs"))
 }
 $env:CONSOLE_LOG = ''
+
+# The scripts of the ECF and spike products give the same properties. They have no console log file.
+$p = New-Case 'other scripts'
+foreach ($s in 'ecf-host', 'ecf-consumer', 'spike-master', 'spike-detail') {
+    foreach ($cp in 437, 65001, 932, 949, 950) {
+        chcp.com $cp | Out-Null; Start-Bat $p '"-Da=b c"' -Script "run-$s.bat"
+        $flags = @($out | Where-Object { $_ -match '^ARG\[-D.*(encoding|charset)=' }) -join ' '
+        $want = if ($cp -ge 932 -and $cp -le 950) { "ARG[-Dconsole.charset=MS$cp]" } else {
+            $c = if ($cp -eq 437) { 'cp437' } else { 'UTF-8' }
+            "ARG[-Dstdout.encoding=$c] ARG[-Dstderr.encoding=$c] ARG[-Dsun.stdout.encoding=$c] ARG[-Dsun.stderr.encoding=$c]"
+        }
+        Check "${s}_charset_$cp ($flags)" ($flags -eq $want -and $out -contains 'ARG[-Da=b c]' -and $out -contains 'ARG[-jar]' -and $code -eq 7 -and -not (Test-Path "$p\logs"))
+    }
+}
+$p = New-Case 'a ^ b'; chcp.com 437 | Out-Null; Start-Bat $p
+Check 'caret_in_script_path' ($out -contains 'ARG[-Dsun.stdout.encoding=cp437]' -and $code -eq 7 -and -not $err)
 chcp.com 437 | Out-Null
 
 Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

@@ -104,7 +104,7 @@ flags both work.
 | `terminal.prompt` | `osgi> ` | The prompt text on the page. |
 
 The capture of `System.out` and `System.err` decodes the bytes with the charset in the system property
-`console.charset`, if it is set. `run.bat` sets it on the Windows code pages 932, 949 and 950. Refer to
+`console.charset`, if it is set. `run.bat` sets it on the Windows code pages 932, 949 and 950 with `console-charset.bat`. Refer to
 [Log charset](running.md#log-charset).
 
 Example:

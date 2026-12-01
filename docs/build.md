@@ -178,8 +178,8 @@ The parent POM has 20 modules. It also sets the versions of the test libraries (
 The `maven-antrun-plugin` step runs in the `package` phase, after the products exist. Thus the quick build (`clean package -DskipTests`) also makes complete products. The step does these tasks:
 
 1. It changes the bundle paths in each `config.ini` from `reference:file:` to `reference:file:../plugins/`. This lets `java -jar` start the product.
-2. It copies `settings/mcp.json`, `logback.xml`, the health check `*.config` files and `run.sh`/`run.bat` into the main product. The Windows product also gets `console-tee.ps1`.
-3. It copies `logback.xml` and the related run scripts into the ECF and spike products.
+2. It copies `settings/mcp.json`, `logback.xml`, the health check `*.config` files and `run.sh`/`run.bat` into the main product. The Windows product also gets `console-charset.bat` and `console-tee.ps1`.
+3. It copies `logback.xml` and the related run scripts into the ECF and spike products. Their Windows products also get `console-charset.bat`.
 4. It sets mode 755 on the `.sh` scripts.
 5. It makes the three main product archives again, with the changed `config.ini`. The `.tar.gz` archives keep mode 755 on `run.sh`.
 
@@ -559,10 +559,11 @@ p.osgi.ds/
     │   ├── logback.xml               # Logging configuration
     │   └── configs/                  # Health check configs
     │       └── *.config                 # 6 health check files
-    ├── scripts_test/                 # Tests of run.sh and run.bat (not shipped)
+    ├── scripts_test/                 # Tests of run.sh and the .bat files (not shipped)
     └── scripts/                      # 10 launchers (.sh and .bat for each)
         ├── run.sh / run.bat                            # Main product
         ├── console-tee.ps1                             # Console log file on Windows
+        ├── console-charset.bat                         # Code page of the console, for the .bat files
         ├── run-ecf-host.sh / run-ecf-host.bat
         ├── run-ecf-consumer.sh / run-ecf-consumer.bat
         ├── run-spike-master.sh / run-spike-master.bat
@@ -605,7 +606,8 @@ The tables below give the purpose of the important files. The tree in [Project s
 | `distribution/scripts/run.sh` | Linux/macOS launcher for the main product |
 | `distribution/scripts/run.bat` | Windows launcher for the main product |
 | `distribution/scripts/console-tee.ps1` | Writes the console log file for `run.bat` |
-| `distribution/scripts_test/` | Tests of the console log file: `run_sh_test.sh` and `run_bat_test.ps1` |
+| `distribution/scripts/console-charset.bat` | Finds the code page of the Windows console for the `.bat` launchers. The build copies it into each Windows product. |
+| `distribution/scripts_test/` | Tests of the console log file and of the console charset: `run_sh_test.sh` and `run_bat_test.ps1` |
 | `distribution/scripts/run-ecf-{host,consumer}.{sh,bat}` | ECF host and consumer launchers |
 | `distribution/scripts/run-spike-{master,detail}.{sh,bat}` | Spike master and detail launchers |
 

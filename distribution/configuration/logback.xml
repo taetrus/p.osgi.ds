@@ -2,8 +2,8 @@
 <configuration>
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <!-- run.bat sets console.charset on the code pages 932, 949 and 950.
-                 Windows: run.bat or Java (8 to 18) sets sun.stdout.encoding to the code page of the
+            <!-- Windows: the .bat script sets console.charset on the code pages 932, 949 and 950.
+                 Else the script or Java (8 to 18) sets sun.stdout.encoding to the code page of the
                  console. If it is not set, this is the default charset. Not stdout.encoding: without
                  a locale on Linux and macOS it is US-ASCII, and the letters would be lost. -->
             <charset>${console.charset:-${sun.stdout.encoding:-${file.encoding}}}</charset>
