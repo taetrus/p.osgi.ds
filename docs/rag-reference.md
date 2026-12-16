@@ -64,11 +64,32 @@ Thus the embeddings endpoint uses the same base URL and API key.
 | `rag.ocr.dpi` | none | `300` | Resolution for the rasterization of scanned PDF pages. |
 | `rag.ocr.min.chars.per.page` | none | `16` | If a PDF page has fewer text-layer characters than this value, the parser treats the page as a scan. |
 | `rag.ocr.max.images.per.doc` | none | `200` | Maximum number of embedded images to OCR in one document. |
+| `rag.max.file.mb` | none | `100` | Maximum file size. The ingestion refuses a larger file and reports it as failed. |
 
 > **E5 note:** `multilingual-e5-large` is asymmetric and sensitive to prefixes. The client
 > adds `query: ` to queries and `passage: ` to passages. The model also truncates text
 > after 512 tokens, so the default chunk target is 400. To use `qwen3-embedding-8B`, set the
 > model and set both prefixes to empty values.
+
+## Documents and limits
+
+- The ingestion identifies a document by its real absolute path. When you ingest the same
+  file again, through its folder or through its own path, its new chunks replace the old
+  chunks. The replacement is one step, so a search during the ingest finds the old or the
+  new chunks, not zero.
+- Two files with the same relative name in different folders, for example two `README.md`
+  files, are two documents. The citation shows only the relative name, for example
+  `README.md (chunk 1)`.
+- When the bundle stops, the `-Drag.docs.dir` ingest stops after the current file.
+- The parser has these limits against a hostile or broken file:
+
+  | Limit | Value |
+  |-------|-------|
+  | File size | `rag.max.file.mb` (100 MB) |
+  | Decompressed content of one `.docx` or `.pptx` entry | 64 MB |
+  | Decompressed content of one `.docx` or `.pptx` file, all entries together | 256 MB |
+  | Pixels of one rendered PDF page | 50 million |
+  | Depth of nested PDF forms that the image search follows | 16. A form that contains itself is read one time. |
 
 ## OCR behavior
 
@@ -77,7 +98,9 @@ OCR is on by default when a `tesseract` binary is available on the host.
 - If the text layer of a PDF page has fewer characters than
   `rag.ocr.min.chars.per.page`, the parser treats the page as a scan. PDFBox
   `PDFRenderer` renders the page at `rag.ocr.dpi`. Then the OCR engine reads the full
-  page.
+  page. If OCR finds no text, the parser keeps the short text layer (for example `Total: 42`).
+- A rendered page has 50 million pixels at most. For a larger page, the parser uses a
+  lower DPI than `rag.ocr.dpi` and writes an `INFO` log line.
 - On a PDF page with a text layer, the parser keeps the text. Then it sends each
   embedded image to OCR and adds the result.
 - The parser sends each `.docx` image in `word/media/` to OCR and adds the result.
@@ -152,7 +175,7 @@ or send JSON-RPC requests to the MCP server at `http://localhost:8080/mcp`.
 |------|----------|----------|---------|-------------|
 | `ingest_documents` | `path` | yes | none | A file or a folder to ingest. |
 | `document_search` | `query` | yes | none | The search text. |
-| `document_search` | `top_k` | no | `5` | Number of passages to return. A value outside 1 to 20 gives the default. |
+| `document_search` | `top_k` | no | `5` | Number of passages to return. A value above 20 gives 20. A value below 1, or a value that is not a number, gives 5. |
 
 To ingest a folder, use this request:
 
@@ -262,5 +285,12 @@ the RAG bundle. The OCR engine came later, in commit `27e7bfa` on 2026-07-08.
 - **Not verified:** the semantic ranking quality with the real
   `multilingual-e5-large` endpoint. That test needs the airgapped corporate proxy. The
   test used only a character-frequency mock, so it examined only the infrastructure.
+- **2026-12-16 (`fix/rag-ingest`):** 28 tier-1 tests for the RAG bundle, with fakes for the
+  embeddings and OCR. Product on Java 21 with the mock embeddings server:
+  - Two folders with a `README.md` each: `Knowledge base now holds 2 chunk(s)`, and `document_search` found both.
+  - A third ingest of one file through its own path kept 2 chunks.
+  - `top_k` `50` returned the passages with no error.
+  - A bundle stop during a `-Drag.docs.dir` ingest of 3000 files ended the ingest after 469 files.
+  - Not tested on the product: the size and pixel limits, the OCR changes (no Tesseract run).
 - **Not verified at runtime:** the current count of 8 DS components. That count comes
   from the `OSGI-INF/*.xml` descriptors in the source, not from a runtime check.

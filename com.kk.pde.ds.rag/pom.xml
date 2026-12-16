@@ -11,4 +11,23 @@
 
 	<artifactId>com.kk.pde.ds.rag</artifactId>
 	<packaging>eclipse-plugin</packaging>
+
+	<!-- Test-only. Version and scope come from the parent. -->
+	<dependencies>
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter</artifactId>
+		</dependency>
+	</dependencies>
+
+	<!-- Tier 1 only: the pipeline stages are plain classes. The tests use fakes for the
+	     embedding client and the OCR engine, so they need no network and no Tesseract. -->
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+			</plugin>
+		</plugins>
+	</build>
 </project>

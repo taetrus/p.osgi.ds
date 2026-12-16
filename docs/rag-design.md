@@ -86,7 +86,17 @@ small chunk loses context.
 The chunker targets approximately 400 tokens with approximately 12% overlap. It
 divides the text at paragraph boundaries first, then at sentence boundaries. Thus it
 does not divide a sentence. The overlap is a safety margin: a fact that crosses a
-boundary is in both chunks.
+boundary is in both chunks. The overlap repeats only whole paragraphs or sentences that
+fit in it. A long paragraph is not repeated. Before this rule, a chunk could be mostly a
+copy of the chunk before it.
+
+### One document, one key
+
+The first version identified a document by its path relative to the ingested folder. Two
+folders with a `README.md` each gave the same name. The second ingest removed the chunks of
+the first file. Now the key is the real absolute path, and the relative path is only the
+label in the citation. One `VectorStore.replaceSource` call replaces the old chunks of a
+document with the new chunks under one write lock.
 
 ## Why we did not use Apache Tika
 

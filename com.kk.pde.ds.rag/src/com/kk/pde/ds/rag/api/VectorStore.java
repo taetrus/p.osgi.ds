@@ -23,11 +23,12 @@ public interface VectorStore {
 	void addAll(List<Chunk> chunks, List<float[]> embeddings);
 
 	/**
-	 * Remove every chunk previously stored for the given source document.
-	 * Called before re-ingesting a document so a second ingest replaces rather than
-	 * duplicates its chunks. Returns the number of chunks removed.
+	 * Replace all chunks of one document with new chunks, in one step: a concurrent
+	 * {@link #search} sees either the old chunks or the new ones, never a missing document.
+	 *
+	 * @param documentKey the {@link Chunk#getDocumentKey()} of the document
 	 */
-	int removeBySource(String source);
+	void replaceSource(String documentKey, List<Chunk> chunks, List<float[]> embeddings);
 
 	/**
 	 * Return the {@code topK} chunks most similar to the query embedding,

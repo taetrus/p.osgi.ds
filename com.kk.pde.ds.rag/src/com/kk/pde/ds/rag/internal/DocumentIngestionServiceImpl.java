@@ -14,6 +14,7 @@ import java.util.List;
 
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Reference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +46,8 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 	private TextChunker chunker;
 	private EmbeddingClient embeddingClient;
 	private VectorStore vectorStore;
+	/** The -Drag.docs.dir ingest thread, or null. {@link #deactivate()} interrupts it. */
+	private volatile Thread startupIngest;
 
 	@Reference
 	public void setParser(DocumentParser parser) {
@@ -80,7 +83,22 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 				}
 			}, "rag-startup-ingest");
 			t.setDaemon(true);
+			startupIngest = t;
 			t.start();
+		}
+	}
+
+	/**
+	 * Stop the startup ingest when the bundle stops. The thread finishes the current file and
+	 * then stops (see the check in {@link #ingestPath}). Without this, it kept on parsing and
+	 * calling the embeddings API for a component that SCR had already disposed.
+	 */
+	@Deactivate
+	public void deactivate() {
+		Thread t = startupIngest;
+		startupIngest = null;
+		if (t != null) {
+			t.interrupt();
 		}
 	}
 
@@ -110,6 +128,10 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 		StringBuilder detail = new StringBuilder();
 
 		for (Path file : files) {
+			if (Thread.currentThread().isInterrupted()) {
+				detail.append("  Stopped: the ingest was interrupted.\n");
+				break;
+			}
 			try {
 				int added = ingestFile(file, root);
 				ingested++;
@@ -131,9 +153,10 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 	 * Parse, chunk, embed and store one file. Returns the number of chunks added.
 	 *
 	 * <p>Embeddings are gathered and fully verified <em>before</em> anything is written
-	 * to the store, and any previously-stored chunks for this source are removed first.
-	 * So a partial-embedding failure leaves the store untouched (no orphaned chunks), and
-	 * re-ingesting the same document replaces its chunks rather than duplicating them.</p>
+	 * to the store. Then one {@link VectorStore#replaceSource} call swaps the old chunks of
+	 * this document (same real path) for the new ones. So a partial-embedding failure leaves
+	 * the store untouched, and re-ingesting the same document replaces its chunks rather
+	 * than duplicating them.</p>
 	 */
 	private int ingestFile(Path file, Path root) throws IOException {
 		String text = parser.extractText(file);
@@ -141,7 +164,13 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 			return 0;
 		}
 		String source = sourceOf(file, root);
-		List<Chunk> chunks = chunker.chunk(text, source);
+		String key = documentKey(file);
+		List<Chunk> chunks = new ArrayList<Chunk>();
+		for (Chunk c : chunker.chunk(text, source)) {
+			// The chunker knows only the label. The key makes the id unique across folders.
+			chunks.add(new Chunk(key + "#" + c.getOrdinal(), c.getText(), c.getSource(),
+				c.getOrdinal(), c.getLocation(), key));
+		}
 		if (chunks.isEmpty()) {
 			return 0;
 		}
@@ -160,9 +189,8 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 			}
 		}
 
-		// Replace any prior version of this document, then add the fresh chunks atomically.
-		vectorStore.removeBySource(source);
-		vectorStore.addAll(chunks, vectors);
+		// Replace any prior version of this document in one step.
+		vectorStore.replaceSource(key, chunks, vectors);
 		return chunks.size();
 	}
 
@@ -174,6 +202,19 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 			}
 		}
 		return n;
+	}
+
+	/**
+	 * The identity of a file: its real absolute path. The same file reached through another
+	 * root, a relative path or a symbolic link gets the same key. Two files with the same
+	 * name in different folders get different keys.
+	 */
+	private static String documentKey(Path file) {
+		try {
+			return file.toRealPath().toString();
+		} catch (IOException e) {
+			return file.toAbsolutePath().normalize().toString();
+		}
 	}
 
 	/**

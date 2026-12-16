@@ -10,19 +10,23 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.Collections;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 import javax.imageio.ImageIO;
 
+import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.graphics.PDXObject;
 import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
@@ -77,11 +81,22 @@ public class MultiFormatDocumentParser implements DocumentParser {
 	private static final int DEFAULT_DPI = 300;
 	private static final int DEFAULT_MIN_CHARS_PER_PAGE = 16;
 	private static final int DEFAULT_MAX_IMAGES_PER_DOC = 200;
+	private static final int DEFAULT_MAX_FILE_MB = 100;
+	/** Total decompressed bytes read from one .docx/.pptx (all entries together). */
+	private static final long DEFAULT_MAX_OOXML_BYTES = 256L * 1024 * 1024;
+	/** Pixels of one rendered page: 50 million is A1 at 300 DPI, about 150 MB as RGB. */
+	private static final long DEFAULT_MAX_RENDER_PIXELS = 50L * 1000 * 1000;
+	/** Nesting depth of form XObjects that the image walk follows. */
+	private static final int MAX_FORM_DEPTH = 16;
 
 	private OcrEngine ocr;
 	private int ocrDpi;
 	private int minCharsPerPage;
 	private int maxImagesPerDoc;
+	// Limits against a hostile or broken file. Package-private so that a test can make them small.
+	long maxFileBytes = DEFAULT_MAX_FILE_MB * 1024L * 1024;
+	long maxOoxmlBytes = DEFAULT_MAX_OOXML_BYTES;
+	long maxRenderPixels = DEFAULT_MAX_RENDER_PIXELS;
 
 	@Reference
 	public void setOcr(OcrEngine ocr) {
@@ -93,6 +108,7 @@ public class MultiFormatDocumentParser implements DocumentParser {
 		this.ocrDpi = intProp("rag.ocr.dpi", DEFAULT_DPI);
 		this.minCharsPerPage = intProp("rag.ocr.min.chars.per.page", DEFAULT_MIN_CHARS_PER_PAGE);
 		this.maxImagesPerDoc = intProp("rag.ocr.max.images.per.doc", DEFAULT_MAX_IMAGES_PER_DOC);
+		this.maxFileBytes = intProp("rag.max.file.mb", DEFAULT_MAX_FILE_MB) * 1024L * 1024;
 		LOG.info("MultiFormatDocumentParser activated (PDFBox + direct OOXML/HTML/text; OCR available={})",
 			ocr != null && ocr.isAvailable());
 	}
@@ -105,6 +121,11 @@ public class MultiFormatDocumentParser implements DocumentParser {
 
 	@Override
 	public String extractText(Path file) throws IOException {
+		long size = Files.size(file);
+		if (size > maxFileBytes) {
+			throw new IOException("file is " + size + " bytes, above the limit of " + maxFileBytes
+				+ " bytes (rag.max.file.mb)");
+		}
 		String ext = extension(file);
 		if ("pdf".equals(ext)) {
 			return extractPdf(file);
@@ -178,17 +199,21 @@ public class MultiFormatDocumentParser implements DocumentParser {
 
 			if (pageText.trim().length() < minCharsPerPage) {
 				// Scanned / image-only page: rasterize and OCR the whole page.
+				String ocrText = "";
 				try {
-					BufferedImage img = renderer.renderImageWithDPI(i, ocrDpi, ImageType.RGB);
-					String ocrText = ocr.ocr(pngBytes(img)).trim();
-					if (!ocrText.isEmpty()) {
-						out.append(ocrText).append("\n\n");
-					}
+					BufferedImage img = renderer.renderImageWithDPI(i, renderDpi(doc.getPage(i)), ImageType.RGB);
+					ocrText = ocr.ocr(pngBytes(img)).trim();
 				} catch (IOException e) {
 					LOG.warn("OCR of scanned page {} failed: {}", i + 1, e.getMessage());
 				} catch (RuntimeException e) {
 					// PDFBox rendering can throw unchecked on malformed content.
 					LOG.warn("Rendering page {} for OCR failed: {}", i + 1, e.getMessage());
+				}
+				// OCR text wins. Without it, keep the short text layer (for example "Total: 42").
+				if (!ocrText.isEmpty()) {
+					out.append(ocrText).append("\n\n");
+				} else if (!pageText.trim().isEmpty()) {
+					out.append(pageText.trim()).append("\n\n");
 				}
 			} else {
 				out.append(pageText);
@@ -198,6 +223,26 @@ public class MultiFormatDocumentParser implements DocumentParser {
 		return collapseBlankLines(out.toString());
 	}
 
+	/**
+	 * The DPI for rendering one page: {@code rag.ocr.dpi}, made lower when the page would
+	 * have more than {@link #maxRenderPixels} pixels. A page can be 200 × 200 inches, which
+	 * is 3.6 billion pixels at 300 DPI.
+	 */
+	private float renderDpi(PDPage page) {
+		PDRectangle box = page.getCropBox();
+		double wInch = box.getWidth() / 72.0;
+		double hInch = box.getHeight() / 72.0;
+		double pixels = wInch * ocrDpi * hInch * ocrDpi;
+		if (pixels <= maxRenderPixels) {
+			return ocrDpi;
+		}
+		// 0.999 keeps the rounded image size below the limit.
+		float dpi = (float) (ocrDpi * Math.sqrt(maxRenderPixels / pixels) * 0.999);
+		LOG.info("Page of {} x {} inches: OCR renders it at {} DPI, not {}, to stay below {} pixels",
+			Math.round(wInch), Math.round(hInch), Math.round(dpi), ocrDpi, maxRenderPixels);
+		return dpi;
+	}
+
 	/** OCR each embedded raster image on a page, appending recognized text. */
 	private void ocrPageImages(PDPage page, StringBuilder out, int[] imageBudget) {
 		PDResources res = page.getResources();
@@ -205,34 +250,21 @@ public class MultiFormatDocumentParser implements DocumentParser {
 			return;
 		}
 		try {
-			for (COSName name : res.getXObjectNames()) {
-				if (imageBudget[0] <= 0) {
-					return;
-				}
-				PDXObject xobj;
-				try {
-					xobj = res.getXObject(name);
-				} catch (IOException e) {
-					continue; // skip an unreadable XObject
-				}
-				if (xobj instanceof PDImageXObject) {
-					imageBudget[0]--;
-					ocrImage(((PDImageXObject) xobj), out);
-				} else if (xobj instanceof PDFormXObject) {
-					// Forms can nest further images (e.g. logos inside headers).
-					PDResources formRes = ((PDFormXObject) xobj).getResources();
-					if (formRes != null) {
-						ocrPageImagesIn(formRes, out, imageBudget);
-					}
-				}
-			}
+			Set<COSBase> seenForms = Collections.newSetFromMap(new IdentityHashMap<COSBase, Boolean>());
+			ocrImagesIn(res, out, imageBudget, seenForms, 0);
 		} catch (RuntimeException e) {
 			LOG.warn("Walking page images failed: {}", e.getMessage());
 		}
 	}
 
-	/** Recurse into a form XObject's resources for nested images. */
-	private void ocrPageImagesIn(PDResources res, StringBuilder out, int[] imageBudget) {
+	/**
+	 * OCR the images in a resource dictionary, and go into form XObjects for nested images
+	 * (for example a logo in a header). A form can list itself, or a parent, as a resource.
+	 * {@code seenForms} and {@link #MAX_FORM_DEPTH} stop that loop. Before, such a PDF gave a
+	 * {@code StackOverflowError}.
+	 */
+	private void ocrImagesIn(PDResources res, StringBuilder out, int[] imageBudget,
+			Set<COSBase> seenForms, int depth) {
 		for (COSName name : res.getXObjectNames()) {
 			if (imageBudget[0] <= 0) {
 				return;
@@ -241,15 +273,15 @@ public class MultiFormatDocumentParser implements DocumentParser {
 			try {
 				xobj = res.getXObject(name);
 			} catch (IOException e) {
-				continue;
+				continue; // skip an unreadable XObject
 			}
 			if (xobj instanceof PDImageXObject) {
 				imageBudget[0]--;
-				ocrImage(((PDImageXObject) xobj), out);
+				ocrImage((PDImageXObject) xobj, out);
 			} else if (xobj instanceof PDFormXObject) {
 				PDResources nested = ((PDFormXObject) xobj).getResources();
-				if (nested != null) {
-					ocrPageImagesIn(nested, out, imageBudget);
+				if (nested != null && depth < MAX_FORM_DEPTH && seenForms.add(xobj.getCOSObject())) {
+					ocrImagesIn(nested, out, imageBudget, seenForms, depth + 1);
 				}
 			}
 		}
@@ -295,6 +327,7 @@ public class MultiFormatDocumentParser implements DocumentParser {
 		boolean useOcr = mediaPrefix != null && ocr != null && ocr.isAvailable();
 		List<byte[]> mediaImages = new ArrayList<byte[]>();
 		int imagesLeft = maxImagesPerDoc;
+		long[] bytesLeft = { maxOoxmlBytes };
 		InputStream fis = Files.newInputStream(file);
 		try {
 			ZipInputStream zip = new ZipInputStream(fis);
@@ -304,12 +337,12 @@ public class MultiFormatDocumentParser implements DocumentParser {
 			while ((entry = zip.getNextEntry()) != null) {
 				String name = entry.getName();
 				if (exactEntry != null && name.equals(exactEntry)) {
-					out.append(ooxmlXmlToText(readEntry(zip)));
+					out.append(ooxmlXmlToText(readEntry(zip, bytesLeft)));
 				} else if (entryPrefix != null && name.startsWith(entryPrefix) && name.endsWith(".xml")) {
-					slideParts.add(new String[] { name, readEntry(zip) });
+					slideParts.add(new String[] { name, readEntry(zip, bytesLeft) });
 				} else if (useOcr && imagesLeft > 0 && name.startsWith(mediaPrefix)
 						&& IMAGE_EXTENSIONS.contains(extension(name))) {
-					mediaImages.add(readEntryBytes(zip));
+					mediaImages.add(readEntryBytes(zip, bytesLeft));
 					imagesLeft--;
 				}
 				zip.closeEntry();
@@ -400,14 +433,18 @@ public class MultiFormatDocumentParser implements DocumentParser {
 		return new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
 	}
 
-	private static String readEntry(ZipInputStream zip) throws IOException {
-		return new String(readEntryBytes(zip), StandardCharsets.UTF_8);
+	private static String readEntry(ZipInputStream zip, long[] bytesLeft) throws IOException {
+		return new String(readEntryBytes(zip, bytesLeft), StandardCharsets.UTF_8);
 	}
 
 	/** Cap on a single decompressed OOXML entry — bounds heap against a zip bomb. */
 	private static final long MAX_ENTRY_BYTES = 64L * 1024 * 1024;
 
-	private static byte[] readEntryBytes(ZipInputStream zip) throws IOException {
+	/**
+	 * Read one zip entry. Two limits bound the heap against a zip bomb: one entry, and
+	 * {@code bytesLeft} for all entries of the file together (many small entries).
+	 */
+	private static byte[] readEntryBytes(ZipInputStream zip, long[] bytesLeft) throws IOException {
 		ByteArrayOutputStream bos = new ByteArrayOutputStream();
 		byte[] buf = new byte[8192];
 		long total = 0;
@@ -417,6 +454,10 @@ public class MultiFormatDocumentParser implements DocumentParser {
 			if (total > MAX_ENTRY_BYTES) {
 				throw new IOException("OOXML entry exceeds " + (MAX_ENTRY_BYTES / (1024 * 1024))
 					+ " MB cap (possible zip bomb)");
+			}
+			bytesLeft[0] -= n;
+			if (bytesLeft[0] < 0) {
+				throw new IOException("OOXML content is above the total limit (possible zip bomb)");
 			}
 			bos.write(buf, 0, n);
 		}
@@ -462,7 +503,8 @@ public class MultiFormatDocumentParser implements DocumentParser {
 				int code = (ent.charAt(1) == 'x' || ent.charAt(1) == 'X')
 					? Integer.parseInt(ent.substring(2), 16)
 					: Integer.parseInt(ent.substring(1));
-				return String.valueOf((char) code);
+				// Character.toChars gives two chars (a surrogate pair) above U+FFFF, for example an emoji.
+				return Character.isValidCodePoint(code) ? new String(Character.toChars(code)) : null;
 			} catch (NumberFormatException e) {
 				return null;
 			}

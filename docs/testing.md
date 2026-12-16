@@ -532,7 +532,7 @@ log. The file is in `src_test/`, thus it is not in the bundle jar.
 
 ### D.1 Test classes
 
-The project contains twenty-three tier 1 classes with **167 tests** and four tier 2 classes with
+The project contains twenty-eight tier 1 classes with **195 tests** and four tier 2 classes with
 **13 tests**. The Javadoc of each class is a short lesson about one test idea.
 
 | Bundle | Class | Tier | Tests | What the class teaches |
@@ -544,6 +544,11 @@ The project contains twenty-three tier 1 classes with **167 tests** and four tie
 | `com.kk.pde.ds.mcp.server` | `McpServletTest` | 1 | 7 | A package-private seam: `handle(String)` takes the body and returns the reply, so the JSON-RPC rules need no HTTP server. `ping`, notifications with no reply, error codes, and the type of the `id`. |
 | `com.kk.pde.ds.mcp.server` | `CalculatorToolTest` | 1 | 4 | The output format of a number, and a regression test: `(long) 1e20` is `Long.MAX_VALUE`. |
 | `com.kk.pde.ds.mcp.llm` | `OpenRouterAgentTest` | 1 | 8 | A loop that calls a remote model, with no network: a subclass replaces the package-private `post` with a queue of canned answers. Tool calls, references, early stops, provider errors and the turn limit. |
+| `com.kk.pde.ds.rag` | `SlidingWindowChunkerTest` | 1 | 5 | A component that reads system properties in `@Activate`: call `activate()` with no property set to get the defaults. A regression test: a long paragraph was repeated in full as overlap. |
+| `com.kk.pde.ds.rag` | `InMemoryVectorStoreTest` | 1 | 3 | A plain class behind a service interface: cosine ranking, `topK`, other vector sizes, and `replaceSource` for one document only. |
+| `com.kk.pde.ds.rag` | `DocumentIngestionServiceImplTest` | 1 | 6 | Wire a DS component by hand: real stages and fakes (`Fakes`: word-count embeddings, a text parser). `@TempDir` folders. Regression tests: two `README.md` files in two folders, and `@Deactivate` that must stop the startup thread. |
+| `com.kk.pde.ds.rag` | `MultiFormatDocumentParserTest` | 1 | 10 | Test files that the test makes itself: HTML, a `.docx` and `.pptx` zip, and PDFs made from COS objects. The bundle imports no font package, and Tycho applies the import rules to tests too. A fake OCR engine. Regression tests for an emoji entity, short page text, the size limits, the pixel limit and a form that lists itself. |
+| `com.kk.pde.ds.rag` | `DocumentSearchToolTest` | 1 | 4 | An `IMcpTool` through `execute(Map)`. `top_k` above 20, and the score in a German locale (`0,873`). |
 | `com.kk.pde.ds.chatbot` | `MarkdownStylerTest` | 1 | 3 | Swing text attributes with no screen: the parse returns plain segments. A regression test for an image that showed `[null]`. |
 | `com.kk.pde.ds.mcp.server` | `HttpFetchToolTest` | 1 | 3 | A test server on a loopback `ServerSocket`. A regression test for a security change: the tool must not follow a redirect. |
 | `com.kk.pde.ds.chatbot` | `ChatConfigTest` | 1 | 6 | Settings with several sources (file, `-D`, environment, default). The difference between the saved value and the effective value. A regression test for a real bug: the Settings dialog saved a key from the environment. `@TempDir`, and how to restore system properties after a test. |
@@ -565,9 +570,9 @@ The project contains twenty-three tier 1 classes with **167 tests** and four tie
 | `com.kk.pde.ds.imp` | `GreetServiceIT` | 2 | 3 | **In the framework, part 1.** The bundle is ACTIVE. SCR registers `IGreet`, and the service is a `Greet`. Real DS injection supplies the `@Reference` of the health check. |
 | `com.kk.pde.ds.spike.master` | `CatalogServiceIT` | 2 | 3 | **In the framework, part 2.** SCR calls `@Activate` (five items). SCR registers `ICatalogService` with the `service.exported.*` properties that the ECF export needs. |
 
-`com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server`, `com.kk.pde.ds.mcp.llm` and `com.kk.pde.ds.chatbot` have no `*IT` class on purpose. `mcp.api`
+`com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server`, `com.kk.pde.ds.mcp.llm`, `com.kk.pde.ds.rag` and `com.kk.pde.ds.chatbot` have no `*IT` class on purpose. `mcp.api`
 contains only an API and registers no service, so a framework start can show nothing. The `mcp.server`
-tools and the agent loop are plain classes with a test seam. The
+tools, the agent loop and the RAG stages are plain classes with a test seam or a fake. The
 `chatbot` component needs the LLM bundle and a screen, and `ChatConfigTest` already tests its logic.
 
 Read the classes in this sequence:
@@ -575,11 +580,12 @@ Read the classes in this sequence:
 1. `GreetTest`
 2. `JsonTest`, `DockLayoutTest`, `SpikeValueObjectsTest`, `CatalogServiceImplTest`, `ChatConfigTest`, `CalculatorToolTest`, `HttpFetchToolTest` and `MarkdownStylerTest`
 3. `McpServletTest` and `OpenRouterAgentTest`: a test seam in production code
-4. `GreetHealthCheckTest`
-5. `MasterAppTest`
-6. `GreetServiceIT`
-7. `CatalogServiceIT`
-8. The `webconsole.terminal` classes: `OutputHubTest` first, then `ShellTest`, then `TerminalPluginIT`
+4. `DocumentIngestionServiceImplTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes
+5. `GreetHealthCheckTest`
+6. `MasterAppTest`
+7. `GreetServiceIT`
+8. `CatalogServiceIT`
+9. The `webconsole.terminal` classes: `OutputHubTest` first, then `ShellTest`, then `TerminalPluginIT`
 
 For the design, read these specifications:
 

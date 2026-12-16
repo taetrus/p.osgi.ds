@@ -94,9 +94,15 @@ public class SlidingWindowChunker implements TextChunker {
 			// Start the next chunk a few segments back so chunks overlap.
 			int nextStart = j;
 			int acc = 0;
-			while (nextStart > i + 1 && acc < overlapChars) {
+			// Repeat only whole segments that fit in the overlap. A long segment is not repeated:
+			// it would make a chunk that is mostly a copy of the one before.
+			while (nextStart > i + 1) {
+				int len = segments.get(nextStart - 1).length() + 1;
+				if (acc + len > overlapChars) {
+					break;
+				}
 				nextStart--;
-				acc += segments.get(nextStart).length() + 1;
+				acc += len;
 			}
 			i = nextStart; // strictly greater than the previous i => always progresses
 		}
