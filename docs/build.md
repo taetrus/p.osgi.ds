@@ -506,7 +506,7 @@ p.osgi.ds/
 │   │       ├── DateTimeTool.java     # date_time
 │   │       ├── BundleListTool.java   # bundle_list
 │   │       └── HttpFetchTool.java    # http_fetch
-│   └── src_test/                     # HttpFetchToolTest
+│   └── src_test/                     # McpServletTest, CalculatorToolTest, HttpFetchToolTest
 │
 ├── com.kk.pde.ds.mcp.client/         # MCP client bundle
 │   ├── pom.xml
@@ -519,25 +519,27 @@ p.osgi.ds/
 │   ├── pom.xml
 │   ├── META-INF/MANIFEST.MF
 │   ├── OSGI-INF/
-│   └── src/com/kk/pde/ds/mcp/llm/
-│       ├── OpenRouterAgent.java      # Agent loop with tool calls
-│       └── LlmChatServlet.java       # HTTP endpoint for LLM chat
+│   ├── src/com/kk/pde/ds/mcp/llm/
+│   │   ├── OpenRouterAgent.java      # Agent loop with tool calls
+│   │   └── LlmChatServlet.java       # HTTP endpoint for LLM chat
+│   └── src_test/                     # OpenRouterAgentTest
 │
 ├── com.kk.pde.ds.chatbot/            # Chatbot UI bundle
 │   ├── pom.xml
 │   ├── META-INF/MANIFEST.MF
 │   ├── OSGI-INF/
 │   ├── lib/                          # Embedded commonmark 0.21.0 (+ GFM tables)
-│   └── src/com/kk/pde/ds/chatbot/
-│       ├── ChatService.java          # DS component (history, model)
-│       ├── ChatConfig.java           # settings/chatbot.properties
-│       ├── ChatFrame.java            # Main window (JFrame)
-│       ├── ChatPanel.java            # Message display (styled)
-│       ├── InputPanel.java           # Text input + buttons
-│       ├── SettingsDialog.java       # API key / model / base URL editor
-│       ├── ModelFetcher.java         # /v1/models query (tool-capable models only)
-│       ├── MarkdownStyler.java       # Markdown rendering of replies
-│       └── DarkTheme.java            # Swing dark theme
+│   ├── src/com/kk/pde/ds/chatbot/
+│   │   ├── ChatService.java          # DS component (history, model)
+│   │   ├── ChatConfig.java           # settings/chatbot.properties
+│   │   ├── ChatFrame.java            # Main window (JFrame)
+│   │   ├── ChatPanel.java            # Message display (styled)
+│   │   ├── InputPanel.java           # Text input + buttons
+│   │   ├── SettingsDialog.java       # API key / model / base URL editor
+│   │   ├── ModelFetcher.java         # /v1/models query (tool-capable models only)
+│   │   ├── MarkdownStyler.java       # Markdown rendering of replies
+│   │   └── DarkTheme.java            # Swing dark theme
+│   └── src_test/                     # ChatConfigTest, MarkdownStylerTest
 │
 ├── com.kk.pde.ds.rag/                # Document Q&A (RAG) bundle
 │   ├── OSGI-INF/
@@ -665,7 +667,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 |--------|-------|
 | Maven modules | 20 in the root pom. The reactor has 21 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
 | Application bundles | 17 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 155 in 23 classes across 6 bundles: 142 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Tests | 179 in 27 classes across 7 bundles: 166 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |
 | Health checks | 7 (1 custom and 6 file-based) |

@@ -227,8 +227,11 @@ public final class Json {
 	// ---- Recursive-descent parser -------------------------------------------
 
 	private static final class Parser {
+		/** Deeper input is refused, so that a hostile body cannot overflow the stack. */
+		private static final int MAX_DEPTH = 512;
 		private final String s;
 		private int pos;
+		private int depth;
 
 		Parser(String s) {
 			this.s = s;
@@ -265,10 +268,11 @@ public final class Json {
 		}
 
 		private Map<String, Object> parseObject() {
+			enter();
 			Map<String, Object> map = new LinkedHashMap<String, Object>();
 			pos++; // consume '{'
 			skipWs();
-			if (!atEnd() && s.charAt(pos) == '}') { pos++; return map; }
+			if (!atEnd() && s.charAt(pos) == '}') { pos++; depth--; return map; }
 			while (true) {
 				skipWs();
 				if (atEnd() || s.charAt(pos) != '"') {
@@ -288,14 +292,16 @@ public final class Json {
 				if (c == '}') break;
 				if (c != ',') throw new JsonException("expected ',' or '}' at index " + (pos - 1));
 			}
+			depth--;
 			return map;
 		}
 
 		private List<Object> parseArray() {
+			enter();
 			List<Object> list = new ArrayList<Object>();
 			pos++; // consume '['
 			skipWs();
-			if (!atEnd() && s.charAt(pos) == ']') { pos++; return list; }
+			if (!atEnd() && s.charAt(pos) == ']') { pos++; depth--; return list; }
 			while (true) {
 				skipWs();
 				list.add(parseValue());
@@ -305,7 +311,14 @@ public final class Json {
 				if (c == ']') break;
 				if (c != ',') throw new JsonException("expected ',' or ']' at index " + (pos - 1));
 			}
+			depth--;
 			return list;
+		}
+
+		private void enter() {
+			if (++depth > MAX_DEPTH) {
+				throw new JsonException("nesting deeper than " + MAX_DEPTH + " levels");
+			}
 		}
 
 		private String parseString() {
@@ -368,7 +381,11 @@ public final class Json {
 				if (fractional) {
 					return Double.valueOf(num);
 				}
-				return Long.valueOf(num);
+				try {
+					return Long.valueOf(num);
+				} catch (NumberFormatException tooLarge) {
+					return new java.math.BigInteger(num); // valid JSON, larger than a long
+				}
 			} catch (NumberFormatException nfe) {
 				throw new JsonException("invalid number '" + num + "'");
 			}

@@ -14,6 +14,9 @@ import javax.swing.text.Style;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.StyledDocument;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * Panel that displays chat messages with styled formatting.
  * User messages are blue, assistant messages are dark, system/tool messages are gray.
@@ -21,6 +24,7 @@ import javax.swing.text.StyledDocument;
 public class ChatPanel extends JScrollPane {
 
 	private static final long serialVersionUID = 1L;
+	private static final Logger LOG = LoggerFactory.getLogger(ChatPanel.class);
 	private final JTextPane textPane;
 	private final StyledDocument doc;
 	private final Style userStyle;
@@ -111,7 +115,14 @@ public class ChatPanel extends JScrollPane {
 					MarkdownStyler.insertSegments(doc, segments);
 					scrollToEnd();
 				} catch (Exception e) {
-					// ignore — parse or insertion failure
+					// Never lose the answer: show it as plain text, and log why.
+					LOG.warn("Markdown rendering failed, showing plain text", e);
+					try {
+						doc.insertString(doc.getLength(), message, assistantStyle);
+						scrollToEnd();
+					} catch (BadLocationException ignored) {
+						// the end of the document is always a valid position
+					}
 				}
 			}
 		}.execute();

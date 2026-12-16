@@ -77,17 +77,29 @@ public class McpServlet extends HttpServlet {
 		}
 		LOG.debug("MCP request: {}", body);
 
+		String json = handle(body);
+		if (json == null) {
+			resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+			return;
+		}
+		LOG.debug("MCP response: {}", json);
+		sendJson(resp, json);
+	}
+
+	/**
+	 * Dispatch one JSON-RPC request. Returns the response body, or {@code null} when the
+	 * reply has no body. Package-private so that a test can call it without HTTP.
+	 */
+	String handle(String body) {
 		Map<String, Object> request;
 		try {
 			Object parsed = Json.parse(body);
 			request = Json.asObject(parsed);
 			if (request == null) {
-				sendJson(resp, Json.stringify(errorResponse(null, -32600, "Invalid request: not a JSON object")));
-				return;
+				return Json.stringify(errorResponse(null, -32600, "Invalid request: not a JSON object"));
 			}
 		} catch (Json.JsonException e) {
-			sendJson(resp, Json.stringify(errorResponse(null, -32700, "Parse error: " + e.getMessage())));
-			return;
+			return Json.stringify(errorResponse(null, -32700, "Parse error: " + e.getMessage()));
 		}
 
 		// Preserve the id's original JSON type (string vs number vs null) for the reply.
@@ -95,16 +107,21 @@ public class McpServlet extends HttpServlet {
 		String method = Json.getString(request, "method");
 
 		if (method == null) {
-			sendJson(resp, Json.stringify(errorResponse(id, -32600, "Invalid request: missing method")));
-			return;
+			return Json.stringify(errorResponse(id, -32600, "Invalid request: missing method"));
+		}
+
+		// JSON-RPC 2.0: a request without an "id" member is a notification. The server
+		// must not answer it, whatever the method (notifications/initialized, .../cancelled).
+		if (!request.containsKey("id")) {
+			LOG.debug("MCP notification: {}", method);
+			return null;
 		}
 
 		Object result;
 		if ("initialize".equals(method)) {
 			result = successResponse(id, initializeResult());
-		} else if ("notifications/initialized".equals(method)) {
-			resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
-			return;
+		} else if ("ping".equals(method)) {
+			result = successResponse(id, new LinkedHashMap<String, Object>());
 		} else if ("tools/list".equals(method)) {
 			result = successResponse(id, toolsListResult());
 		} else if ("tools/call".equals(method)) {
@@ -112,10 +129,7 @@ public class McpServlet extends HttpServlet {
 		} else {
 			result = errorResponse(id, -32601, "Method not found: " + method);
 		}
-
-		String json = Json.stringify(result);
-		LOG.debug("MCP response: {}", json);
-		sendJson(resp, json);
+		return Json.stringify(result);
 	}
 
 	private Map<String, Object> initializeResult() {
@@ -244,6 +258,11 @@ public class McpServlet extends HttpServlet {
 
 	/** Read the request body, or null if it exceeds {@link #MAX_BODY_BYTES}. */
 	private String readBody(HttpServletRequest req) throws IOException {
+		// JSON is UTF-8. Without a charset in the request (curl -d sends a form type),
+		// the servlet container would decode the body as ISO-8859-1.
+		if (req.getCharacterEncoding() == null) {
+			req.setCharacterEncoding("UTF-8");
+		}
 		StringBuilder sb = new StringBuilder();
 		char[] buf = new char[4096];
 		int total = 0;

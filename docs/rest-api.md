@@ -58,6 +58,7 @@ Each request also calls `IGreet.greet()`. Thus "Hello world!" appears in the con
 | POST | `/api/greet` | Echoes the posted body |
 
 Each successful response has the content type `application/json` with UTF-8.
+The servlet reads a request body as UTF-8 when the request does not name a charset. `curl -d` without `Content-Type` is an example.
 The body has two fields: `message`, and `timestamp` in milliseconds since the epoch.
 The servlet writes the JSON by hand, with no JSON library.
 
