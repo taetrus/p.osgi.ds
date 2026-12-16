@@ -90,7 +90,7 @@ name selects the tier:
 - `*Test` is tier 1. A plain JVM runs it through maven-surefire (phase `test`).
 - `*IT` is tier 2. A live Equinox runs it through `tycho-surefire:plugin-test` (phase `integration-test`).
 
-There are 166 tier-1 tests and 13 tier-2 tests. The Javadoc of each test class is a short tutorial.
+There are 167 tier-1 tests and 13 tier-2 tests. The Javadoc of each test class is a short tutorial.
 This layout is the reference for a larger Tycho project. Keep it clean and easy to copy.
 
 ```bash
@@ -332,7 +332,7 @@ The `com.kk.pde.ds.chatbot` bundle gives a Swing chat interface for LLMs.
 
 **Configuration:**
 - `OPENROUTER_API_KEY` or `-Dopenrouter.api.key` (required)
-- `-Dopenrouter.model` (default `minimax/minimax-m3.1-flash:free`)
+- `-Dopenrouter.model` (default `z-ai/glm-5.3:free`)
 - `-Dopenrouter.base.url` (default `https://openrouter.ai/api/v1`). All OpenAI-compatible endpoints work.
 
 The RAG embeddings client reads the same `openrouter.*` properties. Full table: `docs/llm-and-chatbot.md`.

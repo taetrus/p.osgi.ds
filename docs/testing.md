@@ -532,7 +532,7 @@ log. The file is in `src_test/`, thus it is not in the bundle jar.
 
 ### D.1 Test classes
 
-The project contains twenty-three tier 1 classes with **166 tests** and four tier 2 classes with
+The project contains twenty-three tier 1 classes with **167 tests** and four tier 2 classes with
 **13 tests**. The Javadoc of each class is a short lesson about one test idea.
 
 | Bundle | Class | Tier | Tests | What the class teaches |
@@ -543,7 +543,7 @@ The project contains twenty-three tier 1 classes with **166 tests** and four tie
 | `com.kk.pde.ds.spike.master` | `SpikeValueObjectsTest` | 1 | 4 | The two contracts of a value object that goes through ECF: `equals`/`hashCode`, and a `Serializable` round trip. |
 | `com.kk.pde.ds.mcp.server` | `McpServletTest` | 1 | 7 | A package-private seam: `handle(String)` takes the body and returns the reply, so the JSON-RPC rules need no HTTP server. `ping`, notifications with no reply, error codes, and the type of the `id`. |
 | `com.kk.pde.ds.mcp.server` | `CalculatorToolTest` | 1 | 4 | The output format of a number, and a regression test: `(long) 1e20` is `Long.MAX_VALUE`. |
-| `com.kk.pde.ds.mcp.llm` | `OpenRouterAgentTest` | 1 | 7 | A loop that calls a remote model, with no network: a subclass replaces the package-private `post` with a queue of canned answers. Tool calls, references, early stops and the turn limit. |
+| `com.kk.pde.ds.mcp.llm` | `OpenRouterAgentTest` | 1 | 8 | A loop that calls a remote model, with no network: a subclass replaces the package-private `post` with a queue of canned answers. Tool calls, references, early stops, provider errors and the turn limit. |
 | `com.kk.pde.ds.chatbot` | `MarkdownStylerTest` | 1 | 3 | Swing text attributes with no screen: the parse returns plain segments. A regression test for an image that showed `[null]`. |
 | `com.kk.pde.ds.mcp.server` | `HttpFetchToolTest` | 1 | 3 | A test server on a loopback `ServerSocket`. A regression test for a security change: the tool must not follow a redirect. |
 | `com.kk.pde.ds.chatbot` | `ChatConfigTest` | 1 | 6 | Settings with several sources (file, `-D`, environment, default). The difference between the saved value and the effective value. A regression test for a real bug: the Settings dialog saved a key from the environment. `@TempDir`, and how to restore system properties after a test. |

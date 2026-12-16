@@ -174,4 +174,16 @@ class OpenRouterAgentTest {
         assertEquals(10, echo.calls.size());
         assertTrue(result.contains("maximum turns (10)"), result);
     }
+
+    /** OpenRouter puts the useful part of a provider error in error.metadata.raw. */
+    @Test
+    void showsTheProviderDetailOfAnError() {
+        agent.responses.add("{\"error\":{\"message\":\"Provider returned error\",\"code\":429,"
+            + "\"metadata\":{\"raw\":\"model is temporarily rate-limited upstream\"}}}");
+
+        String result = chat("hi");
+
+        assertTrue(result.startsWith("Error from OpenRouter: Provider returned error"), result);
+        assertTrue(result.contains("temporarily rate-limited upstream"), result);
+    }
 }

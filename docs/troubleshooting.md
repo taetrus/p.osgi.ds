@@ -23,6 +23,7 @@ This document lists known problems with the build and the running product. Each 
   - [The health checks do not show](#the-health-checks-do-not-show)
 - [LLM and chatbot problems](#llm-and-chatbot-problems)
   - [`No endpoints found for <model>`](#no-endpoints-found-for-model)
+  - [`Provider returned error`](#provider-returned-error)
 - [Problems in other documents](#problems-in-other-documents)
 - [Related documents](#related-documents)
 
@@ -270,7 +271,7 @@ See [webconsole-terminal.md](webconsole-terminal.md).
 
 **Symptom:** the chatbot or `/llm/chat` shows `Error from OpenRouter: No endpoints found for <model>.`
 
-**Cause:** OpenRouter does not supply that model now. The default model was `google/gemini-flash-1.5` before. That model is gone. The default model is now `minimax/minimax-m3.1-flash:free`.
+**Cause:** OpenRouter does not supply that model now. The earlier defaults `google/gemini-flash-1.5` and `minimax/minimax-m3.1-flash:free` are gone. The default model is now `z-ai/glm-5.3:free`.
 
 **Fix:** set a model that OpenRouter supplies. Use one of these methods:
 
@@ -279,6 +280,14 @@ See [webconsole-terminal.md](webconsole-terminal.md).
 - For `/llm/chat`, send the key `model` in the request.
 
 The chatbot reads the model in this order: `settings/chatbot.properties`, then `-Dopenrouter.model`, then the default. A model in `settings/chatbot.properties` thus overrides `-Dopenrouter.model`. To use the `-D` value, clear the model in the Settings dialog or in that file.
+
+### `Provider returned error`
+
+**Symptom:** the chatbot or `/llm/chat` shows `Error from OpenRouter: Provider returned error (...)`.
+
+**Cause:** the provider of the model refused the request. The text in parentheses comes from the provider. Example: `z-ai/glm-5.3:free is temporarily rate-limited upstream`. All users of a free model share one limit.
+
+**Fix:** wait one minute and send the request again. On 2026-12-16, the same request passed one minute after three such errors. If the error continues, select a different model (see [`No endpoints found for <model>`](#no-endpoints-found-for-model)).
 
 For other `Error from OpenRouter: ...` messages, examine the API key, the model name and your OpenRouter credit balance.
 

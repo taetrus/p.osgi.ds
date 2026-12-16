@@ -113,7 +113,7 @@ is correct, for example `-Dopenrouter.api.key=lm-studio`.
 | File key (`settings/chatbot.properties`) | System property | Environment variable | Default |
 |------------------------------------------|-----------------|----------------------|---------|
 | `api.key` | `openrouter.api.key` | `OPENROUTER_API_KEY` | none. You must supply a key. |
-| `model` | `openrouter.model` | none | `minimax/minimax-m3.1-flash:free` |
+| `model` | `openrouter.model` | none | `z-ai/glm-5.3:free` |
 | `base.url` | `openrouter.base.url` | none | `https://openrouter.ai/api/v1` |
 
 The agent sends chat requests to `{base.url}/chat/completions`. `ModelFetcher` sends
@@ -164,19 +164,26 @@ precedence.
 
 ## The default model
 
-The default model is `minimax/minimax-m3.1-flash:free`. Commit `276823f` set this
-default. The old default `google/gemini-flash-1.5` is not available on OpenRouter now.
+The default model is `z-ai/glm-5.3:free`. On 2026-12-16 it completed the full tool loop
+through `/llm/chat`: it called `calculator` and `greet` and returned both results.
 
-These free models completed the full tool loop through `/llm/chat` in a test:
+The earlier defaults are not available on OpenRouter now:
 
-- `minimax/minimax-m3.1-flash:free`
+- `minimax/minimax-m3.1-flash:free`. OpenRouter retired it on 2026-10-22.
+- `google/gemini-flash-1.5`.
+
+These free models completed the full tool loop through `/llm/chat` in an earlier test.
+Not tested again on 2026-12-16:
+
 - `nvidia/nemotron-3.5-lightning:free`
 - `nvidia/nemotron-3-ultra-550b-a55b:free`
 
 `poolside/laguna-s-2.1:free` returned a provider error in the same test.
 
-Free models can disappear from OpenRouter. If the default model stops, use one of these
-methods to change the model:
+Free models can disappear from OpenRouter. They also share a pool, so OpenRouter can
+return `Error from OpenRouter: Provider returned error (... temporarily rate-limited upstream ...)`.
+On 2026-12-16 this error came three times in a row. One minute later the same model answered.
+If the default model stops, use one of these methods to change the model:
 
 - Start with `-Dopenrouter.model=<model-id>`. This changes the chatbot and `/llm/chat`.
 - In the chatbot, select a model in the list. Click **Set Default** to keep it.
@@ -449,6 +456,7 @@ Refer to [`../SECURITY.md`](../SECURITY.md), items 4 and 5.
 | The chatbot ignores `-Dopenrouter.model`. | `settings/chatbot.properties` has a `model` value. | Delete the value from the file. |
 | `Error: maximum turns (10) reached without a final answer` | The model called tools 10 times. | Ask a more specific question, or use a different model. |
 | `(The model stopped early: finish_reason=length)` after the answer | The model used all its output tokens. | Ask for a shorter answer, or use a model with a larger output limit. |
+| `Error from OpenRouter: Provider returned error (... rate-limited upstream ...)` | The shared limit of a free model is full. | Wait one minute and try again, or select a different model. |
 | `Error: failed to reach OpenRouter API` | No network connection, or an HTTP error with no body. | Examine the base URL and the network. Read the log. |
 
 ## Related documents
