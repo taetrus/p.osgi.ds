@@ -122,6 +122,10 @@ ECF supports many transports, for example JAX-RS, Hazelcast, and MQTT. The Gener
 provider is part of ECF and needs no broker. Thus it is the simplest choice for a
 demo.
 
+The Generic server has no authentication. It reads Java-serialized messages. On 2026-12-16, the host listened on
+`*:3288` and the spike master on `*:3289`, thus on all network interfaces, although the URI names `localhost`.
+Run the demo on a trusted network only. See [../SECURITY.md](../SECURITY.md).
+
 ## Problems we found and lessons
 
 1. **The manifests say Java 8, but the runtime is Java 21.** All the project

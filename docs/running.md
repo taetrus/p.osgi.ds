@@ -596,4 +596,4 @@ g! exit                               # then type y
 - [webconsole-terminal.md](webconsole-terminal.md): the Terminal page of the WebConsole.
 - [ecf-remote-services.md](ecf-remote-services.md): the two-JVM ECF demo.
 - [rag-reference.md](rag-reference.md): Document Q&A configuration.
-- [../SECURITY.md](../SECURITY.md): the HTTP surface on port 8080 is for localhost only.
+- [../SECURITY.md](../SECURITY.md): the HTTP surface on port 8080 has no authentication and listens on all network interfaces.

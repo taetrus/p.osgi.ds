@@ -1,0 +1,21 @@
+# Weekly version updates. Dependabot does not read com.kk.pde.ds.target/*.target, so the bundles
+# of the target platform need a check by hand (docs/build.md, "Dependabot").
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: maven
+    directories:
+      - /
+      - /fatjar
+      - /tools/pde2tycho
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # A new major version (for example JUnit 6) needs a planned migration, not an automatic pull request.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

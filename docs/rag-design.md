@@ -166,7 +166,7 @@ The CLI subprocess adds no Java or OSGi dependencies. It also adds no slf4j 2.x
 transitive dependency. This is the same reason that we did not use Tika. The cost is
 an external binary on the host.
 
-PDFBox 2.0.32 already contains `PDFRenderer`, so the rasterization needs no new
+PDFBox 2.0.x already contains `PDFRenderer`, so the rasterization needs no new
 dependency.
 
 ## The `-D` option that had no effect

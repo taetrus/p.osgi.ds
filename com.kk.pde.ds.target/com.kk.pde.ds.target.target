@@ -71,11 +71,19 @@
 					<version>1.5.1</version>
 					<type>jar</type>
 				</dependency>
-				<!-- Felix WebConsole (4.3.x has fewer dependencies) -->
+				<!-- Felix WebConsole: 4.9.10 (the fix for CVE-2025-25247) gives HTTP 500 for each page here,
+				     because it registers its login check before its security tracker exists. 5.x needs jakarta.servlet. -->
 				<dependency>
 					<groupId>org.apache.felix</groupId>
 					<artifactId>org.apache.felix.webconsole</artifactId>
 					<version>4.3.16</version>
+					<type>jar</type>
+				</dependency>
+				<!-- OWASP Encoder: the health check WebConsole plugin 2.1.x imports org.owasp.encoder -->
+				<dependency>
+					<groupId>org.owasp.encoder</groupId>
+					<artifactId>encoder</artifactId>
+					<version>1.2.3</version>
 					<type>jar</type>
 				</dependency>
 				<!-- Felix WebConsole DS Plugin (2.1.0 compatible with javax.servlet) -->
@@ -96,7 +104,7 @@
 				<dependency>
 					<groupId>org.apache.felix</groupId>
 					<artifactId>org.apache.felix.http.jetty</artifactId>
-					<version>4.2.26</version>
+					<version>4.2.32</version>
 					<type>jar</type>
 				</dependency>
 				<!-- Servlet API -->
@@ -110,7 +118,7 @@
 				<dependency>
 					<groupId>commons-fileupload</groupId>
 					<artifactId>commons-fileupload</artifactId>
-					<version>1.5</version>
+					<version>1.6.0</version>
 					<type>jar</type>
 				</dependency>
 				<!-- Commons IO (FileUpload dependency) -->
@@ -176,7 +184,7 @@
 				<dependency>
 					<groupId>org.apache.felix</groupId>
 					<artifactId>org.apache.felix.healthcheck.webconsoleplugin</artifactId>
-					<version>2.0.2</version>
+					<version>2.1.0</version>
 					<type>jar</type>
 				</dependency>
 			</dependencies>
@@ -187,7 +195,7 @@
 				<dependency>
 					<groupId>ch.qos.logback</groupId>
 					<artifactId>logback-classic</artifactId>
-					<version>1.2.11</version>
+					<version>1.2.13</version>
 					<type>jar</type>
 				</dependency>
 			</dependencies>
@@ -335,13 +343,13 @@
 				<dependency>
 					<groupId>org.apache.pdfbox</groupId>
 					<artifactId>pdfbox</artifactId>
-					<version>2.0.32</version>
+					<version>2.0.37</version>
 					<type>jar</type>
 				</dependency>
 				<dependency>
 					<groupId>org.apache.pdfbox</groupId>
 					<artifactId>fontbox</artifactId>
-					<version>2.0.32</version>
+					<version>2.0.37</version>
 					<type>jar</type>
 				</dependency>
 				<!-- commons-logging backend for PDFBox/fontbox (JCL). -->

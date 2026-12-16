@@ -3,7 +3,7 @@
 This document tells you how the `com.kk.pde.ds.rest` bundle gives the `IGreet` service on HTTP.
 It lists the endpoints, the limits and errors, and the HTTP Whiteboard registration.
 
-> **Security:** The HTTP surface on port 8080 has no authentication. Use it on localhost only. See [../SECURITY.md](../SECURITY.md).
+> **Security:** The HTTP surface on port 8080 has no authentication, and it listens on all network interfaces. Use it on a trusted network only. See [../SECURITY.md](../SECURITY.md).
 
 ## Contents
 

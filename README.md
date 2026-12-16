@@ -36,7 +36,7 @@ This repository is a **showcase**. It is a Java 8 OSGi application built with **
 | **ECF Remote Services (RSA)** | A DS `@Reference` in one JVM that a service in a second JVM satisfies over `ecftcp://`, with file-based EDEF discovery | [`docs/ecf-remote-services.md`](docs/ecf-remote-services.md) |
 | **Spike: multi-frame, multi-JVM UI** | Two JVMs show one combined UI. They share only a few integers (`DockLayout`) over ECF | [`docs/spike-isolation-results.md`](docs/spike-isolation-results.md) |
 | **Fat JAR launcher** | The full application as one `java -jar` file, next to the p2 product | [`docs/fat-jar.md`](docs/fat-jar.md) |
-| **Two-tier testing** | Tests inside the bundles. `*Test` classes run in a plain JVM. `*IT` classes run inside a live Equinox. JUnit 5 and Mockito, 132 tests | [`docs/testing.md`](docs/testing.md) |
+| **Two-tier testing** | Tests inside the bundles. `*Test` classes run in a plain JVM. `*IT` classes run inside a live Equinox. JUnit 5 and Mockito, 155 tests | [`docs/testing.md`](docs/testing.md) |
 | **PDE to Tycho migration** | `tools/pde2tycho`, a CLI that moves an Eclipse PDE workspace to a Tycho build | [`docs/pde-to-tycho-migration.md`](docs/pde-to-tycho-migration.md) |
 | **Few dependencies** | A hand-written JSON parser, OOXML read as a zip (no POI or Tika), and Tesseract as a subprocess (no Tess4J) | [`docs/rag-design.md`](docs/rag-design.md) |
 
@@ -162,7 +162,7 @@ All documentation is in [`docs/`](docs/). It follows ASD-STE100 Simplified Techn
 
 ## Security
 
-The HTTP endpoints on port 8080 (`/mcp`, `/llm/chat`, `ingest_documents`, `http_fetch`) have no authentication by design. Use them **on localhost only**. [`SECURITY.md`](SECURITY.md) lists each exposure. It also gives the checklist to complete before you bind the HTTP surface to an address other than localhost.
+The HTTP endpoints on port 8080 (`/mcp`, `/llm/chat`, `ingest_documents`, `http_fetch`) have no authentication by design. The server listens on all network interfaces. Use it on a trusted computer and network only, or start it with `-Dorg.apache.felix.http.host=127.0.0.1`. [`SECURITY.md`](SECURITY.md) lists each exposure. It also gives the checklist to complete before other people can connect.
 
 ---
 

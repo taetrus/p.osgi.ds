@@ -83,6 +83,7 @@ public class Main {
         cfg("org.apache.felix.webconsole_",           4, true);
         cfg("org.apache.felix.webconsole.plugins.ds", 4, true);
         cfg("org.apache.felix.inventory",             4, true);
+        cfg("org.owasp.encoder",                     4, true);
         cfg("com.kk.pde.ds.api",                     4, true);
         cfg("com.kk.pde.ds.imp",                     4, true);
         cfg("com.kk.pde.ds.app",                     4, true);

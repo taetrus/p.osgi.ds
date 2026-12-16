@@ -8,7 +8,7 @@ This project is an OSGi Declarative Services (DS) demo. Maven Tycho 5.0.4 builds
 service-oriented architecture with separate API contracts, implementations and consumers. The
 build makes a p2 repository and a product archive for each platform.
 
-> **Security:** The HTTP surface (port 8080) has no authentication by design. Use it on **localhost only**. [`SECURITY.md`](SECURITY.md) lists the known exposures (`/mcp`, `/llm/chat`, `ingest_documents`, `http_fetch`). It also gives the checklist to complete before you expose any part of it outside localhost.
+> **Security:** The HTTP surface (port 8080) has no authentication by design. It listens on **all network interfaces**, and so do the ECF ports 3288 and 3289. `-Dorg.apache.felix.http.host=127.0.0.1` limits port 8080 to this computer. [`SECURITY.md`](SECURITY.md) lists the known exposures (`/mcp`, `/llm/chat`, `ingest_documents`, `http_fetch`, the ECF ports). It also gives the checklist to complete before other people can connect.
 
 ## Documentation Map
 
@@ -90,7 +90,7 @@ name selects the tier:
 - `*Test` is tier 1. A plain JVM runs it through maven-surefire (phase `test`).
 - `*IT` is tier 2. A live Equinox runs it through `tycho-surefire:plugin-test` (phase `integration-test`).
 
-There are 139 tier-1 tests and 13 tier-2 tests. The Javadoc of each test class is a short tutorial.
+There are 142 tier-1 tests and 13 tier-2 tests. The Javadoc of each test class is a short tutorial.
 This layout is the reference for a larger Tycho project. Keep it clean and easy to copy.
 
 ```bash
@@ -286,7 +286,7 @@ The MCP tool registry has 9 tools: 7 in `mcp.server` (`echo`, `greet`, `system_i
 `date_time`, `bundle_list`, `http_fetch`) and 2 in `rag` (`document_search`, `ingest_documents`).
 
 Tests (not shipped) are in `src_test/` of `imp` (`GreetTest`, `GreetHealthCheckTest`,
-`GreetServiceIT`), `mcp.api` (`JsonTest`), `chatbot` (`ChatConfigTest`), `webconsole.terminal` (10 `*Test` classes and `ShellIT`, `TerminalPluginIT`) and `spike.master` (`DockLayoutTest`,
+`GreetServiceIT`), `mcp.api` (`JsonTest`), `mcp.server` (`HttpFetchToolTest`), `chatbot` (`ChatConfigTest`), `webconsole.terminal` (10 `*Test` classes and `ShellIT`, `TerminalPluginIT`) and `spike.master` (`DockLayoutTest`,
 `SpikeValueObjectsTest`, `CatalogServiceImplTest`, `MasterAppTest`, `CatalogServiceIT`).
 See Testing above.
 
@@ -391,7 +391,7 @@ Full property table and the MCP `curl` examples for `ingest_documents` / `docume
 - **OCR uses the Tesseract CLI, not Tess4J.** The subprocess approach adds no Java or OSGi
   dependencies and no transitive slf4j. The same dependency minimalism excluded Tika. The cost is
   that the host needs an external binary. Rasterization needs no additional dependency, because
-  PDFBox 2.0.32 already contains `PDFRenderer`.
+  PDFBox 2.0.x already contains `PDFRenderer`.
 - The embeddings client uses the same configuration source as the chat client (`openrouter.*`).
   Thus the embeddings endpoint uses the same base URL and key.
 - E5 models are asymmetric and sensitive to prefixes. They truncate at 512 tokens. This is why

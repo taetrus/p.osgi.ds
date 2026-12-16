@@ -174,7 +174,7 @@ The fat JAR gives the same services as the product build: WebConsole, REST, MCP 
 | MCP server | http://localhost:8080/mcp |
 | LLM chat | http://localhost:8080/llm/chat (POST) |
 
-These endpoints have no authentication. Use them on localhost only. See [../SECURITY.md](../SECURITY.md).
+These endpoints have no authentication. The server listens on all network interfaces. Use it on a trusted network only, or add `-Dorg.apache.felix.http.host=127.0.0.1`. See [../SECURITY.md](../SECURITY.md).
 
 ---
 

@@ -14,7 +14,7 @@ gives the protocol, the 9 tools, the limits, and the procedure to add a tool.
 - [Add a custom tool](#add-a-custom-tool)
 - [Related documents](#related-documents)
 
-**Warning:** The HTTP surface has no authentication. Use it on localhost only. The tools
+**Warning:** The HTTP surface has no authentication, and it listens on all network interfaces. Use it on a trusted network only. The tools
 `http_fetch` and `ingest_documents` let a caller read URLs and local files. Read
 [`../SECURITY.md`](../SECURITY.md) before you expose port 8080.
 
@@ -109,7 +109,7 @@ The server has 9 tools when all bundles of the main product are active.
 | `calculator` | `mcp.server` | `a`, `b`, `operation` (all required) | `operation` is `add`, `subtract`, `multiply` or `divide`. A whole result shows no decimal point. Division by zero gives `Error: division by zero`. |
 | `date_time` | `mcp.server` | `format` (optional) | The current date and time. The default pattern is `yyyy-MM-dd HH:mm:ss z`. `format` is a `SimpleDateFormat` pattern. |
 | `bundle_list` | `mcp.server` | `filter` (optional) | One line for each bundle: ID, symbolic name, version and state. `filter` is a substring of the symbolic name. Case is not important. |
-| `http_fetch` | `mcp.server` | `url` (required) | Sends a GET request. The tool accepts only `http://` and `https://` URLs. The connect and read timeouts are 5 s each. The tool returns the status and a maximum of 4096 characters of the body. |
+| `http_fetch` | `mcp.server` | `url` (required) | Sends a GET request. The tool accepts only `http://` and `https://` URLs. The connect and read timeouts are 5 s each. The tool returns the status and a maximum of 4096 characters of the body. It does not follow a redirect: it returns the status and the `Location` header. |
 | `document_search` | `rag` | `query` (required), `top_k` (optional) | The best passages with citation and score. `top_k` is 5 by default. A value outside 1 to 20 gives 5. Each passage is a maximum of 800 characters. |
 | `ingest_documents` | `rag` | `path` (required) | Ingests a file, or a folder and its subfolders. Returns the result and the new chunk count. |
 
