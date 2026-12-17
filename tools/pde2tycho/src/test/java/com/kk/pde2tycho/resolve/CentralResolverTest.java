@@ -59,9 +59,11 @@ class CentralResolverTest {
 	@Test
 	void hangingRequestsAreRetriedUntilOneAnswers() throws IOException {
 		AtomicInteger requests = new AtomicInteger();
-		HttpServer server = server(n -> n <= 2 ? 2000 : 0, requests);
+		// Requests 1 and 2 hang far longer than the timeout. The timeout also covers a new
+		// connection on a cold JVM: 300 ms was too short for request 3 on a Windows CI runner.
+		HttpServer server = server(n -> n <= 2 ? 10_000 : 0, requests);
 		try {
-			CentralResolver resolver = new CentralResolver(base(server), Duration.ofMillis(300), 4);
+			CentralResolver resolver = new CentralResolver(base(server), Duration.ofMillis(1000), 4);
 			assertEquals(Optional.of("commons-io:commons-io:2.16.1"), resolver.findBySha1("abc"));
 			assertEquals(3, requests.get());
 		} finally {
