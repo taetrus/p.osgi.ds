@@ -1,6 +1,7 @@
 package com.kk.pde.ds.rag.tool;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.osgi.service.component.annotations.Activate;
@@ -27,6 +28,7 @@ public class DocumentSearchTool implements IMcpTool {
 
 	private static final Logger LOG = LoggerFactory.getLogger(DocumentSearchTool.class);
 	private static final int DEFAULT_TOP_K = 5;
+	private static final int MAX_TOP_K = 20;
 	private static final int MAX_CHUNK_CHARS = 800;
 
 	private DocumentIngestionService ingestion;
@@ -57,7 +59,7 @@ public class DocumentSearchTool implements IMcpTool {
 	public String getInputSchema() {
 		return "{\"type\":\"object\",\"properties\":{"
 			+ "\"query\":{\"type\":\"string\",\"description\":\"What to search for\"},"
-			+ "\"top_k\":{\"type\":\"integer\",\"description\":\"How many passages to return (default 5)\"}"
+			+ "\"top_k\":{\"type\":\"integer\",\"description\":\"How many passages to return (default 5, at most 20)\"}"
 			+ "},\"required\":[\"query\"]}";
 	}
 
@@ -84,7 +86,7 @@ public class DocumentSearchTool implements IMcpTool {
 		for (ScoredChunk hit : hits) {
 			sb.append("[").append(n++).append("] ")
 				.append(hit.getChunk().getCitation())
-				.append("  (score ").append(String.format("%.3f", hit.getScore())).append(")\n");
+				.append("  (score ").append(String.format(Locale.ROOT, "%.3f", hit.getScore())).append(")\n");
 			sb.append(truncate(hit.getChunk().getText())).append("\n\n");
 		}
 		return sb.toString().trim();
@@ -96,7 +98,10 @@ public class DocumentSearchTool implements IMcpTool {
 		}
 		try {
 			int k = Integer.parseInt(raw.trim());
-			return (k > 0 && k <= 20) ? k : DEFAULT_TOP_K;
+			if (k <= 0) {
+				return DEFAULT_TOP_K;
+			}
+			return Math.min(k, MAX_TOP_K);
 		} catch (NumberFormatException e) {
 			return DEFAULT_TOP_K;
 		}

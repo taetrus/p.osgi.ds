@@ -12,6 +12,7 @@ public final class Chunk {
 	private final String source;
 	private final int ordinal;
 	private final String location;
+	private final String documentKey;
 
 	/**
 	 * @param id       globally-unique chunk id (e.g. "report.pdf#3")
@@ -26,6 +27,25 @@ public final class Chunk {
 		this.source = source;
 		this.ordinal = ordinal;
 		this.location = location;
+		this.documentKey = source;
+	}
+
+	public Chunk(String id, String text, String source, int ordinal, String location, String documentKey) {
+		this.id = id;
+		this.text = text;
+		this.source = source;
+		this.ordinal = ordinal;
+		this.location = location;
+		this.documentKey = documentKey;
+	}
+
+	/**
+	 * The identity of the document: the real absolute path for an ingested file. Two files
+	 * with the same {@link #getSource() source label} in different folders have different keys.
+	 * The 5-argument constructor uses the source as the key.
+	 */
+	public String getDocumentKey() {
+		return documentKey;
 	}
 
 	public String getId() {

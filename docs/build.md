@@ -543,10 +543,11 @@ p.osgi.ds/
 │
 ├── com.kk.pde.ds.rag/                # Document Q&A (RAG) bundle
 │   ├── OSGI-INF/
-│   └── src/com/kk/pde/ds/rag/
-│       ├── api/                      # DocumentParser, TextChunker, EmbeddingClient, VectorStore, OcrEngine, ...
-│       ├── internal/                 # Implementations (PDFBox parser, chunker, embeddings, OCR, ...)
-│       └── tool/                     # DocumentSearchTool, IngestDocumentsTool
+│   ├── src/com/kk/pde/ds/rag/
+│   │   ├── api/                      # DocumentParser, TextChunker, EmbeddingClient, VectorStore, OcrEngine, ...
+│   │   ├── internal/                 # Implementations (PDFBox parser, chunker, embeddings, OCR, ...)
+│   │   └── tool/                     # DocumentSearchTool, IngestDocumentsTool
+│   └── src_test/                     # 5 *Test classes and Fakes (no network, no Tesseract)
 │
 ├── com.kk.pde.ds.ecf.api/            # IRemoteGreet contract
 ├── com.kk.pde.ds.ecf.host/           # RemoteGreetImpl, exported over ECF
@@ -667,7 +668,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 |--------|-------|
 | Maven modules | 20 in the root pom. The reactor has 21 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
 | Application bundles | 17 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 180 in 27 classes across 7 bundles: 167 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Tests | 208 in 32 classes across 8 bundles: 195 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |
 | Health checks | 7 (1 custom and 6 file-based) |
