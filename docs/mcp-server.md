@@ -144,6 +144,10 @@ of the protocol from inside the framework.
 If the server does not answer `initialize`, the client logs
 `Failed to connect to MCP server at <url>` and stops.
 
+If the server answers with an HTTP error, the log line has the status and the response body:
+`HTTP POST failed: HTTP 500 from <url>: <body>`. When the bundle stops, the thread stops at
+its next step and logs `MCP Client stopped` (or `MCP Client interrupted` during the 3-second wait).
+
 ## settings/mcp.json
 
 `settings/mcp.json` is a configuration file for an external MCP client, for example

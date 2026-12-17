@@ -456,8 +456,9 @@ p.osgi.ds/
 │   ├── META-INF/MANIFEST.MF
 │   ├── OSGI-INF/
 │   │   └── com.kk.pde.ds.app.App.xml
-│   └── src/com/kk/pde/ds/app/
-│       └── App.java                  # Consumer component (opens Clock + Chat windows)
+│   ├── src/com/kk/pde/ds/app/
+│   │   └── App.java                  # Consumer component (opens Clock + Chat windows)
+│   └── src_test/                     # AppTest
 │
 ├── com.kk.pde.ds.rest/               # REST API bundle
 │   ├── pom.xml
@@ -512,8 +513,9 @@ p.osgi.ds/
 │   ├── pom.xml
 │   ├── META-INF/MANIFEST.MF
 │   ├── OSGI-INF/com.kk.pde.ds.mcp.client.McpClient.xml
-│   └── src/com/kk/pde/ds/mcp/client/
-│       └── McpClient.java            # Protocol test client
+│   ├── src/com/kk/pde/ds/mcp/client/
+│   │   └── McpClient.java            # Protocol test client
+│   └── src_test/                     # McpClientTest
 │
 ├── com.kk.pde.ds.mcp.llm/            # LLM bridge bundle
 │   ├── pom.xml
@@ -555,7 +557,7 @@ p.osgi.ds/
 │
 ├── com.kk.pde.ds.spike.api/          # Spike contract (DockLayout, ICatalogService, ...)
 ├── com.kk.pde.ds.spike.master/       # Spike master (MasterApp, CatalogServiceImpl) + src_test/
-├── com.kk.pde.ds.spike.detail/       # Spike detail (DetailApp) + EDEF file
+├── com.kk.pde.ds.spike.detail/       # Spike detail (DetailApp) + EDEF file + src_test/
 │
 ├── com.kk.pde.ds.feature/            # Feature (bundle grouping)
 │   ├── pom.xml
@@ -668,7 +670,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 |--------|-------|
 | Maven modules | 20 in the root pom. The reactor has 21 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
 | Application bundles | 17 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 208 in 32 classes across 8 bundles: 195 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Tests | 216 in 35 classes across 11 bundles: 203 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |
 | Health checks | 7 (1 custom and 6 file-based) |

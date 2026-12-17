@@ -33,6 +33,7 @@ import javax.swing.Timer;
 
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Reference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,6 +80,9 @@ public class MasterApp {
 	private static final Color MUTED = new Color(0x7C8A9C);
 
 	private volatile ICatalogService catalog;
+	/** Set by stop() on the SCR thread. buildFrames reads it on the EDT. */
+	private volatile boolean stopped;
+	private Timer heartbeat;             // EDT only
 	private final List<FrameSlot> slots = new ArrayList<>();
 	private JTextArea activity;
 	private int beat;
@@ -124,7 +128,25 @@ public class MasterApp {
 		SwingUtilities.invokeLater(() -> buildFrames(svc));
 	}
 
-	private void buildFrames(ICatalogService svc) {
+	/**
+	 * Close the frames and stop the heartbeat when the bundle stops. Before, MasterApp had no
+	 * deactivate method, so its frames stayed open. The cleanup runs on the EDT, after the
+	 * task of start() that builds the frames.
+	 */
+	@Deactivate
+	public void stop() {
+		stopped = true;
+		SwingUtilities.invokeLater(() -> {
+			if (heartbeat != null) heartbeat.stop();
+			for (FrameSlot s : slots) s.frame.dispose();
+			slots.clear();
+			anchorFrame = null;
+		});
+	}
+
+	/** Runs on the EDT. Package-private so that {@code MasterAppTest} can call it after {@code stop()}. */
+	void buildFrames(ICatalogService svc) {
+		if (stopped) return; // SCR stopped the component before this task ran
 		int n = frameCount();
 		DockLayout layout = computeLayout(n);
 		svc.setLayout(layout);
@@ -164,13 +186,14 @@ public class MasterApp {
 		if (svc != null) svc.setAnchor(AnchorState.HOME);
 
 		// live heartbeat — proves App-1 is doing its own work in its own process
-		new Timer(1000, e -> {
+		heartbeat = new Timer(1000, e -> {
 			beat++;
 			if (activity != null) {
 				activity.append("App-1 ▸ heartbeat #" + beat + "\n");
 				activity.setCaretPosition(activity.getDocument().getLength());
 			}
-		}).start();
+		});
+		heartbeat.start();
 	}
 
 	/**

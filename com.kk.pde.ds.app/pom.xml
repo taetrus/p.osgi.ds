@@ -11,4 +11,26 @@
 
 	<artifactId>com.kk.pde.ds.app</artifactId>
 	<packaging>eclipse-plugin</packaging>
+
+	<!-- Test-only. Version and scope come from the parent. -->
+	<dependencies>
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter</artifactId>
+		</dependency>
+	</dependencies>
+
+	<!-- Tier 1 only. Headless, so that no window opens during a build: AppTest replaces
+	     the real windows through a package-private seam. -->
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<argLine>-Djava.awt.headless=true</argLine>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
 </project>

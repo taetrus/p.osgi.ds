@@ -532,7 +532,7 @@ log. The file is in `src_test/`, thus it is not in the bundle jar.
 
 ### D.1 Test classes
 
-The project contains twenty-eight tier 1 classes with **195 tests** and four tier 2 classes with
+The project contains thirty-one tier 1 classes with **203 tests** and four tier 2 classes with
 **13 tests**. The Javadoc of each class is a short lesson about one test idea.
 
 | Bundle | Class | Tier | Tests | What the class teaches |
@@ -554,7 +554,10 @@ The project contains twenty-eight tier 1 classes with **195 tests** and four tie
 | `com.kk.pde.ds.chatbot` | `ChatConfigTest` | 1 | 6 | Settings with several sources (file, `-D`, environment, default). The difference between the saved value and the effective value. A regression test for a real bug: the Settings dialog saved a key from the environment. `@TempDir`, and how to restore system properties after a test. |
 | `com.kk.pde.ds.spike.master` | `CatalogServiceImplTest` | 1 | 10 | The state of a DS component. The test calls the `@Activate` method directly from `@BeforeEach`. |
 | `com.kk.pde.ds.imp` | `GreetHealthCheckTest` | 1 | 6 | **Mockito, part 1.** Why a test needs a test double. A hand-written double and `mock()`. `doThrow(...).when(mock).greet()` for a `void` method. `verify`, `times(1)` and `verifyNoMoreInteractions`. `@ExtendWith(MockitoExtension.class)`, `@Mock`, and `@InjectMocks` into a private `@Reference` field. |
-| `com.kk.pde.ds.spike.master` | `MasterAppTest` | 1 | 6 | **Mockito, part 2.** `when(...).thenReturn(...)`, `ArgumentCaptor`, `InOrder`, `spy()` and its two problems. Swing code without a screen, with `SwingUtilities.invokeAndWait`. |
+| `com.kk.pde.ds.spike.master` | `MasterAppTest` | 1 | 7 | **Mockito, part 2.** `when(...).thenReturn(...)`, `ArgumentCaptor`, `InOrder`, `spy()` and its two problems. Swing code without a screen, with `SwingUtilities.invokeAndWait`. |
+| `com.kk.pde.ds.app` | `AppTest` | 1 | 3 | The lifecycle of a Swing component with no screen. SCR calls `stop()` on its thread, and the windows open later on the EDT. A latch blocks the EDT to make that order happen every time. Regression tests: windows that stayed open, and `HeadlessException` in a headless run. |
+| `com.kk.pde.ds.spike.detail` | `DetailAppTest` | 1 | 2 | A test double with no library: `java.lang.reflect.Proxy`. Regression tests: the poll timer started after `stop()`, and a slow host got a queue of calls. |
+| `com.kk.pde.ds.mcp.client` | `McpClientTest` | 1 | 2 | A loopback server that answers HTTP 500. Regression tests: the error body was lost, and the client thread ran after `stop()`. |
 | `com.kk.pde.ds.webconsole.terminal` | `OutputHubTest` | 1 | 9 | A bounded ring buffer: sequence numbers, continue after a number, lines that are gone, only the new lines from a full buffer. The count of lines that are gone does not count the end markers of commands. |
 | `com.kk.pde.ds.webconsole.terminal` | `LineAssemblerTest` | 1 | 6 | Bytes to lines: decoding, line ends and a partial line. |
 | `com.kk.pde.ds.webconsole.terminal` | `StdCaptureTest` | 1 | 9 | A tee on `System.out` and `System.err`: write to both targets, put the streams back, and do not replace a foreign stream. |
@@ -570,10 +573,11 @@ The project contains twenty-eight tier 1 classes with **195 tests** and four tie
 | `com.kk.pde.ds.imp` | `GreetServiceIT` | 2 | 3 | **In the framework, part 1.** The bundle is ACTIVE. SCR registers `IGreet`, and the service is a `Greet`. Real DS injection supplies the `@Reference` of the health check. |
 | `com.kk.pde.ds.spike.master` | `CatalogServiceIT` | 2 | 3 | **In the framework, part 2.** SCR calls `@Activate` (five items). SCR registers `ICatalogService` with the `service.exported.*` properties that the ECF export needs. |
 
-`com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server`, `com.kk.pde.ds.mcp.llm`, `com.kk.pde.ds.rag` and `com.kk.pde.ds.chatbot` have no `*IT` class on purpose. `mcp.api`
+`com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server`, `com.kk.pde.ds.mcp.llm`, `com.kk.pde.ds.rag`, `com.kk.pde.ds.chatbot`, `com.kk.pde.ds.app`, `com.kk.pde.ds.mcp.client` and `com.kk.pde.ds.spike.detail` have no `*IT` class on purpose. `mcp.api`
 contains only an API and registers no service, so a framework start can show nothing. The `mcp.server`
 tools, the agent loop and the RAG stages are plain classes with a test seam or a fake. The
 `chatbot` component needs the LLM bundle and a screen, and `ChatConfigTest` already tests its logic.
+The `app` and `spike.detail` components open windows, and their tests replace the windows or run with no frames.
 
 Read the classes in this sequence:
 
@@ -581,11 +585,12 @@ Read the classes in this sequence:
 2. `JsonTest`, `DockLayoutTest`, `SpikeValueObjectsTest`, `CatalogServiceImplTest`, `ChatConfigTest`, `CalculatorToolTest`, `HttpFetchToolTest` and `MarkdownStylerTest`
 3. `McpServletTest` and `OpenRouterAgentTest`: a test seam in production code
 4. `DocumentIngestionServiceImplTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes
-5. `GreetHealthCheckTest`
-6. `MasterAppTest`
-7. `GreetServiceIT`
-8. `CatalogServiceIT`
-9. The `webconsole.terminal` classes: `OutputHubTest` first, then `ShellTest`, then `TerminalPluginIT`
+5. `AppTest`, `DetailAppTest` and `McpClientTest`: the lifecycle across the SCR thread and the EDT
+6. `GreetHealthCheckTest`
+7. `MasterAppTest`
+8. `GreetServiceIT`
+9. `CatalogServiceIT`
+10. The `webconsole.terminal` classes: `OutputHubTest` first, then `ShellTest`, then `TerminalPluginIT`
 
 For the design, read these specifications:
 

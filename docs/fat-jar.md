@@ -57,7 +57,7 @@ The fat JAR is a second delivery model, next to the p2 product. It is a plain Ma
 | `org.osgi.service.http.port` | `8080` |
 | `felix.webconsole.username`, `felix.webconsole.password` | `admin`, `admin` |
 | `felix.fileinstall.dir` | `configuration/configs` in the temporary directory |
-| `openrouter.api.key`, `openrouter.model`, `openrouter.base.url` | From the `-D` system property. If the property is not set, from the environment variable (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_BASE_URL`). |
+| `openrouter.api.key`, `openrouter.model`, `openrouter.base.url` | From the `-D` system property. If the property is not set, from the environment variable (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_BASE_URL`). A value from the environment also becomes a system property, because the bundles read system properties. Before 2026-12-17, `OPENROUTER_MODEL` and `OPENROUTER_BASE_URL` had no effect in the fat JAR. |
 
 The assembly descriptor (`fatjar/src/assembly/fatjar.xml`) puts these items into the JAR:
 

@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -69,6 +71,10 @@ public class DetailApp {
 	private static final int HEADER_H = 34;
 
 	private volatile ICatalogService catalog;
+	/** Set by stop() on the SCR thread. The EDT tasks read it. */
+	private volatile boolean stopped;
+	/** True while one getDockState() call runs. A tick skips the call when it is true. */
+	private final AtomicBoolean inFlight = new AtomicBoolean();
 	private final ExecutorService exec = Executors.newSingleThreadExecutor(r -> {
 		Thread t = new Thread(r, "detail-poll");
 		t.setDaemon(true);
@@ -108,6 +114,9 @@ public class DetailApp {
 	public void start() {
 		log.info("DetailApp.start() — waiting for master grid layout before opening windows");
 		SwingUtilities.invokeLater(() -> {
+			if (stopped) {
+				return; // SCR stopped the component before this task ran
+			}
 			poll = new Timer(120, e -> tick());
 			poll.start();
 			log.info("App-2 polling host every 120ms for layout + selection");
@@ -116,25 +125,46 @@ public class DetailApp {
 
 	@Deactivate
 	public void stop() {
-		if (poll != null) poll.stop();
+		stopped = true;
 		exec.shutdownNow();
-	}
-
-	/** EDT (Timer) → only submit the remote call to the background executor. */
-	private void tick() {
-		final ICatalogService svc = this.catalog;
-		if (svc == null) { showUnavailable(); return; }
-		exec.submit(() -> {
-			try {
-				DockState st = svc.getDockState();
-				SwingUtilities.invokeLater(() -> apply(st));
-			} catch (Exception ex) {
-				SwingUtilities.invokeLater(this::showUnavailable);
-			}
+		// The timer and the frames belong to the EDT. This task runs after the task of start().
+		SwingUtilities.invokeLater(() -> {
+			if (poll != null) poll.stop();
+			for (JFrame f : frames) f.dispose();
+			frames.clear();
 		});
 	}
 
+	/** Package-private for tests: is the poll timer running? Call it on the EDT. */
+	boolean polling() {
+		return poll != null && poll.isRunning();
+	}
+
+	/** EDT (Timer) → only submit the remote call to the background executor. Package-private for tests. */
+	void tick() {
+		if (stopped) return;
+		final ICatalogService svc = this.catalog;
+		if (svc == null) { showUnavailable(); return; }
+		// One remote call at a time. A slow host makes ticks skip, not queue up.
+		if (!inFlight.compareAndSet(false, true)) return;
+		try {
+			exec.submit(() -> {
+				try {
+					DockState st = svc.getDockState();
+					SwingUtilities.invokeLater(() -> apply(st));
+				} catch (Exception ex) {
+					SwingUtilities.invokeLater(this::showUnavailable);
+				} finally {
+					inFlight.set(false);
+				}
+			});
+		} catch (RejectedExecutionException e) {
+			inFlight.set(false); // stop() shut the executor down
+		}
+	}
+
 	private void apply(DockState st) {
+		if (stopped) return;
 		if (st == null) { showUnavailable(); return; }
 		if (st.isClosing()) {
 			log.info("Host signalled combined close — App-2 exiting too");
