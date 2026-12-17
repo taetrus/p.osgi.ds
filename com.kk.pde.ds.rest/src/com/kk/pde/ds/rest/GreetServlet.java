@@ -86,6 +86,11 @@ public class GreetServlet extends HttpServlet {
 
 		LOG.info("POST /api/greet called");
 
+		// JSON is UTF-8. Without a charset in the request (curl -d sends a form type),
+		// the servlet container would decode the body as ISO-8859-1.
+		if (req.getCharacterEncoding() == null) {
+			req.setCharacterEncoding("UTF-8");
+		}
 		// Read the request body with a hard size cap. A char-buffer read (not readLine)
 		// preserves the body's internal line breaks in the echo.
 		StringBuilder sb = new StringBuilder();

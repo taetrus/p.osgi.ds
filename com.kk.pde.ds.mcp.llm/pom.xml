@@ -11,4 +11,22 @@
 
 	<artifactId>com.kk.pde.ds.mcp.llm</artifactId>
 	<packaging>eclipse-plugin</packaging>
+
+	<!-- Test-only. Version and scope come from the parent. -->
+	<dependencies>
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter</artifactId>
+		</dependency>
+	</dependencies>
+
+	<!-- Tier 1 only: OpenRouterAgentTest replaces the HTTP call, so no framework and no network. -->
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+			</plugin>
+		</plugins>
+	</build>
 </project>

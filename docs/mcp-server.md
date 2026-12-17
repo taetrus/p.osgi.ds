@@ -67,11 +67,14 @@ servlet error (HTTP 405). The server identifies itself as `osgi-mcp-server`, ver
 | Method | Result |
 |--------|--------|
 | `initialize` | `protocolVersion` `2024-11-05`, `capabilities` `{"tools":{}}`, and `serverInfo`. |
-| `notifications/initialized` | HTTP 204 with no body. |
+| `ping` | An empty result `{}`. |
+| A notification (a request with no `id`, for example `notifications/initialized` or `notifications/cancelled`) | HTTP 204 with no body. JSON-RPC 2.0 does not allow a response to a notification. |
 | `tools/list` | `tools`: an array with `name`, `description` and `inputSchema` for each tool. |
 | `tools/call` | `content`: one item `{"type":"text","text":"..."}`, and `isError`. |
 
-The response keeps the JSON type of the request `id` (string, number or `null`).
+The response keeps the JSON type of the request `id` (string, number or `null`). An integer `id` larger than a Java `long` stays exact.
+
+The servlet reads the body as UTF-8 when the request does not name a charset. Thus `curl -d` without `Content-Type` also sends letters such as `ğüşıöç` correctly.
 
 For `tools/call`, send `params.name` and `params.arguments`. The servlet changes each
 argument value to a string before it calls `IMcpTool.execute(Map<String, String>)`:
@@ -87,7 +90,7 @@ and then `isError` is `false`.
 
 | Code | Message | Cause |
 |------|---------|-------|
-| `-32700` | `Parse error: ...` | The body is not valid JSON. |
+| `-32700` | `Parse error: ...` | The body is not valid JSON, or it has more than 512 levels of nested arrays and objects. |
 | `-32600` | `Invalid request: not a JSON object` | The body is valid JSON, but not an object (for example, a batch array). |
 | `-32600` | `Invalid request: missing method` | The object has no `method`. |
 | `-32600` | `Request too large` | The body is larger than 1 MB. The HTTP status is 413. |

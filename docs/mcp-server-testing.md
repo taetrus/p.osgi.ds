@@ -609,7 +609,7 @@ If you set the two, the system property has priority.
 
 #### Select a model (optional)
 
-The default model is `minimax/minimax-m3.1-flash:free`. To use a different model, add
+The default model is `z-ai/glm-5.3:free`. To use a different model, add
 `-Dopenrouter.model`:
 
 ```bash

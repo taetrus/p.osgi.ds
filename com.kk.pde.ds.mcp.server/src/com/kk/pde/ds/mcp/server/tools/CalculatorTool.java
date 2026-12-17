@@ -77,8 +77,9 @@ public class CalculatorTool implements IMcpTool {
 				return "Error: unknown operation '" + op + "'. Use: add, subtract, multiply, divide";
 		}
 
-		// Format nicely: show integer if whole number
-		if (result == Math.floor(result) && !Double.isInfinite(result)) {
+		// Show a whole number without ".0", but only while a long holds it exactly:
+		// (long) 1e20 would give Long.MAX_VALUE.
+		if (result == Math.floor(result) && Math.abs(result) < 1e15) {
 			return String.valueOf((long) result);
 		}
 		return String.valueOf(result);

@@ -39,7 +39,7 @@ import com.kk.pde.ds.mcp.api.Json;
  *
  * Configuration via system properties (set with -D at startup):
  *   openrouter.api.key   — required; your OpenRouter API key
- *   openrouter.model     — optional; model ID (default: minimax/minimax-m3.1-flash:free)
+ *   openrouter.model     — optional; model ID (default: z-ai/glm-5.3:free)
  *   openrouter.base.url  — optional; API base URL (default: https://openrouter.ai/api/v1)
  */
 @Component(service = OpenRouterAgent.class)
@@ -47,7 +47,7 @@ public class OpenRouterAgent {
 
 	private static final Logger LOG = LoggerFactory.getLogger(OpenRouterAgent.class);
 	private static final String DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
-	private static final String DEFAULT_MODEL = "minimax/minimax-m3.1-flash:free";
+	private static final String DEFAULT_MODEL = "z-ai/glm-5.3:free";
 	private static final int MAX_TURNS = 10;
 
 	/** Name of the RAG retrieval tool whose results carry document citations. */
@@ -157,7 +157,11 @@ public class OpenRouterAgent {
 			if (choices == null || choices.isEmpty()) {
 				Object errorBlock = Json.get(root, "error");
 				if (errorBlock != null) {
-					return "Error from OpenRouter: " + Json.getString(errorBlock, "message");
+					// "Provider returned error" alone does not say why. The provider's own
+					// text, for example a rate limit, is in error.metadata.raw.
+					String detail = Json.getString(Json.get(errorBlock, "metadata"), "raw");
+					return "Error from OpenRouter: " + Json.getString(errorBlock, "message")
+						+ (detail != null && !detail.isEmpty() ? " (" + detail + ")" : "");
 				}
 				return "Error: unexpected response format from OpenRouter";
 			}
@@ -166,21 +170,10 @@ public class OpenRouterAgent {
 			String finishReason = Json.getString(firstChoice, "finish_reason");
 			Object message = Json.get(firstChoice, "message");
 
-			if ("stop".equals(finishReason) || finishReason == null) {
-				String content = Json.getString(message, "content");
-				if (content != null) {
-					messages.add(Json.stringify(assistantMessage(content)));
-				}
-				String answer = content != null ? content : "(no content in response)";
-				return appendReferences(answer, referencedDocs);
-			}
-
-			if ("tool_calls".equals(finishReason)) {
-				List<Object> toolCalls = Json.asList(Json.get(message, "tool_calls"));
-				if (toolCalls == null || toolCalls.isEmpty()) {
-					return "Error: tool_calls array is empty";
-				}
-
+			// Tool calls decide the next step, not finish_reason: some providers send tool
+			// calls with finish_reason "stop".
+			List<Object> toolCalls = Json.asList(Json.get(message, "tool_calls"));
+			if (toolCalls != null && !toolCalls.isEmpty()) {
 				// One assistant message must echo ALL tool calls, followed by one tool
 				// result per call — appending only the first breaks strict providers.
 				messages.add(buildAssistantToolCallsMessage(toolCalls));
@@ -202,10 +195,29 @@ public class OpenRouterAgent {
 
 					messages.add(Json.stringify(toolMessage(callId, toolResult)));
 				}
-			} else {
-				LOG.warn("Unexpected finish_reason: {}", finishReason);
-				break;
+				continue;
 			}
+			if ("tool_calls".equals(finishReason)) {
+				return "Error: tool_calls array is empty";
+			}
+
+			String content = Json.getString(message, "content");
+			if (content != null) {
+				messages.add(Json.stringify(assistantMessage(content)));
+			}
+			if ("stop".equals(finishReason) || finishReason == null) {
+				String answer = content != null ? content : "(no content in response)";
+				return appendReferences(answer, referencedDocs);
+			}
+
+			// The model stopped early, for example "length" (no tokens left) or
+			// "content_filter". Keep the partial text and say why it ended.
+			LOG.warn("Model stopped early: finish_reason={}", finishReason);
+			if (content == null || content.trim().isEmpty()) {
+				return "Error: the model stopped (finish_reason=" + finishReason + ") with no answer";
+			}
+			return appendReferences(content + "\n\n(The model stopped early: finish_reason=" + finishReason + ")",
+				referencedDocs);
 		}
 
 		return "Error: maximum turns (" + MAX_TURNS + ") reached without a final answer";
@@ -427,7 +439,8 @@ public class OpenRouterAgent {
 		return base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
 	}
 
-	private String post(String apiKey, String baseUrl, String jsonBody) {
+	/** One chat-completions request. Package-private so that a test can replace the HTTP call. */
+	String post(String apiKey, String baseUrl, String jsonBody) {
 		HttpURLConnection conn = null;
 		try {
 			URL url = new URL(baseUrl + "/chat/completions");

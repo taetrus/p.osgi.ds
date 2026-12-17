@@ -97,6 +97,11 @@ public class LlmChatServlet extends HttpServlet {
 
 	/** Read the request body, or null if it exceeds {@link #MAX_BODY_BYTES}. */
 	private String readBody(HttpServletRequest req) throws IOException {
+		// JSON is UTF-8. Without a charset in the request (curl -d sends a form type),
+		// the servlet container would decode the body as ISO-8859-1.
+		if (req.getCharacterEncoding() == null) {
+			req.setCharacterEncoding("UTF-8");
+		}
 		StringBuilder sb = new StringBuilder();
 		char[] buf = new char[4096];
 		int total = 0;

@@ -532,15 +532,19 @@ log. The file is in `src_test/`, thus it is not in the bundle jar.
 
 ### D.1 Test classes
 
-The project contains nineteen tier 1 classes with **142 tests** and four tier 2 classes with
+The project contains twenty-three tier 1 classes with **167 tests** and four tier 2 classes with
 **13 tests**. The Javadoc of each class is a short lesson about one test idea.
 
 | Bundle | Class | Tier | Tests | What the class teaches |
 |--------|-------|------|-------|------------------------|
 | `com.kk.pde.ds.imp` | `GreetTest` | 1 | 1 | **Start here.** The smallest unit test: Arrange, Act, Assert. `@Test`. How JUnit 5 finds test methods. Where tests are, and the two tiers. |
-| `com.kk.pde.ds.mcp.api` | `JsonTest` | 1 | 13 | The hand-written `Json` parser: round trips, numeric and string IDs, control characters, `\uXXXX` escapes, incorrect input, and protection against JSON-RPC injection. |
+| `com.kk.pde.ds.mcp.api` | `JsonTest` | 1 | 16 | The hand-written `Json` parser: round trips, numeric and string IDs, control characters, `\uXXXX` escapes, incorrect input, and protection against JSON-RPC injection. A depth limit against a stack overflow, and integers larger than a `long`. |
 | `com.kk.pde.ds.spike.master` | `DockLayoutTest` | 1 | 8 | The grid calculation that the two spike JVMs share. The usual input first, then the limits. |
 | `com.kk.pde.ds.spike.master` | `SpikeValueObjectsTest` | 1 | 4 | The two contracts of a value object that goes through ECF: `equals`/`hashCode`, and a `Serializable` round trip. |
+| `com.kk.pde.ds.mcp.server` | `McpServletTest` | 1 | 7 | A package-private seam: `handle(String)` takes the body and returns the reply, so the JSON-RPC rules need no HTTP server. `ping`, notifications with no reply, error codes, and the type of the `id`. |
+| `com.kk.pde.ds.mcp.server` | `CalculatorToolTest` | 1 | 4 | The output format of a number, and a regression test: `(long) 1e20` is `Long.MAX_VALUE`. |
+| `com.kk.pde.ds.mcp.llm` | `OpenRouterAgentTest` | 1 | 8 | A loop that calls a remote model, with no network: a subclass replaces the package-private `post` with a queue of canned answers. Tool calls, references, early stops, provider errors and the turn limit. |
+| `com.kk.pde.ds.chatbot` | `MarkdownStylerTest` | 1 | 3 | Swing text attributes with no screen: the parse returns plain segments. A regression test for an image that showed `[null]`. |
 | `com.kk.pde.ds.mcp.server` | `HttpFetchToolTest` | 1 | 3 | A test server on a loopback `ServerSocket`. A regression test for a security change: the tool must not follow a redirect. |
 | `com.kk.pde.ds.chatbot` | `ChatConfigTest` | 1 | 6 | Settings with several sources (file, `-D`, environment, default). The difference between the saved value and the effective value. A regression test for a real bug: the Settings dialog saved a key from the environment. `@TempDir`, and how to restore system properties after a test. |
 | `com.kk.pde.ds.spike.master` | `CatalogServiceImplTest` | 1 | 10 | The state of a DS component. The test calls the `@Activate` method directly from `@BeforeEach`. |
@@ -561,20 +565,21 @@ The project contains nineteen tier 1 classes with **142 tests** and four tier 2 
 | `com.kk.pde.ds.imp` | `GreetServiceIT` | 2 | 3 | **In the framework, part 1.** The bundle is ACTIVE. SCR registers `IGreet`, and the service is a `Greet`. Real DS injection supplies the `@Reference` of the health check. |
 | `com.kk.pde.ds.spike.master` | `CatalogServiceIT` | 2 | 3 | **In the framework, part 2.** SCR calls `@Activate` (five items). SCR registers `ICatalogService` with the `service.exported.*` properties that the ECF export needs. |
 
-`com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server` and `com.kk.pde.ds.chatbot` have no `*IT` class on purpose. `mcp.api`
+`com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server`, `com.kk.pde.ds.mcp.llm` and `com.kk.pde.ds.chatbot` have no `*IT` class on purpose. `mcp.api`
 contains only an API and registers no service, so a framework start can show nothing. The `mcp.server`
-tools are plain classes. The
+tools and the agent loop are plain classes with a test seam. The
 `chatbot` component needs the LLM bundle and a screen, and `ChatConfigTest` already tests its logic.
 
 Read the classes in this sequence:
 
 1. `GreetTest`
-2. `JsonTest`, `DockLayoutTest`, `SpikeValueObjectsTest`, `CatalogServiceImplTest`, `ChatConfigTest` and `HttpFetchToolTest`
-3. `GreetHealthCheckTest`
-4. `MasterAppTest`
-5. `GreetServiceIT`
-6. `CatalogServiceIT`
-7. The `webconsole.terminal` classes: `OutputHubTest` first, then `ShellTest`, then `TerminalPluginIT`
+2. `JsonTest`, `DockLayoutTest`, `SpikeValueObjectsTest`, `CatalogServiceImplTest`, `ChatConfigTest`, `CalculatorToolTest`, `HttpFetchToolTest` and `MarkdownStylerTest`
+3. `McpServletTest` and `OpenRouterAgentTest`: a test seam in production code
+4. `GreetHealthCheckTest`
+5. `MasterAppTest`
+6. `GreetServiceIT`
+7. `CatalogServiceIT`
+8. The `webconsole.terminal` classes: `OutputHubTest` first, then `ShellTest`, then `TerminalPluginIT`
 
 For the design, read these specifications:
 

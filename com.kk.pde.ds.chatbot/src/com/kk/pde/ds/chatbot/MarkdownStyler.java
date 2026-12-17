@@ -386,7 +386,12 @@ public final class MarkdownStyler {
 
 		@Override
 		public void visit(Image image) {
-			collect("[" + image.getTitle() + "]", imageAttrs);
+			// Most Markdown images have no title: show the alt text, else the address.
+			String label = extractPlainText(image).trim();
+			if (label.isEmpty()) {
+				label = image.getDestination();
+			}
+			collect("[" + label + "]", imageAttrs);
 		}
 
 		// ── HTML blocks (pass through as plain text) ──────

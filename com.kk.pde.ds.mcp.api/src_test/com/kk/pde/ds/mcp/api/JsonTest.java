@@ -509,4 +509,36 @@ class JsonTest {
 		String out = Json.stringify(new Json.Raw("{\"type\":\"object\"}"));
 		assertEquals("{\"type\":\"object\"}", out);
 	}
+
+	/**
+	 * A parser that calls itself for each nested value needs a depth limit. Without it, a
+	 * body of 100 000 {@code [} characters (100 KB, well below the 1 MB request limit)
+	 * ends in a {@code StackOverflowError}, which no caller catches as a parse error.
+	 */
+	@Test
+	void tooDeepNestingIsAParseError() {
+		StringBuilder deep = new StringBuilder();
+		for (int i = 0; i < 100_000; i++) {
+			deep.append('[');
+		}
+
+		assertThrows(Json.JsonException.class, () -> Json.parse(deep.toString()));
+	}
+
+	@Test
+	void moderateNestingStillParses() {
+		StringBuilder s = new StringBuilder();
+		for (int i = 0; i < 100; i++) s.append('[');
+		for (int i = 0; i < 100; i++) s.append(']');
+
+		assertInstanceOf(List.class, Json.parse(s.toString()));
+	}
+
+	/** JSON has no size limit for integers. A value above Long.MAX_VALUE is valid JSON. */
+	@Test
+	void integerAboveLongIsKept() {
+		Object id = Json.get(Json.parse("{\"id\":12345678901234567890}"), "id");
+
+		assertEquals("12345678901234567890", Json.stringify(id));
+	}
 }

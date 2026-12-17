@@ -113,7 +113,7 @@ is correct, for example `-Dopenrouter.api.key=lm-studio`.
 | File key (`settings/chatbot.properties`) | System property | Environment variable | Default |
 |------------------------------------------|-----------------|----------------------|---------|
 | `api.key` | `openrouter.api.key` | `OPENROUTER_API_KEY` | none. You must supply a key. |
-| `model` | `openrouter.model` | none | `minimax/minimax-m3.1-flash:free` |
+| `model` | `openrouter.model` | none | `z-ai/glm-5.3:free` |
 | `base.url` | `openrouter.base.url` | none | `https://openrouter.ai/api/v1` |
 
 The agent sends chat requests to `{base.url}/chat/completions`. `ModelFetcher` sends
@@ -164,19 +164,26 @@ precedence.
 
 ## The default model
 
-The default model is `minimax/minimax-m3.1-flash:free`. Commit `276823f` set this
-default. The old default `google/gemini-flash-1.5` is not available on OpenRouter now.
+The default model is `z-ai/glm-5.3:free`. On 2026-12-16 it completed the full tool loop
+through `/llm/chat`: it called `calculator` and `greet` and returned both results.
 
-These free models completed the full tool loop through `/llm/chat` in a test:
+The earlier defaults are not available on OpenRouter now:
 
-- `minimax/minimax-m3.1-flash:free`
+- `minimax/minimax-m3.1-flash:free`. OpenRouter retired it on 2026-10-22.
+- `google/gemini-flash-1.5`.
+
+These free models completed the full tool loop through `/llm/chat` in an earlier test.
+Not tested again on 2026-12-16:
+
 - `nvidia/nemotron-3.5-lightning:free`
 - `nvidia/nemotron-3-ultra-550b-a55b:free`
 
 `poolside/laguna-s-2.1:free` returned a provider error in the same test.
 
-Free models can disappear from OpenRouter. If the default model stops, use one of these
-methods to change the model:
+Free models can disappear from OpenRouter. They also share a pool, so OpenRouter can
+return `Error from OpenRouter: Provider returned error (... temporarily rate-limited upstream ...)`.
+On 2026-12-16 this error came three times in a row. One minute later the same model answered.
+If the default model stops, use one of these methods to change the model:
 
 - Start with `-Dopenrouter.model=<model-id>`. This changes the chatbot and `/llm/chat`.
 - In the chatbot, select a model in the list. Click **Set Default** to keep it.
@@ -194,11 +201,15 @@ methods to change the model:
    `{"type":"function","function":{"name","description","parameters"}}`. The input
    schema of the tool is the value of `parameters`.
 3. The agent sends `model`, `messages`, `tools` and `"tool_choice":"auto"`.
-4. The agent reads `choices[0].finish_reason`:
+4. The agent reads `choices[0].message.tool_calls` and `choices[0].finish_reason`:
+   - The message has tool calls: the agent continues with step 5, whatever the
+     `finish_reason`. Some providers send tool calls with `finish_reason` `stop`.
    - `stop`, or no value: the agent adds the answer to the history. It returns the
      answer with the [References footer](#references-footer).
-   - `tool_calls`: the agent continues with step 5.
-   - Another value, for example `length`: the agent logs a warning and stops the loop.
+   - Another value, for example `length` (no tokens left) or `content_filter`: the agent
+     logs a warning. It returns the text that it has, and adds the line
+     `(The model stopped early: finish_reason=length)`. With no text, it returns
+     `Error: the model stopped (finish_reason=...) with no answer`.
 5. The agent adds one assistant message that contains **all** the tool calls of the
    turn. Strict providers reject a history that echoes only the first call.
 6. For each tool call, the agent does these steps:
@@ -210,8 +221,7 @@ methods to change the model:
       result.
 7. The agent sends the next request with the longer history (step 3).
 
-The loop has a limit of 10 turns (`MAX_TURNS`). At the limit, or after an unexpected
-`finish_reason`, the agent returns
+The loop has a limit of 10 turns (`MAX_TURNS`). At the limit, the agent returns
 `Error: maximum turns (10) reached without a final answer`.
 
 A tool error does not stop the loop. The agent gives the error text to the model as the
@@ -400,12 +410,13 @@ uses commonmark-java 0.21.0 and its GFM tables extension. The two jars are in th
 | Bullet and numbered lists | Indented items |
 | Thematic break (`---`) | A horizontal line of characters |
 | Links | Link style. You cannot click them. |
-| Images | The text `[<title>]`. The window does not load images. |
+| Images | The text `[<alt text>]`, or `[<address>]` when the image has no alt text. The window does not load images. |
 | HTML | Plain text |
 | GFM tables | Monospaced columns with ` \| ` and `-+-` separators |
 
 The parse runs on a background thread. Only the insertion into the document runs on the
-EDT.
+EDT. If the parse or the insertion fails, the window shows the answer as plain text and
+logs a warning. This fallback is not tested: no test makes the parse fail.
 
 `DarkTheme` sets the colors of the window and the `UIManager` defaults. `App` applies it
 before it makes the first component.
@@ -443,7 +454,9 @@ Refer to [`../SECURITY.md`](../SECURITY.md), items 4 and 5.
 | `Error from OpenRouter: No endpoints found for <model>.` | OpenRouter does not supply that model now. | Select a different model. Refer to [The default model](#the-default-model). |
 | `Connection failed — no models returned.` | The key or the base URL is incorrect, or the endpoint is not available. | Examine the values in **Settings**. Click **Test Connection**. |
 | The chatbot ignores `-Dopenrouter.model`. | `settings/chatbot.properties` has a `model` value. | Delete the value from the file. |
-| `Error: maximum turns (10) reached without a final answer` | The model called tools 10 times, or sent an unexpected `finish_reason`. | Ask a more specific question, or use a different model. |
+| `Error: maximum turns (10) reached without a final answer` | The model called tools 10 times. | Ask a more specific question, or use a different model. |
+| `(The model stopped early: finish_reason=length)` after the answer | The model used all its output tokens. | Ask for a shorter answer, or use a model with a larger output limit. |
+| `Error from OpenRouter: Provider returned error (... rate-limited upstream ...)` | The shared limit of a free model is full. | Wait one minute and try again, or select a different model. |
 | `Error: failed to reach OpenRouter API` | No network connection, or an HTTP error with no body. | Examine the base URL and the network. Read the log. |
 
 ## Related documents
