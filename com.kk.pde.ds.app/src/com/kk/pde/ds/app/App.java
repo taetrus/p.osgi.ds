@@ -5,11 +5,14 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.Arrays;
 import java.util.Calendar;
+import java.util.List;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -36,10 +39,10 @@ public class App {
     private IGreet greet;
     private ChatService chatService;
 
-    // Held so @Deactivate can dispose them; set/read across the EDT and the SCR
-    // deactivation thread, hence volatile.
-    private volatile ClockFrame clockFrame;
-    private volatile ChatFrame chatFrame;
+    // Close actions of the open windows. Only the EDT reads and writes this field.
+    private List<Runnable> closers;
+    // Set by stop() on the SCR thread. The EDT reads it before it opens a window.
+    private volatile boolean stopped;
 
     @Reference
     public void setChatService(ChatService chatService) {
@@ -63,34 +66,50 @@ public class App {
 
         greet.greet();
 
-        // Launch the UI — apply dark theme BEFORE creating any components
+        if (headless()) {
+            log.warn("App.start(): headless JVM, no clock or chat window");
+            return;
+        }
+        // Open the windows on the EDT. stop() can come first: SCR calls it on its own thread.
         SwingUtilities.invokeLater(() -> {
-            DarkTheme.apply();
-            clockFrame = new ClockFrame();
-            clockFrame.setVisible(true);
-            chatFrame = new ChatFrame(chatService);
-            chatFrame.setVisible(true);
+            if (!stopped) {
+                closers = openWindows();
+            }
         });
+    }
+
+    /** Package-private so that a test can replace the real windows. */
+    boolean headless() {
+        return GraphicsEnvironment.isHeadless();
+    }
+
+    /** Open the clock and the chat window. Runs on the EDT. Returns one close action per window. */
+    List<Runnable> openWindows() {
+        DarkTheme.apply();
+        final ClockFrame clock = new ClockFrame();
+        clock.setVisible(true);
+        final ChatFrame chat = new ChatFrame(chatService);
+        chat.setVisible(true);
+        return Arrays.<Runnable>asList(clock::dispose, chat::dispose);
     }
 
     /**
      * Dispose the UI when the component/bundle stops. Without this, stopping the app
      * bundle leaves both windows open with the clock's 1s Timer still firing, and a
-     * restart would spawn duplicate windows. Disposal runs on the EDT.
+     * restart would spawn duplicate windows. Disposal runs on the EDT, after the task of
+     * start() that opens the windows (the EDT runs its tasks in order). Before, stop() read
+     * the windows on the SCR thread, too early: they opened later and stayed open.
      */
     @Deactivate
     public void stop() {
         log.info("App.stop()");
-        final ClockFrame clock = clockFrame;
-        final ChatFrame chat = chatFrame;
-        clockFrame = null;
-        chatFrame = null;
+        stopped = true;
         SwingUtilities.invokeLater(() -> {
-            if (clock != null) {
-                clock.dispose();
-            }
-            if (chat != null) {
-                chat.dispose();
+            if (closers != null) {
+                for (Runnable close : closers) {
+                    close.run();
+                }
+                closers = null;
             }
         });
     }

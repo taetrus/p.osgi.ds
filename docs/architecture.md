@@ -160,7 +160,7 @@ flowchart LR
 flowchart LR
   subgraph mjvm["JVM 1: spike.master product (App-1)"]
     CSI["CatalogServiceImpl<br/>provides ICatalogService<br/>exported on ecftcp://localhost:3289/catalog"]
-    MA["MasterApp<br/>1..1 static"]
+    MA["MasterApp<br/>1..1 static<br/>activate=start, deactivate=stop"]
   end
   subgraph djvm["JVM 2: spike.detail product (App-2)"]
     EDEF2["EDEF file<br/>OSGI-INF/remote-service/catalog-endpoint.xml"]

@@ -90,7 +90,7 @@ name selects the tier:
 - `*Test` is tier 1. A plain JVM runs it through maven-surefire (phase `test`).
 - `*IT` is tier 2. A live Equinox runs it through `tycho-surefire:plugin-test` (phase `integration-test`).
 
-There are 195 tier-1 tests and 13 tier-2 tests. The Javadoc of each test class is a short tutorial.
+There are 203 tier-1 tests and 13 tier-2 tests. The Javadoc of each test class is a short tutorial.
 This layout is the reference for a larger Tycho project. Keep it clean and easy to copy.
 
 ```bash
@@ -264,7 +264,7 @@ com.kk.pde.ds.rest     → REST API via HTTP Whiteboard (@Reference injection)
 com.kk.pde.ds.webconsole.terminal → Terminal page for the Felix WebConsole (generic plugin: console output and Gogo commands)
 com.kk.pde.ds.mcp.api  → MCP tool contract (IMcpTool, IMcpToolRegistry)
 com.kk.pde.ds.mcp.server → MCP server (HTTP servlet + tool registry + 7 built-in tools)
-com.kk.pde.ds.mcp.client → MCP client (one-shot daemon thread: calls echo, greet, system_info via HTTP/JSON-RPC)
+com.kk.pde.ds.mcp.client → MCP client (one-shot daemon thread, stops with the bundle: calls echo, greet, system_info via HTTP/JSON-RPC)
 com.kk.pde.ds.mcp.llm  → OpenRouter LLM bridge (agent loop with tool calls)
 com.kk.pde.ds.chatbot  → Swing chatbot UI (model selection, chat history, LLM integration)
 com.kk.pde.ds.rag      → Document Q&A (RAG): parse/chunk/embed/store + 2 tools
@@ -286,7 +286,7 @@ The MCP tool registry has 9 tools: 7 in `mcp.server` (`echo`, `greet`, `system_i
 `date_time`, `bundle_list`, `http_fetch`) and 2 in `rag` (`document_search`, `ingest_documents`).
 
 Tests (not shipped) are in `src_test/` of `imp` (`GreetTest`, `GreetHealthCheckTest`,
-`GreetServiceIT`), `mcp.api` (`JsonTest`), `mcp.server` (`McpServletTest`, `CalculatorToolTest`, `HttpFetchToolTest`), `mcp.llm` (`OpenRouterAgentTest`), `chatbot` (`ChatConfigTest`, `MarkdownStylerTest`), `rag` (5 `*Test` classes), `webconsole.terminal` (10 `*Test` classes and `ShellIT`, `TerminalPluginIT`) and `spike.master` (`DockLayoutTest`,
+`GreetServiceIT`), `mcp.api` (`JsonTest`), `mcp.server` (`McpServletTest`, `CalculatorToolTest`, `HttpFetchToolTest`), `mcp.llm` (`OpenRouterAgentTest`), `chatbot` (`ChatConfigTest`, `MarkdownStylerTest`), `rag` (5 `*Test` classes), `app` (`AppTest`), `mcp.client` (`McpClientTest`), `spike.detail` (`DetailAppTest`), `webconsole.terminal` (10 `*Test` classes and `ShellIT`, `TerminalPluginIT`) and `spike.master` (`DockLayoutTest`,
 `SpikeValueObjectsTest`, `CatalogServiceImplTest`, `MasterAppTest`, `CatalogServiceIT`).
 See Testing above.
 

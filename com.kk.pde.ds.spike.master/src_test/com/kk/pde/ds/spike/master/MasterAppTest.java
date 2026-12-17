@@ -301,4 +301,23 @@ public class MasterAppTest {
         }
         return null;
     }
+
+    // ---------------------------------------------------------------------------
+    // Lifecycle
+    // ---------------------------------------------------------------------------
+
+    /**
+     * SCR can stop the component before the EDT runs {@code buildFrames}. Before the change,
+     * MasterApp had no {@code stop()}: the frames opened anyway and stayed open. This JVM is
+     * headless, so a frame would throw {@code HeadlessException}. {@code never()} shows that
+     * {@code buildFrames} returned before it touched the catalog.
+     */
+    @Test
+    void buildFramesAfterStopDoesNothing() {
+        app.stop();
+
+        app.buildFrames(catalog);
+
+        verify(catalog, never()).setLayout(any());
+    }
 }

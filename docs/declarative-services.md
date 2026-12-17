@@ -176,10 +176,10 @@ public class App {
     private IGreet greet;
     private ChatService chatService;
 
-    // Held so @Deactivate can dispose them; set/read across the EDT and the SCR
-    // deactivation thread, hence volatile.
-    private volatile ClockFrame clockFrame;
-    private volatile ChatFrame chatFrame;
+    // Close actions of the open windows. Only the EDT reads and writes this field.
+    private List<Runnable> closers;
+    // Set by stop() on the SCR thread. The EDT reads it before it opens a window.
+    private volatile boolean stopped;
 
     @Reference
     public void setChatService(ChatService chatService) {
@@ -196,35 +196,36 @@ public class App {
     @Activate
     public void start() {
         log.info("App.start()");
-
         greet.greet();
-
-        // Launch the UI — apply dark theme BEFORE creating any components
+        if (headless()) {
+            log.warn("App.start(): headless JVM, no clock or chat window");
+            return;
+        }
+        // Open the windows on the EDT. stop() can come first: SCR calls it on its own thread.
         SwingUtilities.invokeLater(() -> {
-            DarkTheme.apply();
-            clockFrame = new ClockFrame();
-            clockFrame.setVisible(true);
-            chatFrame = new ChatFrame(chatService);
-            chatFrame.setVisible(true);
+            if (!stopped) {
+                closers = openWindows();
+            }
         });
     }
 
     @Deactivate
     public void stop() {
         log.info("App.stop()");
-        final ClockFrame clock = clockFrame;
-        final ChatFrame chat = chatFrame;
-        clockFrame = null;
-        chatFrame = null;
+        stopped = true;
         SwingUtilities.invokeLater(() -> {
-            if (clock != null) {
-                clock.dispose();
-            }
-            if (chat != null) {
-                chat.dispose();
+            if (closers != null) {
+                for (Runnable close : closers) {
+                    close.run();
+                }
+                closers = null;
             }
         });
     }
+
+    // headless() and openWindows() are package-private, so that AppTest can replace them.
+    // openWindows() applies the dark theme, opens the Clock and Chat windows,
+    // and returns their dispose() calls.
 }
 ```
 
@@ -243,6 +244,10 @@ public class App {
 - `activate="start"` and `deactivate="stop"` name the lifecycle methods.
 - When you stop the app bundle, SCR calls `stop()`. `stop()` disposes the Clock window and the Chat window on the Swing event dispatch thread (EDT).
   `ClockFrame.dispose()` also stops the 1-second clock timer.
+- SCR calls `start()` and `stop()` on its own thread. The windows open later, on the EDT. The EDT runs its tasks in order,
+  so the dispose task of `stop()` runs after the open task of `start()`. The open task does nothing when `stopped` is true.
+  Before this rule, a fast stop read the window fields before the EDT had set them, and the windows stayed open (`AppTest`).
+- In a headless JVM (`-Djava.awt.headless=true`), `start()` opens no window. It logs a `WARN` line.
 - `App` provides no service. Thus SCR activates it immediately when both references have a service.
 
 ### 4. GreetServlet (HTTP Whiteboard)

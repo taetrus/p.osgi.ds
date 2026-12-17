@@ -239,6 +239,10 @@ public class Main {
         }
 
         System.out.println("Installed " + installed.size() + " bundles.");
+        if (installed.isEmpty()) {
+            System.err.println("ERROR: No bundle could be installed from " + bundlesDir);
+            System.exit(1);
+        }
 
         // 7. Start bundles that are configured for auto-start (skip fragments)
         Method getHeaders = installed.get(0).getClass().getMethod("getHeaders");
@@ -373,17 +377,23 @@ public class Main {
         return configDir;
     }
 
-    /** Pass a system property or environment variable into framework properties. */
+    /**
+     * Pass a system property or environment variable (KEY_LIKE_THIS) to the bundles.
+     * The bundles read System.getProperty, and Equinox does not copy framework
+     * properties into system properties. Thus a value from the environment must also
+     * become a system property. Before, OPENROUTER_MODEL and OPENROUTER_BASE_URL had no effect.
+     */
     private static void passThrough(Map<String, String> fwProps, String key) {
         String val = System.getProperty(key);
         if (val != null && !val.isEmpty()) {
             fwProps.put(key, val);
             return;
         }
-        String envKey = key.toUpperCase().replace('.', '_');
+        String envKey = key.toUpperCase(java.util.Locale.ROOT).replace('.', '_');
         String envVal = System.getenv(envKey);
         if (envVal != null && !envVal.isEmpty()) {
             fwProps.put(key, envVal);
+            System.setProperty(key, envVal);
         }
     }
 
