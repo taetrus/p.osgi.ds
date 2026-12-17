@@ -38,7 +38,7 @@ For the design of the grid and the anchor, see [multi-jvm-isolation-journey.md](
 1. Build the products:
 
    ```bash
-   mvn clean verify
+   ./mvnw clean verify
    ```
 
 2. In terminal 1, start the master. Start it **before** the detail, because the detail connects to it at startup:

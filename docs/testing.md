@@ -532,8 +532,8 @@ log. The file is in `src_test/`, thus it is not in the bundle jar.
 
 ### D.1 Test classes
 
-The project contains thirty-one tier 1 classes with **203 tests** and four tier 2 classes with
-**13 tests**. The Javadoc of each class is a short lesson about one test idea.
+The project contains thirty-one tier 1 classes and four tier 2 classes. The total test count is in
+[build.md, Statistics](build.md#statistics). The table gives the count of each class. The Javadoc of each class is a short lesson about one test idea.
 
 | Bundle | Class | Tier | Tests | What the class teaches |
 |--------|-------|------|-------|------------------------|

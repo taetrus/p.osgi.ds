@@ -1,5 +1,7 @@
 # Tycho 5.0.4 Upgrade Implementation Plan
 
+> **Status:** Implemented on 2026-11-25 (pull request #30, merge `caf65d7`). The plan is complete, but nobody updated the checkboxes.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build this repository, and the builds that `tools/pde2tycho` generates, with Tycho 5.0.4 in place of the end-of-life Tycho 4.0.13. The shipped output does not change.

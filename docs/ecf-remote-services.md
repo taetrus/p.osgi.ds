@@ -128,12 +128,13 @@ Run the demo on a trusted network only. See [../SECURITY.md](../SECURITY.md).
 
 ## Problems we found and lessons
 
-1. **The manifests say Java 8, but the runtime is Java 21.** All the project
+1. **The manifests say Java 8, but the ECF runtime needs Java 17.** All the project
    manifests declare `JavaSE-1.8`. In this project, "Java 8" means the bytecode target
    and the BREE declaration, not the runtime. ECF moved to Java 11/17 at version 3.15.
    For consistency, we pinned the **3.14.x line**, the last line with `JavaSE-1.8`
-   BREEs. The runtime is Java 21, so the Java 17 Equinox bundles also resolve.
-   On Java 8 these bundles do not resolve, so the ECF and spike products need Java 17 or newer.
+   BREEs. But some Equinox bundles that ECF needs declare Java 17. CI and the tests run on
+   Java 21, so they resolve there. On Java 8 these bundles do not resolve, so the ECF and
+   spike products need Java 17 or newer.
    Their scripts stop with an error on an older Java.
    Lesson: check the JVM that runs the product, not the value in the manifest.
 

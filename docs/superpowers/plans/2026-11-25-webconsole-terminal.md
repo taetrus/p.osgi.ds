@@ -1,5 +1,7 @@
 # WebConsole Terminal Plugin Implementation Plan
 
+> **Status:** Implemented on 2026-11-25 (pull request #34, merge `fc7ef9c`). Pull requests #35 to #38 and #40 changed it later. The plan is complete, but nobody updated the checkboxes.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A generic Felix WebConsole plugin bundle that shows `System.out` / `System.err` of the application in a browser terminal and runs Gogo commands.

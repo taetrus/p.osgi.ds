@@ -1,5 +1,7 @@
 # WebConsole Terminal: Export, Themes and Font Settings Implementation Plan
 
+> **Status:** Implemented on 2026-11-27 (pull request #39, merge `611c7d3`). The plan is complete, but nobody updated the checkboxes.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add a plain-text export of the captured console output, four color themes, and font size and family controls to the Terminal page of the WebConsole.

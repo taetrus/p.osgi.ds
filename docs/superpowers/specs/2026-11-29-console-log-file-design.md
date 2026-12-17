@@ -1,6 +1,6 @@
 # Console Log File: Design
 
-Date: 2026-11-29. Status: for approval. Branch: `feat/console-log-file`.
+Date: 2026-11-29. Status: implemented on 2026-11-29 (pull request #43, merge `2739ea2`). Pull requests #44 and #45 changed it later. Branch: `feat/console-log-file`.
 
 ## Intent
 

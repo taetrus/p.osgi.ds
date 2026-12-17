@@ -10,25 +10,28 @@ in all five categories.
 > recommendation wrong. It made the arguments stronger. Before you trust this section, compare
 > it with `pom.xml`.
 >
-> **Status:** One automation exists: the project skill `.claude/skills/pde2tycho/SKILL.md`. It is
-> not one of the recommendations below. No recommendation below has an implementation yet. There
-> is no `.mcp.json`, no `.claude/agents/`, and no `hooks` block in a settings file.
+> **Status (2026-12-17):** One Claude automation exists: the project skill
+> `.claude/skills/pde2tycho/SKILL.md`. It is not one of the recommendations below. The doc check of
+> item 5 exists as a CI job (`tools/doccheck/check-docs.sh`), not as a skill. No other recommendation
+> below has an implementation. There is no `.mcp.json`, no `.claude/agents/`, and no `hooks` block
+> in a settings file.
 
 ---
 
 ## Codebase Profile
 
-- **Type:** Java 8 bytecode, OSGi Declarative Services, many bundles. The reactor has **19
+- **Type:** Java 8 bytecode, OSGi Declarative Services, many bundles. The reactor has **20
   modules** (`pom.xml` `<modules>`). `fatjar` is not in the reactor. It has a separate build.
 - **Build:** Maven Tycho 5.0.4 on a target platform from Maven Central. The target pins
   `org.eclipse.osgi` 3.23.0 (Equinox, 2025-03 line).
 - **Bundles**, by cluster:
   - Core demo: `api`, `imp`, `app`, `rest`
+  - WebConsole: `webconsole.terminal` (Terminal page: console output and Gogo commands, xterm.js)
   - MCP/LLM: `mcp.api`, `mcp.server`, `mcp.client`, `mcp.llm`, `chatbot`
   - Document Q&A: `rag` (PDFBox parsing, OCR, chunking, embeddings, vector store)
   - Remote services: `ecf.api`, `ecf.host`, `ecf.consumer` (two-JVM topology over ECF Generic)
   - Spike/PoC: `spike.api`, `spike.master`, `spike.detail`
-  - Tests: in `src_test/` of `imp`, `mcp.api` and `spike.master`. A plain JVM runs `*Test`.
+  - Tests: in `src_test/` of 11 bundles. A plain JVM runs `*Test`.
     Equinox runs `*IT`. See `docs/testing.md`.
   - Packaging: `target`, `feature`, `distribution`
 - **Runtime surfaces:** Felix HTTP Jetty (port 8080), Felix WebConsole, MCP JSON-RPC servlet,
@@ -179,13 +182,15 @@ disable-model-invocation: true
 
 ### 5. `ste-docs`
 **Why:** The project rule is: all documentation goes in `docs/` and follows ASD-STE100 Simplified
-Technical English. Only `README.md`, `CLAUDE.md` and `SECURITY.md` stay in the root. The
+Technical English. Only `README.md`, `CLAUDE.md`, `SECURITY.md`, `LICENSE` and `THIRD-PARTY.md` stay in the root. The
 narrative documents (`docs/ecf-remote-services.md`, `docs/rag-design.md`) must change when the
 code changes. The `anthropic-skills:asd-ste100` skill and its `ste-lint.py` linter already exist.
 A thin project skill can join them: select the applicable file in `docs/`, write the text, run the
 linter, and fix each hard violation.
 **Path:** `.claude/skills/ste-docs/SKILL.md`
 **Invocation:** both. Claude can also use it automatically after a large feature.
+**Status:** partly done. `tools/doccheck/check-docs.sh` runs the linter and a link check in CI (job `docs`).
+The skill itself does not exist.
 
 ### 6. `bundle-bump`
 **Why:** The bundle version is in `META-INF/MANIFEST.MF` (`Bundle-Version: 1.0.0.qualifier`). The
@@ -359,7 +364,9 @@ health. Example use: "I changed `feature.xml`. Does the product still start with
   finds issues across bundles that a single pass does not find. The user starts it, and it costs money.
 
 ### Do not use
-- **`frontend-design`**: The UI is Swing only. No fit.
+- **`frontend-design`**: Most of the UI is Swing. The only web UI is the WebConsole Terminal page
+  (`webconsole.terminal`, xterm.js inside the WebConsole layout). That page must keep the look of the
+  WebConsole, so a new design does not fit.
 - **`anthropic-agent-skills` (docx/xlsx/pptx)**: These formats are not deliverables of this project.
 
 ---
