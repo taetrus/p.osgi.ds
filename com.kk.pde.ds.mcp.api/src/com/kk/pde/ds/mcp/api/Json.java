@@ -124,6 +124,23 @@ public final class Json {
 		return String.valueOf(obj);
 	}
 
+	/**
+	 * The flat string map that {@link IMcpTool#execute} takes, made from parsed tool arguments.
+	 * A scalar becomes its text (see {@link #asString}). A nested object or array becomes JSON
+	 * text, so a tool that wants structured input still gets it. A null map gives an empty map.
+	 */
+	public static Map<String, String> toStringMap(Map<String, Object> args) {
+		Map<String, String> flat = new LinkedHashMap<String, String>();
+		if (args == null) {
+			return flat;
+		}
+		for (Map.Entry<String, Object> e : args.entrySet()) {
+			Object v = e.getValue();
+			flat.put(e.getKey(), (v instanceof Map || v instanceof List) ? stringify(v) : asString(v));
+		}
+		return flat;
+	}
+
 	/** Look up {@code key} on {@code obj} and return it as a string (see {@link #asString}). */
 	public static String getString(Object obj, String key) {
 		return asString(get(obj, key));

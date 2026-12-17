@@ -98,13 +98,6 @@ public class OpenRouterAgent {
 	}
 
 	/**
-	 * Run an agent conversation with externally-managed history and ambient credentials.
-	 */
-	public String chatWithHistory(List<String> messages, String model) {
-		return chatWithHistory(messages, model, null, null);
-	}
-
-	/**
 	 * Run an agent conversation with externally-managed message history and explicit
 	 * credentials. The caller provides the full message list (including prior
 	 * user/assistant messages); new messages from tool-call loops are appended to it.
@@ -325,17 +318,7 @@ public class OpenRouterAgent {
 	 * re-serialized to JSON so a tool that opts into structured input still gets it.
 	 */
 	private Map<String, String> parseArguments(Object function) {
-		Map<String, Object> obj = argumentsObject(function);
-		Map<String, String> flat = new LinkedHashMap<String, String>();
-		for (Map.Entry<String, Object> e : obj.entrySet()) {
-			Object v = e.getValue();
-			if (v instanceof Map || v instanceof List) {
-				flat.put(e.getKey(), Json.stringify(v));
-			} else {
-				flat.put(e.getKey(), Json.asString(v));
-			}
-		}
-		return flat;
+		return Json.toStringMap(argumentsObject(function));
 	}
 
 	/** Normalize a function's {@code arguments} (string- or object-form) to a map. */

@@ -87,7 +87,7 @@ flowchart TB
   MC -.->|"HTTP POST localhost:8080/mcp"| SERV
 ```
 
-- `mcp.api` exports one package, `com.kk.pde.ds.mcp.api`. It holds the `IMcpTool` and `IMcpToolRegistry` interfaces and one concrete class, `Json`. `Json` is a JSON parser and serializer with no external dependencies. `mcp.server`, `mcp.llm` and `chatbot` use it. `rag` has its own internal copy.
+- `mcp.api` exports one package, `com.kk.pde.ds.mcp.api`. It holds the `IMcpTool` and `IMcpToolRegistry` interfaces and one concrete class, `Json`. `Json` is a JSON parser and serializer with no external dependencies. `mcp.server`, `mcp.llm`, `chatbot` and `rag` use it.
 - `McpToolRegistry` has one reference with cardinality `0..n` and policy `dynamic`. SCR calls `addTool()` and `removeTool()` when an `IMcpTool` service comes or goes. The registry collects 9 tools: 7 from `mcp.server` and 2 from `rag`.
 - `GreetTool` is the only `mcp.server` tool with a reference. It needs `IGreet`, so `mcp.server` imports `com.kk.pde.ds.api`.
 - `McpServlet` speaks JSON-RPC 2.0 at `/mcp`. It handles `initialize`, `notifications/initialized`, `tools/list` and `tools/call`.

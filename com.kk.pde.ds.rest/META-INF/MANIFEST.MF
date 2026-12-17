@@ -3,7 +3,7 @@ Bundle-ManifestVersion: 2
 Bundle-Name: com.kk.pde.ds.rest
 Bundle-SymbolicName: com.kk.pde.ds.rest
 Bundle-Version: 1.0.0.qualifier
-Import-Package: com.kk.pde.ds.api,
+Import-Package: com.kk.pde.ds.api;version="[1.0,2)",
  javax.servlet;version="3.1.0",
  javax.servlet.http;version="3.1.0",
  org.osgi.service.component.annotations;version="1.5.1";resolution:=optional,

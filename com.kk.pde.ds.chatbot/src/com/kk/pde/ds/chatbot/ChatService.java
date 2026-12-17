@@ -79,11 +79,6 @@ public class ChatService {
 		LOG.info("Chat history cleared");
 	}
 
-	/** Get the number of messages in history. */
-	public int getHistorySize() {
-		return history.size();
-	}
-
 	/** Set the model ID and persist to config. */
 	public void setModel(String model) {
 		config.setModel(model);

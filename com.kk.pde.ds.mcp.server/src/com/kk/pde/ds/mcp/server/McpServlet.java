@@ -176,7 +176,7 @@ public class McpServlet extends HttpServlet {
 
 		LOG.info("MCP tools/call: executing '{}'", toolName);
 
-		Map<String, String> arguments = flattenArguments(Json.asObject(params.get("arguments")));
+		Map<String, String> arguments = Json.toStringMap(Json.asObject(params.get("arguments")));
 
 		try {
 			String resultText = tool.execute(arguments);
@@ -185,27 +185,6 @@ public class McpServlet extends HttpServlet {
 			LOG.error("Tool execution failed: {}", toolName, e);
 			return successResponse(id, toolContent("Error: " + e.getMessage(), true));
 		}
-	}
-
-	/**
-	 * Convert parsed JSON arguments to the flat string map {@link IMcpTool#execute} expects.
-	 * Scalars become their textual form; nested objects/arrays are re-serialized to JSON so
-	 * a tool that opts into structured values still receives them intact.
-	 */
-	private Map<String, String> flattenArguments(Map<String, Object> args) {
-		Map<String, String> flat = new LinkedHashMap<String, String>();
-		if (args == null) {
-			return flat;
-		}
-		for (Map.Entry<String, Object> e : args.entrySet()) {
-			Object v = e.getValue();
-			if (v instanceof Map || v instanceof List) {
-				flat.put(e.getKey(), Json.stringify(v));
-			} else {
-				flat.put(e.getKey(), Json.asString(v));
-			}
-		}
-		return flat;
 	}
 
 	private Map<String, Object> toolContent(String text, boolean isError) {

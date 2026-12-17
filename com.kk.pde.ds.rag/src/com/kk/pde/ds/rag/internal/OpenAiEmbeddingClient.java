@@ -16,6 +16,7 @@ import org.osgi.service.component.annotations.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.kk.pde.ds.mcp.api.Json;
 import com.kk.pde.ds.rag.api.EmbeddingClient;
 
 /**
@@ -110,7 +111,8 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 		}
 	}
 
-	private String buildRequest(List<String> inputs) {
+	// Package-private for OpenAiEmbeddingClientTest.
+	String buildRequest(List<String> inputs) {
 		StringBuilder sb = new StringBuilder("{");
 		sb.append("\"model\":\"").append(Json.escape(model)).append("\",");
 		sb.append("\"input\":[");
@@ -124,13 +126,14 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 		return sb.toString();
 	}
 
-	private List<float[]> parseEmbeddings(String response, int expected) {
+	// Package-private for OpenAiEmbeddingClientTest.
+	List<float[]> parseEmbeddings(String response, int expected) {
 		Object root = Json.parse(response);
 		Map<String, Object> obj = Json.asObject(root);
 		if (obj == null) {
 			throw new IllegalStateException("response is not a JSON object");
 		}
-		List<Object> data = Json.asArray(obj.get("data"));
+		List<Object> data = Json.asList(obj.get("data"));
 		if (data == null) {
 			Map<String, Object> error = Json.asObject(obj.get("error"));
 			String msg = error != null ? String.valueOf(error.get("message")) : "no 'data' field";
@@ -158,7 +161,7 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 			if (slots[index] != null) {
 				throw new IllegalStateException("duplicate embedding index " + index);
 			}
-			List<Object> vec = Json.asArray(entry.get("embedding"));
+			List<Object> vec = Json.asList(entry.get("embedding"));
 			if (vec == null) {
 				throw new IllegalStateException("missing 'embedding' in data entry");
 			}

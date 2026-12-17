@@ -3,7 +3,7 @@ Bundle-ManifestVersion: 2
 Bundle-Name: com.kk.pde.ds.spike.detail
 Bundle-SymbolicName: com.kk.pde.ds.spike.detail
 Bundle-Version: 1.0.0.qualifier
-Import-Package: com.kk.pde.ds.spike.api,
+Import-Package: com.kk.pde.ds.spike.api;version="[1.0,2)",
  java.awt,
  java.awt.event,
  javax.swing,
