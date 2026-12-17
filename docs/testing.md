@@ -639,7 +639,7 @@ For the design, read these specifications:
    components activate.
 6. **Mockito operates only in tier 1.** Its inline mock maker attaches a Java agent.
    Thus the log shows `Mockito is currently self-attaching`. The parent pins ByteBuddy
-   to `1.18.13-jdk5`, because the local JVM can be newer than the CI JVM.
+   to `1.18.17-jdk5`, because the local JVM can be newer than the CI JVM.
 7. **Swing tests operate without a screen.** `com.kk.pde.ds.spike.master` gives
    `-Djava.awt.headless=true` to the JVMs of the two tiers. `MasterAppTest` calls the
    package-private method `buildPanels()`. `MasterApp.start()` has a headless guard.

@@ -161,7 +161,7 @@ The fat JAR is a separate build. See [fat-jar.md](fat-jar.md).
 </properties>
 ```
 
-The parent POM has 20 modules. It also sets the versions of the test libraries (JUnit 5.12.2, Mockito 5.14.2, ByteBuddy 1.18.13). The test libraries are test-scope dependencies only.
+The parent POM has 20 modules. It also sets the versions of the test libraries (JUnit 5.14.5, Mockito 5.14.2, ByteBuddy 1.18.17). The test libraries are test-scope dependencies only.
 
 ### Build plugins
 
@@ -170,10 +170,10 @@ The parent POM has 20 modules. It also sets the versions of the test libraries (
 | `tycho-maven-plugin` | Enables OSGi/PDE build support |
 | `target-platform-configuration` | Configures the target platform and the build environments |
 | `tycho-compiler-plugin` | Compiles Java 8 bytecode |
-| `maven-surefire-plugin` (3.5.6) | Runs tier-1 tests (`*Test`) in a plain JVM |
+| `maven-surefire-plugin` (3.7.0) | Runs tier-1 tests (`*Test`) in a plain JVM |
 | `tycho-surefire-plugin` | Runs tier-2 tests (`*IT`) inside Equinox (`plugin-test`) |
 | `tycho-p2-director-plugin` | Materializes the products (no archives). In `distribution/pom.xml` |
-| `maven-antrun-plugin` (3.1.0) | Post-processes the products and makes the main product archives. In `distribution/pom.xml` |
+| `maven-antrun-plugin` (3.2.0) | Post-processes the products and makes the main product archives. In `distribution/pom.xml` |
 
 The `maven-antrun-plugin` step runs in the `package` phase, after the products exist. Thus the quick build (`clean package -DskipTests`) also makes complete products. The step does these tasks:
 
