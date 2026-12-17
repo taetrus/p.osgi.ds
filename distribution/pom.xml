@@ -56,23 +56,35 @@
 									<replacetoken>reference\:file\:</replacetoken>
 									<replacevalue>reference\:file\:../plugins/</replacevalue>
 								</replace>
-								<mkdir dir="${project.build.directory}/products/com.kk.pde.ds.product/linux/gtk/x86_64/settings"/>
-								<mkdir dir="${project.build.directory}/products/com.kk.pde.ds.product/win32/win32/x86_64/settings"/>
-								<mkdir dir="${project.build.directory}/products/com.kk.pde.ds.product/macosx/cocoa/x86_64/settings"/>
-								<copy file="${project.basedir}/../settings/mcp.json"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.product/linux/gtk/x86_64/settings"/>
-								<copy file="${project.basedir}/../settings/mcp.json"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.product/win32/win32/x86_64/settings"/>
-								<copy file="${project.basedir}/../settings/mcp.json"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.product/macosx/cocoa/x86_64/settings"/>
-								<!-- Copy logback.xml to configuration directories -->
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.product/linux/gtk/x86_64/configuration"/>
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.product/win32/win32/x86_64/configuration"/>
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse/configuration"/>
-								<!-- Copy health check configs directory -->
+								<!-- The files that each product gets on each platform. @{script} is the base name of
+								     the run script. The macOS product is inside Eclipse.app/Contents/Eclipse. -->
+								<macrodef name="product-files">
+									<attribute name="product"/>
+									<attribute name="script"/>
+									<attribute name="failonerror" default="false"/>
+									<sequential>
+										<local name="linux"/>
+										<local name="win"/>
+										<local name="mac"/>
+										<property name="linux" value="${project.build.directory}/products/@{product}/linux/gtk/x86_64"/>
+										<property name="win" value="${project.build.directory}/products/@{product}/win32/win32/x86_64"/>
+										<property name="mac" value="${project.build.directory}/products/@{product}/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse"/>
+										<copy file="${project.basedir}/configuration/logback.xml" todir="${linux}/configuration" failonerror="@{failonerror}"/>
+										<copy file="${project.basedir}/configuration/logback.xml" todir="${win}/configuration" failonerror="@{failonerror}"/>
+										<copy file="${project.basedir}/configuration/logback.xml" todir="${mac}/configuration" failonerror="@{failonerror}"/>
+										<copy file="${project.basedir}/scripts/@{script}.sh" todir="${linux}" failonerror="@{failonerror}"/>
+										<copy file="${project.basedir}/scripts/@{script}.sh" todir="${mac}" failonerror="@{failonerror}"/>
+										<copy file="${project.basedir}/scripts/@{script}.bat" todir="${win}" failonerror="@{failonerror}"/>
+										<copy file="${project.basedir}/scripts/console-charset.bat" todir="${win}" failonerror="@{failonerror}"/>
+										<chmod perm="755" failonerror="@{failonerror}">
+											<fileset dir="${project.build.directory}/products/@{product}" includes="**/@{script}.sh" erroronmissingdir="@{failonerror}"/>
+										</chmod>
+									</sequential>
+								</macrodef>
+								<!-- Main product: the macro, plus the health check configs, console-tee.ps1 and settings/mcp.json -->
+								<product-files product="com.kk.pde.ds.product" script="run" failonerror="true"/>
+								<copy file="${project.basedir}/scripts/console-tee.ps1"
+									 todir="${project.build.directory}/products/com.kk.pde.ds.product/win32/win32/x86_64"/>
 								<copy todir="${project.build.directory}/products/com.kk.pde.ds.product/linux/gtk/x86_64/configuration/configs">
 									<fileset dir="${project.basedir}/configuration/configs"/>
 								</copy>
@@ -82,87 +94,18 @@
 								<copy todir="${project.build.directory}/products/com.kk.pde.ds.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse/configuration/configs">
 									<fileset dir="${project.basedir}/configuration/configs"/>
 								</copy>
-								<!-- Copy launcher scripts -->
-								<copy file="${project.basedir}/scripts/run.sh"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.product/linux/gtk/x86_64"/>
-								<chmod file="${project.build.directory}/products/com.kk.pde.ds.product/linux/gtk/x86_64/run.sh" perm="755"/>
-								<copy file="${project.basedir}/scripts/run.bat"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.product/win32/win32/x86_64"/>
-								<copy file="${project.basedir}/scripts/console-tee.ps1"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.product/win32/win32/x86_64"/>
-								<copy file="${project.basedir}/scripts/console-charset.bat"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.product/win32/win32/x86_64"/>
-								<copy file="${project.basedir}/scripts/run.sh"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse"/>
-								<chmod file="${project.build.directory}/products/com.kk.pde.ds.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse/run.sh" perm="755"/>
-								<!-- ECF demo products: copy logback.xml + run scripts into each materialized product dir -->
-								<!-- HOST product -->
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.host.product/linux/gtk/x86_64/configuration" failonerror="false"/>
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.host.product/win32/win32/x86_64/configuration" failonerror="false"/>
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.host.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse/configuration" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/run-ecf-host.sh"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.host.product/linux/gtk/x86_64" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/run-ecf-host.bat"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.host.product/win32/win32/x86_64" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/console-charset.bat"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.host.product/win32/win32/x86_64" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/run-ecf-host.sh"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.host.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse" failonerror="false"/>
-								<!-- CONSUMER product -->
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.consumer.product/linux/gtk/x86_64/configuration" failonerror="false"/>
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.consumer.product/win32/win32/x86_64/configuration" failonerror="false"/>
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.consumer.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse/configuration" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/run-ecf-consumer.sh"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.consumer.product/linux/gtk/x86_64" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/run-ecf-consumer.bat"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.consumer.product/win32/win32/x86_64" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/console-charset.bat"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.consumer.product/win32/win32/x86_64" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/run-ecf-consumer.sh"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.ecf.consumer.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse" failonerror="false"/>
-								<chmod perm="755" failonerror="false">
-									<fileset dir="${project.build.directory}/products" includes="**/run-ecf-*.sh"/>
-								</chmod>
-								<!-- Isolation spike products: copy logback.xml + run scripts -->
-								<!-- MASTER product -->
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.master.product/linux/gtk/x86_64/configuration" failonerror="false"/>
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.master.product/win32/win32/x86_64/configuration" failonerror="false"/>
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.master.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse/configuration" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/run-spike-master.sh"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.master.product/linux/gtk/x86_64" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/run-spike-master.bat"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.master.product/win32/win32/x86_64" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/console-charset.bat"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.master.product/win32/win32/x86_64" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/run-spike-master.sh"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.master.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse" failonerror="false"/>
-								<!-- DETAIL product -->
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.detail.product/linux/gtk/x86_64/configuration" failonerror="false"/>
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.detail.product/win32/win32/x86_64/configuration" failonerror="false"/>
-								<copy file="${project.basedir}/configuration/logback.xml"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.detail.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse/configuration" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/run-spike-detail.sh"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.detail.product/linux/gtk/x86_64" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/run-spike-detail.bat"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.detail.product/win32/win32/x86_64" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/console-charset.bat"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.detail.product/win32/win32/x86_64" failonerror="false"/>
-								<copy file="${project.basedir}/scripts/run-spike-detail.sh"
-									 todir="${project.build.directory}/products/com.kk.pde.ds.spike.detail.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse" failonerror="false"/>
-								<chmod perm="755" failonerror="false">
-									<fileset dir="${project.build.directory}/products" includes="**/run-spike-*.sh"/>
-								</chmod>
+								<!-- settings/mcp.json next to run.sh / run.bat. On macOS that is Eclipse.app/Contents/Eclipse. -->
+								<copy file="${project.basedir}/../settings/mcp.json"
+									 todir="${project.build.directory}/products/com.kk.pde.ds.product/linux/gtk/x86_64/settings"/>
+								<copy file="${project.basedir}/../settings/mcp.json"
+									 todir="${project.build.directory}/products/com.kk.pde.ds.product/win32/win32/x86_64/settings"/>
+								<copy file="${project.basedir}/../settings/mcp.json"
+									 todir="${project.build.directory}/products/com.kk.pde.ds.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse/settings"/>
+								<!-- ECF and spike products. failonerror="false", as in the earlier copy list. -->
+								<product-files product="com.kk.pde.ds.ecf.host.product" script="run-ecf-host"/>
+								<product-files product="com.kk.pde.ds.ecf.consumer.product" script="run-ecf-consumer"/>
+								<product-files product="com.kk.pde.ds.spike.master.product" script="run-spike-master"/>
+								<product-files product="com.kk.pde.ds.spike.detail.product" script="run-spike-detail"/>
 								<!-- Regenerate archives with fixed config.ini -->
 								<!-- tarfileset filemode keeps run.sh executable; a plain basedir drops the 755 mode -->
 								<tar destfile="${project.build.directory}/products/com.kk.pde.ds.product-linux.gtk.x86_64.tar.gz" compression="gzip">

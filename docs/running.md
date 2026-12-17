@@ -177,16 +177,16 @@ macOS (`macosx/cocoa/x86_64/`):
 
 ```
 x86_64/
-├── Eclipse.app/Contents/Eclipse/
-│   ├── plugins/
-│   ├── configuration/          # config.ini, logback.xml, configs/*.config
-│   ├── logs/                   # Console log files, after the first start
-│   └── run.sh
-└── settings/
-    └── mcp.json                # Outside Eclipse.app/Contents/Eclipse
+└── Eclipse.app/Contents/Eclipse/
+    ├── plugins/
+    ├── configuration/          # config.ini, logback.xml, configs/*.config
+    ├── logs/                   # Console log files, after the first start
+    ├── settings/
+    │   └── mcp.json            # MCP client config (not read by the application)
+    └── run.sh
 ```
 
-The chatbot writes `settings/chatbot.properties` in the working directory. With `run.sh` on macOS, that is `Eclipse.app/Contents/Eclipse/settings/`.
+The chatbot writes `settings/chatbot.properties` in the working directory. With `run.sh` on macOS, that is `Eclipse.app/Contents/Eclipse/settings/`, next to `mcp.json`.
 
 ## Configuration
 

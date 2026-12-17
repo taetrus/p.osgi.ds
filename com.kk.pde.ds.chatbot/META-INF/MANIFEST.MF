@@ -3,9 +3,9 @@ Bundle-ManifestVersion: 2
 Bundle-Name: com.kk.pde.ds.chatbot
 Bundle-SymbolicName: com.kk.pde.ds.chatbot
 Bundle-Version: 1.0.0.qualifier
-Export-Package: com.kk.pde.ds.chatbot
-Import-Package: com.kk.pde.ds.mcp.api,
- com.kk.pde.ds.mcp.llm,
+Export-Package: com.kk.pde.ds.chatbot;version="1.0.0"
+Import-Package: com.kk.pde.ds.mcp.api;version="[1.0,2)",
+ com.kk.pde.ds.mcp.llm;version="[1.0,2)",
  java.awt,
  java.awt.event,
  java.awt.geom,

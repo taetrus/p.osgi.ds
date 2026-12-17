@@ -3,8 +3,8 @@ Bundle-ManifestVersion: 2
 Bundle-Name: com.kk.pde.ds.app
 Bundle-SymbolicName: com.kk.pde.ds.app
 Bundle-Version: 1.0.0.qualifier
-Import-Package: com.kk.pde.ds.api,
- com.kk.pde.ds.chatbot,
+Import-Package: com.kk.pde.ds.api;version="[1.0,2)",
+ com.kk.pde.ds.chatbot;version="[1.0,2)",
  java.awt,
  java.awt.event,
  javax.swing,

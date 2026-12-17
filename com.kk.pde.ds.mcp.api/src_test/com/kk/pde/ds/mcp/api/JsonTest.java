@@ -541,4 +541,20 @@ class JsonTest {
 
 		assertEquals("12345678901234567890", Json.stringify(id));
 	}
+
+    /** Tool arguments: scalars become text, nested values stay JSON. McpServlet and OpenRouterAgent use it. */
+    @Test
+    void toStringMapFlattensToolArguments() {
+        Map<String, Object> args = Json.parseObject("{\"a\":\"x\",\"n\":2,\"d\":1.5,\"b\":true,\"o\":{\"k\":[1,2]},\"z\":null}");
+
+        Map<String, String> flat = Json.toStringMap(args);
+
+        assertEquals("x", flat.get("a"));
+        assertEquals("2", flat.get("n"));
+        assertEquals("1.5", flat.get("d"));
+        assertEquals("true", flat.get("b"));
+        assertEquals("{\"k\":[1,2]}", flat.get("o"));
+        assertEquals(null, flat.get("z"));
+        assertEquals(0, Json.toStringMap(null).size());
+    }
 }

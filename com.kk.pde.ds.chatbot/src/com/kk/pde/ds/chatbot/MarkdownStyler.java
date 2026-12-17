@@ -94,16 +94,6 @@ public final class MarkdownStyler {
 	}
 
 	/**
-	 * Parse markdown and insert styled text directly into the document.
-	 * Convenience method that combines parsing and insertion — must be
-	 * called on the EDT since it modifies the StyledDocument.
-	 */
-	public static void appendMarkdown(StyledDocument doc, String markdown, Style baseStyle) {
-		List<StyledSegment> segments = parseMarkdown(markdown, baseStyle);
-		insertSegments(doc, segments);
-	}
-
-	/**
 	 * Insert pre-parsed segments into a StyledDocument. Must be called on the EDT.
 	 */
 	public static void insertSegments(StyledDocument doc, List<StyledSegment> segments) {

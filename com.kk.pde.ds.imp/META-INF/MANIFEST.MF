@@ -3,7 +3,7 @@ Bundle-ManifestVersion: 2
 Bundle-Name: com.kk.pde.ds.imp
 Bundle-SymbolicName: com.kk.pde.ds.imp
 Bundle-Version: 1.0.0.qualifier
-Import-Package: com.kk.pde.ds.api,
+Import-Package: com.kk.pde.ds.api;version="[1.0,2)",
  org.apache.felix.hc.api;version="[2.0,3.0)",
  org.osgi.service.component.annotations;resolution:=optional,
  org.slf4j;version="1.7.32"

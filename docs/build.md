@@ -178,8 +178,8 @@ The parent POM has 20 modules. It also sets the versions of the test libraries (
 The `maven-antrun-plugin` step runs in the `package` phase, after the products exist. Thus the quick build (`clean package -DskipTests`) also makes complete products. The step does these tasks:
 
 1. It changes the bundle paths in each `config.ini` from `reference:file:` to `reference:file:../plugins/`. This lets `java -jar` start the product.
-2. It copies `settings/mcp.json`, `logback.xml`, the health check `*.config` files and `run.sh`/`run.bat` into the main product. The Windows product also gets `console-charset.bat` and `console-tee.ps1`.
-3. It copies `logback.xml` and the related run scripts into the ECF and spike products. Their Windows products also get `console-charset.bat`.
+2. It copies `settings/mcp.json`, `logback.xml`, the health check `*.config` files and `run.sh`/`run.bat` into the main product. On macOS, `settings/` is in `Eclipse.app/Contents/Eclipse`, next to `run.sh`. The Windows product also gets `console-charset.bat` and `console-tee.ps1`.
+3. It copies `logback.xml` and the related run scripts into the ECF and spike products. Their Windows products also get `console-charset.bat`. One Ant `macrodef` (`product-files`) does these copies for all 5 products.
 4. It sets mode 755 on the `.sh` scripts.
 5. It makes the three main product archives again, with the changed `config.ini`. The `.tar.gz` archives keep mode 755 on `run.sh`.
 
@@ -339,6 +339,7 @@ These faults have a fix only in a newer major line, or the fixed version did not
 #### Dependabot
 
 [.github/dependabot.yml](../.github/dependabot.yml) makes GitHub open a pull request each week for new versions of the GitHub Actions and of the Maven poms (root, `fatjar`, `tools/pde2tycho`).
+It opens no pull request for a new major version. Do a major update by hand, after a plan. This rule is in the configuration. Its effect is not tested.
 Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Check them by hand, for example with the OSV database.
 
 ---
@@ -670,7 +671,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 |--------|-------|
 | Maven modules | 20 in the root pom. The reactor has 21 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
 | Application bundles | 17 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 216 in 35 classes across 11 bundles: 203 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Tests | 221 in 36 classes across 11 bundles: 208 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |
 | Health checks | 7 (1 custom and 6 file-based) |
