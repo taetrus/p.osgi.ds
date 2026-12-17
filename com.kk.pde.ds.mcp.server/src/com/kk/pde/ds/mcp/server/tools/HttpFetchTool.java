@@ -32,7 +32,7 @@ public class HttpFetchTool implements IMcpTool {
 
 	@Override
 	public String getDescription() {
-		return "Fetches a URL and returns the response body (text, max 4KB)";
+		return "Fetches a URL and returns the response body (text, max 4KB). Does not follow redirects.";
 	}
 
 	@Override
@@ -57,11 +57,19 @@ public class HttpFetchTool implements IMcpTool {
 			URL url = new URL(urlStr);
 			conn = (HttpURLConnection) url.openConnection();
 			conn.setRequestMethod("GET");
+			// A redirect could lead to a URL that the caller did not give (for example an
+			// internal address). Report it and stop: see SECURITY.md, checklist item 7.
+			conn.setInstanceFollowRedirects(false);
 			conn.setConnectTimeout(5000);
 			conn.setReadTimeout(5000);
 			conn.setRequestProperty("User-Agent", "OSGi-MCP-HttpFetch/1.0");
 
 			int status = conn.getResponseCode();
+			if (status >= 300 && status < 400) {
+				String location = conn.getHeaderField("Location");
+				return "HTTP " + status + " (redirect not followed)"
+					+ (location != null ? "\nLocation: " + location : "");
+			}
 			java.io.InputStream stream = (status >= 200 && status < 300)
 				? conn.getInputStream() : conn.getErrorStream();
 			if (stream == null) {

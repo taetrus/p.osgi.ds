@@ -4,7 +4,7 @@ This procedure tests the MCP server of the application. The MCP server is a JSON
 endpoint at `http://localhost:8080/mcp`. It accepts HTTP **POST** requests with
 `Content-Type: application/json`.
 
-**Warning:** The HTTP surface has no authentication. Use it on localhost only. The tools
+**Warning:** The HTTP surface has no authentication, and it listens on all network interfaces. Use it on a trusted network only. The tools
 `http_fetch` and `ingest_documents` let a caller read URLs and local files. Read
 [`../SECURITY.md`](../SECURITY.md) before you expose port 8080.
 
@@ -31,7 +31,7 @@ The server has 9 tools. The bundle `com.kk.pde.ds.mcp.server` supplies 7 tools. 
 | `calculator` | `mcp.server` | `a`, `b`, `operation` (all required, string) | The result of `add`, `subtract`, `multiply` or `divide` |
 | `date_time` | `mcp.server` | `format` (optional, string) | The current date and time. The default format is `yyyy-MM-dd HH:mm:ss z` (a `SimpleDateFormat` pattern). |
 | `bundle_list` | `mcp.server` | `filter` (optional, string) | The installed bundles with their states. `filter` is a substring of the symbolic name. |
-| `http_fetch` | `mcp.server` | `url` (required, string) | The HTTP status and the first 4 KB of the response body. Only `http://` and `https://` URLs. |
+| `http_fetch` | `mcp.server` | `url` (required, string) | The HTTP status and the first 4 KB of the response body. Only `http://` and `https://` URLs. A redirect is not followed: the result has the status and the `Location` header. |
 | `document_search` | `rag` | `query` (required, string), `top_k` (optional, integer) | The best passages from the ingested documents, with citations. The default `top_k` is 5. The maximum is 20. |
 | `ingest_documents` | `rag` | `path` (required, string) | Loads a file or a folder into the knowledge base. The tool reads folders recursively. |
 

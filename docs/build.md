@@ -227,16 +227,17 @@ The target platform defines all OSGi bundles that are available to the build and
 
 | Bundle | Version | Purpose |
 |--------|---------|---------|
-| `org.apache.felix.http.jetty` | 4.2.26 | Embedded Jetty server |
+| `org.apache.felix.http.jetty` | 4.2.32 | Embedded Jetty server (Jetty 9.4.58) |
 | `org.apache.felix.http.servlet-api` | 1.2.0 | Servlet API |
 
 #### WebConsole
 
 | Bundle | Version | Purpose |
 |--------|---------|---------|
-| `org.apache.felix.webconsole` | 4.3.16 | Web-based administration |
+| `org.apache.felix.webconsole` | 4.3.16 | Web-based administration. Version 4.9.10 failed here, see [Library faults that stay](#library-faults-that-stay) |
 | `org.apache.felix.webconsole.plugins.ds` | 2.1.0 | DS component viewer |
 | `org.apache.felix.inventory` | 1.1.0 | Inventory support |
+| `org.owasp.encoder:encoder` | 1.2.3 | HTML encoding. The health check WebConsole plugin 2.1.0 needs it. |
 
 #### Configuration
 
@@ -253,7 +254,7 @@ The target platform defines all OSGi bundles that are available to the build and
 | `org.apache.felix.healthcheck.api` | 2.0.4 | Health Check API |
 | `org.apache.felix.healthcheck.core` | 2.0.8 | Core implementation |
 | `org.apache.felix.healthcheck.generalchecks` | 2.0.6 | Built-in check types |
-| `org.apache.felix.healthcheck.webconsoleplugin` | 2.0.2 | WebConsole integration |
+| `org.apache.felix.healthcheck.webconsoleplugin` | 2.1.0 | WebConsole integration |
 
 #### Events
 
@@ -275,21 +276,21 @@ The target platform defines all OSGi bundles that are available to the build and
 
 | Bundle | Version | Purpose |
 |--------|---------|---------|
-| `ch.qos.logback:logback-classic` | 1.2.11 | Logging. This location includes the transitive dependencies. |
+| `ch.qos.logback:logback-classic` | 1.2.13 | Logging. This location includes the transitive dependencies. |
 
 #### Utilities
 
 | Bundle | Version | Purpose |
 |--------|---------|---------|
-| `commons-fileupload` | 1.5 | File upload support |
+| `commons-fileupload` | 1.6.0 | File upload support |
 | `commons-io` | 2.16.1 | IO utilities |
 
 #### Document parsing (RAG)
 
 | Bundle | Version | Purpose |
 |--------|---------|---------|
-| `org.apache.pdfbox:pdfbox` | 2.0.32 | PDF text extraction and rasterization |
-| `org.apache.pdfbox:fontbox` | 2.0.32 | Font support for PDFBox |
+| `org.apache.pdfbox:pdfbox` | 2.0.37 | PDF text extraction and rasterization |
+| `org.apache.pdfbox:fontbox` | 2.0.37 | Font support for PDFBox |
 | `commons-logging` | 1.3.5 | Logging backend for PDFBox (JCL, not slf4j) |
 
 #### ECF remote services (3.14.x line)
@@ -321,6 +322,24 @@ The target platform defines all OSGi bundles that are available to the build and
 | `org.eclipse.equinox.launcher` | 1.6.1000 | Starts the tier-2 test runtime |
 
 The test libraries (JUnit, Mockito, ByteBuddy) are not in the target platform. They are test-scope dependencies in the poms.
+
+#### Library faults that stay
+
+On 2026-12-16, the [OSV database](https://osv.dev) listed known faults for some versions in the target platform.
+These faults have a fix only in a newer major line, or the fixed version did not work here:
+
+| Bundle | Fault that stays | Why the fix is not in the target platform |
+|--------|------------------|-------------------------------------------|
+| `org.apache.felix.webconsole` 4.3.16 | CVE-2025-25247 (XSS on the services page) | Version 4.9.10 has the fix, but each WebConsole page gave HTTP 500 here. The cause: 4.9.10 registers its login check before its security tracker exists, so the check gets a `NullPointerException`. Version 5.x needs `jakarta.servlet`. |
+| `org.apache.felix.http.jetty` 4.2.32 (Jetty 9.4.58) | CVE-2026-2332, CVE-2024-6763, CVE-2025-11143, CVE-2026-6790 | The fixes are in Jetty 9.4.60 or Jetty 12. No Felix HTTP 4.x release contains them. |
+| `ch.qos.logback` 1.2.13 | CVE-2024-12798, CVE-2024-12801, CVE-2025-11226 and others | The fixes are in Logback 1.3 or later. Logback 1.3 needs slf4j 2.x. This project does not use slf4j 2.x (see [Conventions](../CLAUDE.md#conventions)). |
+
+[SECURITY.md](../SECURITY.md) explains why these faults are acceptable for a demo that runs on a trusted computer.
+
+#### Dependabot
+
+[.github/dependabot.yml](../.github/dependabot.yml) makes GitHub open a pull request each week for new versions of the GitHub Actions and of the Maven poms (root, `fatjar`, `tools/pde2tycho`).
+Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Check them by hand, for example with the OSV database.
 
 ---
 
@@ -461,7 +480,7 @@ p.osgi.ds/
 │   │   ├── Shell.java                            # Gogo session and worker thread
 │   │   ├── TerminalPlugin.java                   # WebConsole plugin (page, stream, exec)
 │   │   └── TextSanitizer.java, Token.java        # Output cleaning and request token
-│   └── src_test/                     # 9 *Test classes, ShellIT, TerminalPluginIT
+│   └── src_test/                     # 10 *Test classes, ShellIT, TerminalPluginIT
 │
 ├── com.kk.pde.ds.mcp.api/            # MCP tool API bundle
 │   ├── pom.xml
@@ -476,17 +495,18 @@ p.osgi.ds/
 │   ├── pom.xml
 │   ├── META-INF/MANIFEST.MF
 │   ├── OSGI-INF/                     # DS component descriptors
-│   └── src/com/kk/pde/ds/mcp/server/
-│       ├── McpServlet.java           # JSON-RPC 2.0 HTTP endpoint
-│       ├── McpToolRegistry.java      # Dynamic tool registry
-│       └── tools/
-│           ├── EchoTool.java         # echo
-│           ├── GreetTool.java        # greet (uses IGreet)
-│           ├── SystemInfoTool.java   # system_info
-│           ├── CalculatorTool.java   # calculator
-│           ├── DateTimeTool.java     # date_time
-│           ├── BundleListTool.java   # bundle_list
-│           └── HttpFetchTool.java    # http_fetch
+│   ├── src/com/kk/pde/ds/mcp/server/
+│   │   ├── McpServlet.java           # JSON-RPC 2.0 HTTP endpoint
+│   │   ├── McpToolRegistry.java      # Dynamic tool registry
+│   │   └── tools/
+│   │       ├── EchoTool.java         # echo
+│   │       ├── GreetTool.java        # greet (uses IGreet)
+│   │       ├── SystemInfoTool.java   # system_info
+│   │       ├── CalculatorTool.java   # calculator
+│   │       ├── DateTimeTool.java     # date_time
+│   │       ├── BundleListTool.java   # bundle_list
+│   │       └── HttpFetchTool.java    # http_fetch
+│   └── src_test/                     # HttpFetchToolTest
 │
 ├── com.kk.pde.ds.mcp.client/         # MCP client bundle
 │   ├── pom.xml
@@ -645,11 +665,11 @@ The tables below give the purpose of the important files. The tree in [Project s
 |--------|-------|
 | Maven modules | 20 in the root pom. The reactor has 21 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
 | Application bundles | 17 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 152 in 22 classes across 5 bundles: 139 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Tests | 155 in 23 classes across 6 bundles: 142 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |
 | Health checks | 7 (1 custom and 6 file-based) |
 | Launcher scripts | 10 (`run`, `run-ecf-host/consumer`, `run-spike-master/detail`, each as `.sh` and `.bat`) |
 | Products | 5 (main, ecf.host, ecf.consumer, spike.master, spike.detail), each for Linux, Windows and macOS |
 | Start levels | 5 (0 to 4) |
-| Target dependencies | 48 Maven coordinates in the `.target` file |
+| Target dependencies | 49 Maven coordinates in the `.target` file |

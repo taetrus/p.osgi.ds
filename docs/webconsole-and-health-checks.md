@@ -3,7 +3,7 @@
 This document tells you how to use the Felix WebConsole and the Felix Health Checks in the main product.
 It lists the console tabs, the custom `GreetHealthCheck`, and the six file-based health checks.
 
-> **Security:** The WebConsole uses the demo credentials `admin`/`admin`, and port 8080 is for localhost only. See [../SECURITY.md](../SECURITY.md).
+> **Security:** The WebConsole uses the demo credentials `admin`/`admin`, and port 8080 listens on all network interfaces. Use it on a trusted network only. See [../SECURITY.md](../SECURITY.md).
 
 ## Contents
 

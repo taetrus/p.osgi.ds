@@ -1,14 +1,36 @@
 # Security Notes
 
-This project is an **educational OSGi showcase. It is for use on `localhost` only.** Its HTTP
+This project is an **educational OSGi showcase. Use it on a trusted computer and network only.** Its HTTP
 surface (Felix Jetty on port 8080) has no authentication by design, so that you can try the demo
-with no setup. This is acceptable on a trusted single-user machine. It is **not safe on a
-network**. This document records the known exposures. It also tells you what to do before other
+with no setup. It is **not safe on a network that other people use**. This document records the known exposures. It also tells you what to do before other
 people can connect to any part of it.
+
+## Network interfaces
+
+The product does **not** limit its ports to `localhost`. On 2026-12-16, these ports listened on all network interfaces:
+
+| Port | Process | Default address |
+|------|---------|-----------------|
+| 8080 | Main product and fat JAR (HTTP, WebConsole, Terminal, REST, MCP) | `*:8080` |
+| 3288 | ECF host (`run-ecf-host`) | `*:3288` |
+| 3289 | Spike master (`run-spike-master`) | `*:3289` |
+
+Thus each device that can connect to your computer can use these ports. Examples are a different computer on the same Wi-Fi network or a device on the same VPN.
+With port 8080, a device can log in to the WebConsole with `admin`/`admin` and run Gogo commands on the Terminal page.
+
+To limit port 8080 to your computer, add this flag to the start command:
+
+```bash
+./distribution/scripts/run.sh -Dorg.apache.felix.http.host=127.0.0.1
+java -Dorg.apache.felix.http.host=127.0.0.1 -jar fatjar/target/osgi-fatjar.jar
+```
+
+With the flag, port 8080 listened on `127.0.0.1:8080` only. We tested the product on Java 8 and the fat JAR on Java 21, both on macOS.
+The flag has no effect on the ECF ports 3288 and 3289. A firewall can block them.
 
 The build already includes the low-cost defences that are always useful. Every servlet has a
 limit on the request-body size, so a single large POST cannot cause an out-of-memory error in the
-shared Jetty. This document records all other items below, but the code does not implement them.
+shared Jetty. `http_fetch` does not follow redirects. This document records all other items below, but the code does not implement them.
 This is by design.
 
 ## Known exposures (localhost-only assumptions)
@@ -22,10 +44,12 @@ This is by design.
 | 5 | Logging | The code logs chat prompts, LLM responses and **retrieved document text** at `INFO` (the default level). Thus document contents can go into `consoleLog` and the log files. `run.sh` and `run.bat` keep the console output in `logs/` (`CONSOLE_LOG=off` stops this). On macOS and Linux, only the owner can read these files. On Windows, the files have the permissions of their directory. The code does not log API keys. |
 | 6 | Felix WebConsole | The WebConsole has the well-known demo credentials `admin`/`admin` (`distribution/configuration/config.ini`). |
 | 7 | `/system/console/terminal` | The page runs Gogo commands and shows all console output of the application. The WebConsole login (`admin`/`admin`) is the only protection. A request that runs a command also needs a random token, which only the page has. The console output can contain secrets that the application prints. `/system/console/terminal/export` downloads the same output as one text file, behind the same login and with no token. A user who can log in can already install a bundle, so the page makes this access easier and does not add a new type. |
+| 8 | ECF ports 3288 and 3289 | The ECF Generic provider reads Java-serialized messages, with no authentication. Each peer that connects can call the exported service. On the spike master, `requestShutdown()` stops the JVM (`System.exit`). |
+| 9 | Libraries | Some libraries have known faults that only a newer major line fixes: Felix WebConsole 4.3.16, Jetty 9.4.58 and Logback 1.2.13. The list and the reasons are in [Library faults that stay](docs/build.md#library-faults-that-stay). |
 
 ## Before you expose this outside localhost
 
-Before you bind to a non-loopback interface, do all of these steps:
+Before other people can connect to any port of the product, do all of these steps:
 
 1. **Add authentication to the HTTP surface.** Require a shared-secret header on `/mcp` and
    `/llm/chat`. Alternatively, use the basic-auth approach of the WebConsole.
@@ -37,7 +61,7 @@ Before you bind to a non-loopback interface, do all of these steps:
    which files exist.
 6. **Limit `http_fetch`.** Resolve the host. **Block the private, loopback and link-local ranges**
    (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, `::1`, fc00::/7).
-7. Disable redirects in `http_fetch` (`setInstanceFollowRedirects(false)`).
+7. Done: `http_fetch` does not follow redirects. It returns the `Location` header of a redirect as text.
 8. Do not save keys that come from an environment variable or from `-D`. The code does this now: the **Settings** dialog shows and saves only the values in the file.
 9. When you save a key that the user typed, set file permissions for the owner only. In the
    dialog, show a placeholder, not the saved key.
@@ -47,6 +71,9 @@ Before you bind to a non-loopback interface, do all of these steps:
 12. **Protect the Terminal page.** The password change of item 11 protects it. Alternatively, set
     `terminal.shell.enabled=false`. Then the page shows output only and runs no command. The output
     stays readable for each user who can log in.
+13. **Limit the network interfaces.** If only your computer needs port 8080, start with
+    `-Dorg.apache.felix.http.host=127.0.0.1` (see [Network interfaces](#network-interfaces)).
+14. **Block the ECF ports** 3288 and 3289 with a firewall, or do not run the ECF and spike products on a shared network.
 
 The related code is in these bundles:
 
