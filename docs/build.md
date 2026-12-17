@@ -339,7 +339,7 @@ These faults have a fix only in a newer major line, or the fixed version did not
 #### Dependabot
 
 [.github/dependabot.yml](../.github/dependabot.yml) makes GitHub open a pull request each week for new versions of the GitHub Actions and of the Maven poms (root, `fatjar`, `tools/pde2tycho`).
-It opens no pull request for a new major version. Do a major update by hand, after a plan. This rule is in the configuration. Its effect is not tested.
+It opens no pull request for a new major version. Do a major update by hand, after a plan. On 2026-12-17, after this rule, Dependabot closed its major-version pull requests for `actions/checkout` and `actions/upload-artifact` (#56, #57).
 Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Check them by hand, for example with the OSV database.
 
 ---
