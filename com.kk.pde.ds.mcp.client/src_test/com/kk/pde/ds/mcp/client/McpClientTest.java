@@ -11,6 +11,7 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -28,9 +29,7 @@ class McpClientTest {
 		final ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
 		Thread t = new Thread(() -> {
 			try (ServerSocket s = server; Socket c = s.accept()) {
-				InputStream in = c.getInputStream();
-				byte[] buf = new byte[8192];
-				in.read(buf); // the request; its content does not matter here
+				readRequest(c.getInputStream());
 				byte[] b = body.getBytes(StandardCharsets.UTF_8);
 				OutputStream out = c.getOutputStream();
 				out.write(("HTTP/1.1 500 Server Error\r\nContent-Type: application/json\r\nContent-Length: "
@@ -44,6 +43,31 @@ class McpClientTest {
 		t.setDaemon(true);
 		t.start();
 		return server.getLocalPort();
+	}
+
+	/**
+	 * Read the whole request: the headers, then Content-Length bytes of body. A server that
+	 * closes with unread request bytes makes Windows send a reset. HttpURLConnection then
+	 * retries the POST, and the retry gets "Connection refused" (seen on a Windows CI runner).
+	 */
+	private static void readRequest(InputStream in) throws IOException {
+		StringBuilder head = new StringBuilder();
+		int b;
+		while ((b = in.read()) != -1) {
+			head.append((char) b);
+			if (head.length() >= 4 && head.substring(head.length() - 4).equals("\r\n\r\n")) {
+				break;
+			}
+		}
+		int length = 0;
+		for (String line : head.toString().split("\r\n")) {
+			if (line.toLowerCase(Locale.ROOT).startsWith("content-length:")) {
+				length = Integer.parseInt(line.substring(15).trim());
+			}
+		}
+		for (int i = 0; i < length && in.read() != -1; i++) {
+			// discard the body; its content does not matter here
+		}
 	}
 
 	/** Before the change, the message was only "Server returned HTTP response code: 500". */
