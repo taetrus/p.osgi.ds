@@ -30,6 +30,10 @@ documents to the prompt. The tool name is `document_search`. The model decides w
 call it, the same as for the `calculator` and `http_fetch` tools. The model already
 knew how to call tools. Thus the feature adds only one more tool.
 
+The two RAG tools (`document_search` and `ingest_documents`) register through the same
+`IMcpToolRegistry` as the built-in tools. Thus the feature needed no change in an existing
+module: the `rag` bundle only adds services.
+
 ## Services
 
 Each step is an OSGi service behind an interface in `com.kk.pde.ds.rag.api`. You can
@@ -213,7 +217,7 @@ manifest-first OSGi, the XML controls the component.
 
 1. Build the project:
    ```bash
-   mvn clean verify
+   ./mvnw clean verify
    ```
 2. Set the API key:
    ```bash

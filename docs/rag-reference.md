@@ -137,7 +137,7 @@ For server runs, set `-Djava.awt.headless=true`. PDFBox and ImageIO use AWT.
 
 1. Build the p2 repository and the product:
    ```bash
-   mvn clean verify
+   ./mvnw clean verify
    ```
 2. Set the API key:
    ```bash

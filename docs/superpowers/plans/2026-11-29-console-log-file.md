@@ -1,5 +1,7 @@
 # Console Log File Implementation Plan
 
+> **Status:** Implemented on 2026-11-29 (pull request #43, merge `2739ea2`). Pull requests #44 and #45 changed it later. The plan is complete, but nobody updated the checkboxes.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans (selected: native) to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** `run.sh` and `run.bat` keep the full console output of each run in a file, so that errors stay available after a crash.

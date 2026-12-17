@@ -1,0 +1,74 @@
+# Contributing
+
+This page gives the rules for a change to this repository. Each rule has a link to the
+document with the full details.
+
+## Contents
+
+- [Branches and pull requests](#branches-and-pull-requests)
+- [Commit messages](#commit-messages)
+- [Build and tests](#build-and-tests)
+- [Code rules](#code-rules)
+- [Documentation rules](#documentation-rules)
+- [Dependency updates](#dependency-updates)
+
+## Branches and pull requests
+
+1. Make a branch from `main`. Use one of these prefixes: `feat/`, `fix/`, `docs/`, `ci/`, `chore/`.
+2. Push the branch and open a pull request to `main`.
+3. Fill in the pull request template (`.github/pull_request_template.md`): Summary, Verification and Documentation.
+4. Wait for CI. A branch protection rule on `main` requires 4 jobs: `build`, `docs`, `pde2tycho-windows` and `windows-docs`.
+   The rule needs no review. Force pushes to `main` are blocked. The rule also applies to admins.
+
+CI runs only for a pull request to `main`. If a pull request has a different branch as its base, CI starts after
+the base changes to `main` and you push one more commit. A change of the base alone does not start CI.
+
+Details of each CI job: [build.md, Continuous integration](build.md#continuous-integration).
+
+## Commit messages
+
+Use a conventional subject with a scope. Examples:
+
+- `feat(rag): ...`
+- `fix(ecf): ...`
+- `test(spike): ...`
+- `docs(claude): ...`
+- `chore(deps): ...`
+
+## Build and tests
+
+Use the Maven Wrapper (`./mvnw`, or `mvnw.cmd` on Windows), not the system `mvn`. On Maven 3.10.2, the full
+build fails (see [troubleshooting.md](troubleshooting.md#maven-310-cannot-build-this-repository)).
+
+```bash
+./mvnw clean verify          # the full build with both test tiers, as CI runs it
+./mvnw -f tools/pde2tycho verify
+```
+
+- Put tests in the `src_test/` folder of the bundle, never in `src/test/java`. Read [testing.md](testing.md).
+- For a bug, write a test that fails first. Then change the code until the test passes.
+- Do not use `-pl <module> -am`. List the module and its OSGi upstream modules. Read [testing.md](testing.md).
+
+## Code rules
+
+- The DS component XML files in `OSGI-INF/` are hand-written. SCR reads the XML, not the annotations.
+  When you change `@Activate`, `@Deactivate` or a `@Reference`, change the XML too. Read [declarative-services.md](declarative-services.md).
+- Prefer no new library. The project writes its own JSON, reads Office files as zip files and runs Tesseract
+  as a subprocess. Never add a library that needs slf4j 2.x.
+- All shipped bundles use Java 8 bytecode.
+
+## Documentation rules
+
+- All documentation is in `docs/`. Only `README.md`, `CLAUDE.md`, `SECURITY.md`, `LICENSE` and `THIRD-PARTY.md` are in the root.
+- Write in ASD-STE100 Simplified Technical English.
+- Update the documentation in the same pull request as the change. Search `README.md`, `CLAUDE.md`, `SECURITY.md`,
+  `docs/`, `.claude/skills/` and the comments for each name, version, command and property that you changed.
+- State only facts that a build, a test or a run showed. Mark each other fact as "not tested".
+- If you change a documented Windows command, also change its anchor in `.github/verify-windows/verify.ps1`.
+- Run `tools/doccheck/check-docs.sh` before you push. It must exit 0. CI runs the same script.
+
+## Dependency updates
+
+Dependabot opens pull requests for the GitHub Actions and the Maven poms. It cannot read the target platform
+file (`com.kk.pde.ds.target/com.kk.pde.ds.target.target`). Update that file by hand. Read
+[build.md, Dependabot](build.md#dependabot).
