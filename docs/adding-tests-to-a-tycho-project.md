@@ -72,11 +72,11 @@ folder. Add the file name to `.gitignore`.
 
 ```xml
 <properties>
-  <junit.version>5.12.2</junit.version>
-  <junit-platform.version>1.12.2</junit-platform.version>
+  <junit.version>5.14.5</junit.version>
+  <junit-platform.version>1.14.5</junit-platform.version>
   <mockito.version>5.14.2</mockito.version>
-  <bytebuddy.version>1.18.13-jdk5</bytebuddy.version>   <!-- see step 0: pin above Mockito's default -->
-  <maven-surefire.version>3.5.6</maven-surefire.version>
+  <bytebuddy.version>1.18.17-jdk5</bytebuddy.version>   <!-- see step 0: pin above Mockito's default -->
+  <maven-surefire.version>3.7.0</maven-surefire.version>
   <it.test>*IT</it.test>                                   <!-- see 1c -->
 </properties>
 

@@ -18,13 +18,13 @@
 		     tests (see <dependencyManagement>). They are ordinary Maven test-scope dependencies:
 		     Tycho compiles each bundle's src_test/ folder against them and, for the in-framework
 		     tier, puts them into the throwaway OSGi runtime — they never enter the product. -->
-		<junit.version>5.12.2</junit.version>
-		<junit-platform.version>1.12.2</junit-platform.version>
+		<junit.version>5.14.5</junit.version>
+		<junit-platform.version>1.14.5</junit-platform.version>
 		<mockito.version>5.14.2</mockito.version>
 		<!-- Pinned above Mockito's transitive default: the test JVM may be newer than CI's
 		     (Homebrew Maven forks JDK 27) and older ByteBuddy refuses new class-file versions. -->
-		<bytebuddy.version>1.18.13-jdk5</bytebuddy.version>
-		<maven-surefire.version>3.5.6</maven-surefire.version>
+		<bytebuddy.version>1.18.17-jdk5</bytebuddy.version>
+		<maven-surefire.version>3.7.0</maven-surefire.version>
 		<!-- Which tier-2 classes tycho-surefire runs (its <test> parameter is bound to this
 		     below; the pattern becomes **/${it.test}.java). Default: every *IT class. Narrow it
 		     with -Dit.test=GreetServiceIT. Tier 1 keeps surefire's own -Dtest — the split matters
