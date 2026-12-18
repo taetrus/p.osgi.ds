@@ -184,7 +184,7 @@ disable-model-invocation: true
 **Why:** The project rule is: all documentation goes in `docs/` and follows ASD-STE100 Simplified
 Technical English. Only `README.md`, `CLAUDE.md`, `SECURITY.md`, `LICENSE` and `THIRD-PARTY.md` stay in the root. The
 narrative documents (`docs/ecf-remote-services.md`, `docs/rag-design.md`) must change when the
-code changes. The `anthropic-skills:asd-ste100` skill and its `ste-lint.py` linter already exist.
+code changes. The `asd-ste100` skill and its `ste-lint.py` linter already exist.
 A thin project skill can join them: select the applicable file in `docs/`, write the text, run the
 linter, and fix each hard violation.
 **Path:** `.claude/skills/ste-docs/SKILL.md`
