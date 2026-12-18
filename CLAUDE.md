@@ -14,7 +14,7 @@ build makes a p2 repository and a product archive for each platform.
 
 **Rule:** All documentation goes in `docs/`. Only `README.md`, `CLAUDE.md`, `SECURITY.md`, `LICENSE`
 (MIT) and `THIRD-PARTY.md` stay in the root. All documentation follows ASD-STE100 Simplified Technical English. Use the
-`anthropic-skills:asd-ste100` skill. Before you commit a doc change, run
+`asd-ste100` skill. Before you commit a doc change, run
 `tools/doccheck/check-docs.sh` (STE lint and links). CI runs the same script.
 
 **Rule: update the documentation after each work item.** Work is not complete until the documentation agrees with it.
@@ -146,8 +146,8 @@ Full detail: `docs/testing.md`. To apply the layout to a different project: `doc
 - On Maven 3.10.2, the full build of this repository fails at `com.kk.pde.ds.chatbot` (`Invalid Collect Request`).
   The wrapper pins Maven 3.9.16, the version that CI uses. Tycho 5.0.4 uses the path of each `Bundle-ClassPath` jar
   (`lib/commonmark-0.21.0.jar`) as a Maven classifier, and Maven Resolver 2.x refuses a `/` in a classifier
-  (Tycho issue #6399, fixed in the `tycho-5.0.x` branch, not released on 2026-11-24).
-  A full build with Tycho 5.0.5-SNAPSHOT passed on Maven 3.10.0 (2026-11-25). Do not use the system `mvn` of the runner.
+  (Tycho issue #6399). Do not use the system `mvn` of the runner. The fix status and the test with Tycho 5.0.5-SNAPSHOT
+  are in `docs/troubleshooting.md` (Maven 3.10 cannot build this repository).
 - Dependency minimalism is a deliberate theme (hand-written JSON, OOXML read as a zip, Tesseract
   as a subprocess). Prefer this approach to a new library. Never add a dependency that needs slf4j 2.x.
 - The DS component XML in `OSGI-INF/` is hand-written. SCR reads the XML, not the annotations. When
