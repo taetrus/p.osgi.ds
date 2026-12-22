@@ -30,7 +30,7 @@ import com.kk.pde.ds.spike.api.ICatalogService;
  * The other component in this bundle, {@code MasterApp}, is activated by SCR here too.
  * Its {@code start()} sees the headless JVM (the pom passes
  * {@code -Djava.awt.headless=true}) and returns without opening windows — which is why a
- * {@code mvn verify} on a laptop does not pop up App-1 frames.
+ * {@code ./mvnw verify} on a laptop does not pop up App-1 frames.
  * </p>
  */
 public class CatalogServiceIT {

@@ -80,10 +80,10 @@ import org.junit.jupiter.api.Test;
  * the bundle resolves and that Declarative Services really wired the components.</li>
  * </ul>
  * <p>
- * Run everything with {@code mvn clean verify} from the repository root; {@code mvn test}
+ * Run everything with {@code ./mvnw clean verify} from the repository root; {@code ./mvnw test}
  * runs only the plain-JVM tier. For just this bundle, list its OSGi upstream modules
  * explicitly — Maven cannot see them —
- * {@code mvn verify -pl com.kk.pde.ds.target,com.kk.pde.ds.api,com.kk.pde.ds.imp}.
+ * {@code ./mvnw verify -pl com.kk.pde.ds.target,com.kk.pde.ds.api,com.kk.pde.ds.imp}.
  * </p>
  *
  * <h3>Where to read next</h3>

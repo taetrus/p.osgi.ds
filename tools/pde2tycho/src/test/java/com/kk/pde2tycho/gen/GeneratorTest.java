@@ -19,7 +19,7 @@ import com.kk.pde2tycho.model.LaunchBundle;
 import com.kk.pde2tycho.model.Target;
 import com.kk.pde2tycho.model.TargetJar;
 
-/** End-to-end over the generators: the output tree a user runs mvn clean verify in. */
+/** End-to-end over the generators: the output tree a user runs ./mvnw clean verify in. */
 class GeneratorTest {
 
 	@TempDir
