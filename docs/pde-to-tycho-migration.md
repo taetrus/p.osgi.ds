@@ -43,7 +43,8 @@ tools\pde2tycho\pde2tycho.bat scan <workspace> -o migration.json
 Do not put a comment after the command. `cmd.exe` gives the comment to the tool as more
 arguments, and the tool stops with `scan needs exactly one workspace directory`.
 
-The first run builds the tool. The tool needs JDK 17 or later and Maven. The generated build needs JDK 21 or later.
+The first run builds the tool with the Maven Wrapper of this repository, so you do not need to install Maven. The tool
+needs JDK 17 or later. The generated build needs JDK 21 or later.
 In Claude Code, the `pde2tycho` skill does these steps and the correction loop for you.
 
 | Option | Command | Meaning |
