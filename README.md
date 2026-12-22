@@ -118,7 +118,7 @@ For all start methods, the fat JAR, debugging and IDE setup, see [`docs/running.
 
 ## Documentation
 
-All documentation is in [`docs/`](docs/). It follows ASD-STE100 Simplified Technical English.
+All documentation is in [`docs/`](docs/). It follows ASD-STE100 Simplified Technical English. The design records in `docs/superpowers/` keep their original text.
 
 **Build and run**
 

@@ -14,7 +14,8 @@ build makes a p2 repository and a product archive for each platform.
 
 **Rule:** All documentation goes in `docs/`. Only `README.md`, `CLAUDE.md`, `SECURITY.md`, `LICENSE`
 (MIT) and `THIRD-PARTY.md` stay in the root. All documentation follows ASD-STE100 Simplified Technical English. Use the
-`asd-ste100` skill. Before you commit a doc change, run
+`asd-ste100` skill. The design records in `docs/superpowers/` keep their original text, so this style rule does not
+apply to them. Before you commit a doc change, run
 `tools/doccheck/check-docs.sh` (STE lint and links). CI runs the same script.
 
 **Rule: update the documentation after each work item.** Work is not complete until the documentation agrees with it.
