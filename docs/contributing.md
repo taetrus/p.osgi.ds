@@ -60,7 +60,8 @@ build fails (see [troubleshooting.md](troubleshooting.md#maven-310-cannot-build-
 ## Documentation rules
 
 - All documentation is in `docs/`. Only `README.md`, `CLAUDE.md`, `SECURITY.md`, `LICENSE` and `THIRD-PARTY.md` are in the root.
-- Write in ASD-STE100 Simplified Technical English.
+- Write in ASD-STE100 Simplified Technical English. The design records in `docs/superpowers/` keep their original text, so
+  this rule does not apply to them.
 - Update the documentation in the same pull request as the change. Search `README.md`, `CLAUDE.md`, `SECURITY.md`,
   `docs/`, `.claude/skills/` and the comments for each name, version, command and property that you changed.
 - State only facts that a build, a test or a run showed. Mark each other fact as "not tested".
