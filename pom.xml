@@ -20,7 +20,7 @@
 		     tier, puts them into the throwaway OSGi runtime — they never enter the product. -->
 		<junit.version>5.14.5</junit.version>
 		<junit-platform.version>1.14.5</junit-platform.version>
-		<mockito.version>5.14.2</mockito.version>
+		<mockito.version>5.25.0</mockito.version>
 		<!-- Pinned above Mockito's transitive default: the test JVM may be newer than CI's
 		     (Homebrew Maven forks JDK 27) and older ByteBuddy refuses new class-file versions. -->
 		<bytebuddy.version>1.18.17-jdk5</bytebuddy.version>
