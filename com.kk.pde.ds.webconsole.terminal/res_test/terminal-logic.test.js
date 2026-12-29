@@ -7,6 +7,8 @@
  * The tests give keys and pasted text to the line editor, in the form that xterm.js gives them to
  * the page. They examine the screen and the commands. The screen is a real xterm.js without a
  * window, so the line wrap at the right edge is the wrap of the page.
+ * For the settings, they give the text that the browser stored. They examine the selected theme,
+ * font and size, and the text that goes back into the storage.
  * The folder res_test/ is not in build.properties, so the bundle does not contain it.
  */
 'use strict';
@@ -14,7 +16,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Terminal } = require('../res/xterm.js');
-const { createLineEditor } = require('../res/terminal-logic.js');
+const { createLineEditor, createSettings } = require('../res/terminal-logic.js');
 
 const ENTER = '\r';
 const UP = '\x1b[A';
@@ -413,4 +415,145 @@ test('after a failed request, the other lines of the same paste do not go', asyn
     assert.deepEqual(await page.commands(), ['ss', 'lb', 'last']);
     page.type(UP, UP);
     assert.deepEqual((await page.screen()).at(-1), 'osgi> lb|');
+});
+
+// ---- Settings: theme and font ---------------------------------------------------------------
+
+// The settings of a page. The browser has this text in its storage from an earlier page.
+function openSettings(text = null) {
+    const stored = { text };
+    const settings = createSettings({
+        load: () => stored.text,
+        save: (value) => { stored.text = value; }
+    });
+    return { settings, stored };
+}
+
+// The names of the selected theme and font, and the font size.
+function selected(settings) {
+    return [settings.theme().name, settings.font().name, settings.fontSize()];
+}
+
+test('without stored settings, the page has the theme Dark and the default font with 15 px', () => {
+    const { settings } = openSettings();
+    assert.deepEqual(selected(settings), ['dark', 'default', 15]);
+});
+
+// The names in this test are in the browsers of the users. Do not change or remove one. A new
+// theme or font needs no new line here.
+test('settings that a user stored before are still valid', () => {
+    const page = (theme, fontFamily, fontSize) =>
+        selected(openSettings(JSON.stringify({ theme, fontFamily, fontSize })).settings);
+    for (const theme of ['dark', 'light', 'contrast', 'solarized']) {
+        assert.deepEqual(page(theme, 'menlo', 12), [theme, 'menlo', 12]);
+    }
+    for (const font of ['default', 'menlo', 'consolas', 'dejavu', 'courier']) {
+        assert.deepEqual(page('light', font, 12), ['light', font, 12]);
+    }
+});
+
+test('a stored value that is not valid falls back alone', () => {
+    const page = (change) => selected(openSettings(JSON.stringify(
+        { theme: 'light', fontFamily: 'menlo', fontSize: 12, ...change })).settings);
+    // constructor is a name that each JavaScript object has.
+    for (const bad of ['x', '', 'Light', 'constructor', 1, true, null, undefined, ['dark'], {}]) {
+        assert.deepEqual(page({ theme: bad }), ['dark', 'menlo', 12]);
+        assert.deepEqual(page({ fontFamily: bad }), ['light', 'default', 12]);
+    }
+    for (const bad of [9, 25, 999, 0, -12, 12.5, '12', '', true, null, undefined, [12], {}]) {
+        assert.deepEqual(page({ fontSize: bad }), ['light', 'menlo', 15]);
+    }
+});
+
+test('a stored text that is not readable gives the default settings', () => {
+    for (const text of ['{bad', '', 'null', '5', '"light"', '[]', '["light"]']) {
+        assert.deepEqual(selected(openSettings(text).settings), ['dark', 'default', 15]);
+    }
+});
+
+test('each change goes into the storage at once, and the next page has it', () => {
+    const { settings, stored } = openSettings();
+    for (const [change, expected] of [
+        [() => settings.setTheme('solarized'), ['solarized', 'default', 15]],
+        [() => settings.setFont('courier'), ['solarized', 'courier', 15]],
+        [() => settings.resize(1), ['solarized', 'courier', 16]]
+    ]) {
+        assert.equal(change(), true);
+        assert.deepEqual(selected(settings), expected);
+        assert.deepEqual(selected(openSettings(stored.text).settings), expected);
+    }
+    assert.deepEqual(JSON.parse(stored.text), { theme: 'solarized', fontFamily: 'courier', fontSize: 16 });
+});
+
+test('the font size stops at 10 px and at 24 px', () => {
+    const { settings, stored } = openSettings('{"fontSize":23}');
+    assert.equal(settings.resize(1), true);
+    assert.equal(settings.resize(1), false);
+    assert.equal(settings.fontSize(), 24);
+    assert.equal(openSettings(stored.text).settings.fontSize(), 24);
+
+    const small = openSettings('{"fontSize":11}');
+    assert.equal(small.settings.resize(-1), true);
+    assert.equal(small.settings.resize(-1), false);
+    assert.equal(small.settings.fontSize(), 10);
+    assert.equal(openSettings(small.stored.text).settings.fontSize(), 10);
+});
+
+test('a name that is not in the list changes nothing', () => {
+    const text = '{"theme":"light","fontFamily":"menlo","fontSize":12}';
+    const { settings, stored } = openSettings(text);
+    assert.equal(settings.setTheme('constructor'), false);
+    assert.equal(settings.setFont(''), false);
+    assert.deepEqual(selected(settings), ['light', 'menlo', 12]);
+    assert.equal(stored.text, text);
+});
+
+test('without a storage, the settings work for this page', () => {
+    const refuse = () => { throw new Error('no access'); }; // a browser can refuse the storage
+    const settings = createSettings({ load: refuse, save: refuse });
+    assert.deepEqual(selected(settings), ['dark', 'default', 15]);
+    assert.equal(settings.setTheme('light'), true);
+    assert.equal(settings.resize(-1), true);
+    assert.deepEqual(selected(settings), ['light', 'default', 14]);
+});
+
+test('the page can select each theme and each font of the lists, and each has its own text', () => {
+    const { settings } = openSettings();
+    for (const theme of settings.themes) {
+        assert.equal(settings.setTheme(theme.name), true);
+        assert.equal(settings.theme(), theme);
+    }
+    for (const font of settings.fonts) {
+        assert.equal(settings.setFont(font.name), true);
+        assert.equal(settings.font(), font);
+    }
+    for (const list of [settings.themes, settings.fonts]) {
+        assert.ok(list.length > 0);
+        assert.ok(list.every((entry) => entry.label.trim().length > 0));
+        assert.equal(new Set(list.map((entry) => entry.label)).size, list.length);
+    }
+});
+
+// The contrast of two colors, as WCAG 2 defines it: from 1 (the same color) to 21.
+function contrast(...colors) {
+    const [dark, light] = colors.map((color) => {
+        const [r, g, b] = color.match(/^#(..)(..)(..)$/).slice(1).map((hex) => {
+            const value = parseInt(hex, 16) / 255;
+            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }).sort((a, b) => a - b);
+    return (light + 0.05) / (dark + 0.05);
+}
+
+// Dark keeps the red of xterm.js on purpose, because it is the look before themes existed.
+test('the red of an error line is readable in each theme except Dark', () => {
+    assert.equal(contrast('#000000', '#ffffff').toFixed(2), '21.00');
+    assert.equal(contrast('#ffffff', '#777777').toFixed(2), '4.48'); // a known gray below the limit
+    for (const { name, colors } of openSettings().settings.themes) {
+        if (name !== 'dark') {
+            const value = contrast(colors.red, colors.background);
+            assert.ok(value >= 4.5, name + ': ' + value.toFixed(2) + ':1');
+        }
+    }
 });

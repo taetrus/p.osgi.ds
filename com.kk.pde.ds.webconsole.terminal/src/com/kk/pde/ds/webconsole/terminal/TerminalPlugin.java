@@ -164,21 +164,11 @@ public class TerminalPlugin extends AbstractWebConsolePlugin {
         pw.println("  <button type=\"button\" id=\"terminal-clear\">Clear</button>");
         pw.println("  <label><input type=\"checkbox\" id=\"terminal-follow\" checked> Follow</label>");
         pw.println("  <button type=\"button\" id=\"terminal-export\" title=\"Download the output as a text file\">Export</button>");
-        pw.println("  <label>Theme <select id=\"terminal-theme\">");
-        pw.println("    <option value=\"dark\">Dark</option>");
-        pw.println("    <option value=\"light\">Light</option>");
-        pw.println("    <option value=\"contrast\">High contrast</option>");
-        pw.println("    <option value=\"solarized\">Solarized Dark</option>");
-        pw.println("  </select></label>");
-        pw.println("  <label>Font <select id=\"terminal-font\">");
-        pw.println("    <option value=\"default\">Default</option>");
-        pw.println("    <option value=\"menlo\">Menlo</option>");
-        pw.println("    <option value=\"consolas\">Consolas</option>");
-        pw.println("    <option value=\"dejavu\">DejaVu Sans Mono</option>");
-        pw.println("    <option value=\"courier\">Courier New</option>");
-        pw.println("  </select></label>");
+        // The page script fills the two lists and the font size. Only terminal-logic.js has the values.
+        pw.println("  <label>Theme <select id=\"terminal-theme\"></select></label>");
+        pw.println("  <label>Font <select id=\"terminal-font\"></select></label>");
         pw.println("  <button type=\"button\" id=\"terminal-font-smaller\" title=\"Smaller font\">-</button>");
-        pw.println("  <span id=\"terminal-font-size\" aria-live=\"polite\">15</span>");
+        pw.println("  <span id=\"terminal-font-size\" aria-live=\"polite\"></span>");
         pw.println("  <button type=\"button\" id=\"terminal-font-larger\" title=\"Larger font\">+</button>");
         pw.println("</div>");
         // Without a bound processor the page is read-only. A later bind needs a reload.
