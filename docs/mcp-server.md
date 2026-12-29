@@ -122,7 +122,8 @@ These calls are failures:
 - An argument is missing or invalid.
 - `calculator` divides by zero.
 - `http_fetch` gets no answer, for example because the connection is refused.
-- `ingest_documents` gets a path that does not exist, or each file fails.
+- `document_search` cannot embed the query, because the request to the model endpoint fails.
+- `ingest_documents` gets a path that does not exist, or each file that it tries fails.
 - The tool throws an exception. The text is then `Error: <message>`.
 - The tool returns `null`.
 
@@ -130,7 +131,8 @@ These calls are not failures:
 
 - `document_search` finds nothing, or the document store is empty.
 - `ingest_documents` stores some files, and other files fail. The text names each failed file
-  and the cause.
+  and the cause. If the model endpoint stopped the ingest, the text also names the files that the
+  tool did not process.
 - `ingest_documents` finds no supported document in a path that exists.
 - `http_fetch` gets an HTTP status. This includes 404 and 500, and a response that ends before
   the body is complete.

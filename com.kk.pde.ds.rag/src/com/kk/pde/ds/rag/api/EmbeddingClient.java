@@ -15,14 +15,16 @@ public interface EmbeddingClient {
 	/**
 	 * Embed a search query (applies the configured query role prefix).
 	 *
-	 * @return the embedding vector, or {@code null} if the call failed
+	 * @return the embedding vector, never null
+	 * @throws EmbeddingException if the request failed
 	 */
-	float[] embedQuery(String query);
+	float[] embedQuery(String query) throws EmbeddingException;
 
 	/**
 	 * Embed document passages for storage (applies the passage role prefix).
-	 * Returns one vector per input, in the same order. Entries may be
-	 * {@code null} individually if a particular item could not be embedded.
+	 * Returns one vector per input, in the same order.
+	 *
+	 * @throws EmbeddingException if a request failed. There is no partial result.
 	 */
-	List<float[]> embedPassages(List<String> passages);
+	List<float[]> embedPassages(List<String> passages) throws EmbeddingException;
 }

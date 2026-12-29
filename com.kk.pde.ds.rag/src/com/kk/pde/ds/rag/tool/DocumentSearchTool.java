@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import com.kk.pde.ds.mcp.api.IMcpTool;
 import com.kk.pde.ds.mcp.api.ToolResult;
 import com.kk.pde.ds.rag.api.DocumentIngestionService;
+import com.kk.pde.ds.rag.api.EmbeddingException;
 import com.kk.pde.ds.rag.api.ScoredChunk;
 
 /**
@@ -79,7 +80,12 @@ public class DocumentSearchTool implements IMcpTool {
 		}
 
 		int topK = parseTopK(arguments.get("top_k"));
-		List<ScoredChunk> hits = ingestion.search(query, topK);
+		List<ScoredChunk> hits;
+		try {
+			hits = ingestion.search(query, topK);
+		} catch (EmbeddingException e) {
+			return ToolResult.failure("Error: the document search failed: " + e.getMessage());
+		}
 		if (hits.isEmpty()) {
 			return ToolResult.ok("No relevant passages found for: " + query);
 		}

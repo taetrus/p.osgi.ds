@@ -2,6 +2,7 @@ package com.kk.pde.ds.rag.internal;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -18,6 +19,7 @@ import org.slf4j.LoggerFactory;
 
 import com.kk.pde.ds.mcp.api.Json;
 import com.kk.pde.ds.rag.api.EmbeddingClient;
+import com.kk.pde.ds.rag.api.EmbeddingException;
 
 /**
  * {@link EmbeddingClient} for an OpenAI-compatible {@code /v1/embeddings} endpoint.
@@ -47,6 +49,9 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 	/** Keep request bodies modest; embed passages in batches of this size. */
 	private static final int BATCH_SIZE = 16;
 
+	/** A proxy can answer with a full HTML page. The start of it is sufficient as a cause. */
+	private static final int MAX_ERROR_CHARS = 1000;
+
 	private String model;
 	private String queryPrefix;
 	private String passagePrefix;
@@ -60,16 +65,12 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 	}
 
 	@Override
-	public float[] embedQuery(String query) {
-		if (query == null) {
-			return null;
-		}
-		List<float[]> result = embed(Collections.singletonList(queryPrefix + query));
-		return result.isEmpty() ? null : result.get(0);
+	public float[] embedQuery(String query) throws EmbeddingException {
+		return embed(Collections.singletonList(queryPrefix + query)).get(0);
 	}
 
 	@Override
-	public List<float[]> embedPassages(List<String> passages) {
+	public List<float[]> embedPassages(List<String> passages) throws EmbeddingException {
 		List<float[]> out = new ArrayList<float[]>();
 		if (passages == null || passages.isEmpty()) {
 			return out;
@@ -80,34 +81,25 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 			for (int i = start; i < end; i++) {
 				batch.add(passagePrefix + passages.get(i));
 			}
-			List<float[]> embedded = embed(batch);
-			// On a failed batch, embedded is empty: pad with nulls to keep alignment.
-			for (int i = 0; i < batch.size(); i++) {
-				out.add(i < embedded.size() ? embedded.get(i) : null);
-			}
+			out.addAll(embed(batch));
 		}
 		return out;
 	}
 
 	// ---- core --------------------------------------------------------------
 
-	private List<float[]> embed(List<String> inputs) {
+	/** One request. Gives one vector for each input, or throws. */
+	private List<float[]> embed(List<String> inputs) throws EmbeddingException {
 		String apiKey = resolveApiKey();
 		if (apiKey.isEmpty()) {
-			LOG.error("No API key found. Set OPENROUTER_API_KEY or -Dopenrouter.api.key");
-			return Collections.emptyList();
+			throw new EmbeddingException("no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key");
 		}
 
-		String body = buildRequest(inputs);
-		String response = post(apiKey, body);
-		if (response == null) {
-			return Collections.emptyList();
-		}
+		String response = post(apiKey, buildRequest(inputs));
 		try {
 			return parseEmbeddings(response, inputs.size());
 		} catch (RuntimeException e) {
-			LOG.error("Failed to parse embeddings response: {}", e.getMessage());
-			return Collections.emptyList();
+			throw new EmbeddingException("the model endpoint gave no usable answer: " + e.getMessage());
 		}
 	}
 
@@ -142,8 +134,8 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 		// Place each vector at its reported "index" rather than trusting array order.
 		// The OpenAI embeddings contract guarantees an index per entry; honoring it
 		// keeps chunks aligned with their vectors even if the server reorders or drops
-		// entries. Any gap or out-of-range index fails the whole batch (returned as
-		// empty upstream, which pads with nulls) rather than silently mis-storing.
+		// entries. Any gap or out-of-range index fails the whole batch rather than
+		// silently mis-storing.
 		float[][] slots = new float[expected][];
 		for (Object item : data) {
 			Map<String, Object> entry = Json.asObject(item);
@@ -165,6 +157,9 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 			if (vec == null) {
 				throw new IllegalStateException("missing 'embedding' in data entry");
 			}
+			if (vec.isEmpty()) {
+				throw new IllegalStateException("empty embedding for index " + index);
+			}
 			float[] arr = new float[vec.size()];
 			for (int k = 0; k < vec.size(); k++) {
 				arr[k] = ((Number) vec.get(k)).floatValue();
@@ -182,7 +177,7 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 		return result;
 	}
 
-	private String post(String apiKey, String jsonBody) {
+	private String post(String apiKey, String jsonBody) throws EmbeddingException {
 		HttpURLConnection conn = null;
 		try {
 			URL url = new URL(resolveBaseUrl() + "/embeddings");
@@ -202,34 +197,56 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 			os.close();
 
 			int status = conn.getResponseCode();
-			java.io.InputStream stream = (status >= 200 && status < 300)
-				? conn.getInputStream() : conn.getErrorStream();
-			if (stream == null) {
-				// Some failure modes (e.g. certain 4xx, proxy errors) carry no body;
-				// getErrorStream() then returns null. Guard against the NPE.
-				LOG.error("Embeddings endpoint returned HTTP {} with no body", status);
-				return null;
-			}
-			BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"));
-			StringBuilder sb = new StringBuilder();
-			String line;
-			while ((line = reader.readLine()) != null) {
-				sb.append(line);
-			}
-			reader.close();
 			if (status < 200 || status >= 300) {
-				LOG.error("Embeddings endpoint returned HTTP {}: {}", status, sb);
-				return null;
+				throw statusFailure(status, readError(conn.getErrorStream()));
 			}
-			return sb.toString();
+			String answer = read(conn.getInputStream());
+			if (answer.isEmpty()) {
+				throw statusFailure(status, "");
+			}
+			return answer;
 		} catch (IOException e) {
-			LOG.error("HTTP POST to embeddings endpoint failed: {}", e.getMessage());
-			return null;
+			throw new EmbeddingException("no answer from the model endpoint (" + e + ")");
+		} catch (RuntimeException e) {
+			// The JDK refused the key or the address. Do not show its text: it can contain the key.
+			throw new EmbeddingException("the request is not possible. Examine the API key and openrouter.base.url");
 		} finally {
 			if (conn != null) {
 				conn.disconnect();
 			}
 		}
+	}
+
+	private static EmbeddingException statusFailure(int status, String text) {
+		// 400: for example too many tokens. 413: the request is too large. All others are not about the inputs.
+		boolean inputRejected = status == 400 || status == 413;
+		return new EmbeddingException("the model endpoint gave HTTP " + status
+			+ (text.isEmpty() ? " with no text" : ": " + text), inputRejected);
+	}
+
+	/** The start of an error body, or an empty text if there is none. The status is then the only cause. */
+	private static String readError(InputStream stream) {
+		if (stream == null) {
+			return ""; // that is how the JDK shows an error status with no body
+		}
+		try {
+			String text = read(stream);
+			return text.length() <= MAX_ERROR_CHARS ? text : text.substring(0, MAX_ERROR_CHARS) + " …";
+		} catch (IOException e) {
+			return "";
+		}
+	}
+
+	/** The body on one line. */
+	private static String read(InputStream stream) throws IOException {
+		StringBuilder sb = new StringBuilder();
+		try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
+			String line;
+			while ((line = reader.readLine()) != null) {
+				sb.append(line);
+			}
+		}
+		return sb.toString();
 	}
 
 	// ---- config resolution (mirrors OpenRouterAgent) -----------------------
