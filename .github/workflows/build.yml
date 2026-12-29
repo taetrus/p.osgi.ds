@@ -14,7 +14,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # The project targets Windows and macOS. This job is the build on macOS (arm64), and the
+    # windows-docs phases build on Windows. The branch protection of main requires the name "build".
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
