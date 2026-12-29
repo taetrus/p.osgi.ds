@@ -1,9 +1,12 @@
 package com.kk.pde.ds.rag.tool;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -12,6 +15,7 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import com.kk.pde.ds.mcp.api.ToolResult;
 import com.kk.pde.ds.rag.api.Chunk;
 import com.kk.pde.ds.rag.api.DocumentIngestionService;
 import com.kk.pde.ds.rag.api.IngestResult;
@@ -27,9 +31,18 @@ class DocumentSearchToolTest {
 		Locale.setDefault(original);
 	}
 
-	/** Records the requested top_k and returns one hit. */
+	/** Records the requested top_k and returns the hits: one hit by default. */
 	static class FakeIngestion implements DocumentIngestionService {
 		int lastTopK;
+		List<ScoredChunk> hits = new ArrayList<ScoredChunk>();
+
+		FakeIngestion() {
+			hit("Some text.", "a.txt", 1);
+		}
+
+		void hit(String text, String source, int number) {
+			hits.add(new ScoredChunk(new Chunk(source + "#" + number, text, source, number - 1, "chunk " + number), 0.8734));
+		}
 
 		@Override
 		public IngestResult ingestPath(String path) {
@@ -39,8 +52,6 @@ class DocumentSearchToolTest {
 		@Override
 		public List<ScoredChunk> search(String query, int topK) {
 			lastTopK = topK;
-			List<ScoredChunk> hits = new ArrayList<ScoredChunk>();
-			hits.add(new ScoredChunk(new Chunk("k#0", "Some text.", "a.txt", 0, "chunk 1"), 0.8734));
 			return hits;
 		}
 
@@ -50,7 +61,7 @@ class DocumentSearchToolTest {
 		}
 	}
 
-	private static String run(DocumentSearchTool tool, String query, String topK) {
+	private static ToolResult run(DocumentSearchTool tool, String query, String topK) {
 		Map<String, String> args = new HashMap<String, String>();
 		args.put("query", query);
 		if (topK != null) {
@@ -85,12 +96,25 @@ class DocumentSearchToolTest {
 		assertEquals(5, ing.lastTopK);
 	}
 
+	/** The sources come from the documents of the hits, not from the text of a passage. */
+	@Test
+	void theSourcesAreTheDocumentsOfTheHitsEachOneTime() {
+		FakeIngestion ing = new FakeIngestion();
+		ing.hit("References\n[3] Smith, J. A study of caching.", "b.pdf", 7);
+		ing.hit("More text.", "a.txt", 2);
+
+		ToolResult result = run(tool(ing), "q", null);
+
+		assertEquals(Arrays.asList("a.txt", "b.pdf"), result.getSources());
+		assertTrue(result.getText().contains("[3] Smith, J."), "the model still gets the passage");
+	}
+
 	/** In a German or Turkish locale, String.format("%.3f") writes "0,873". */
 	@Test
 	void scoreUsesADecimalPointInEveryLocale() {
 		Locale.setDefault(Locale.GERMANY);
 
-		String out = run(tool(new FakeIngestion()), "q", null);
+		String out = run(tool(new FakeIngestion()), "q", null).getText();
 
 		assertTrue(out.contains("(score 0.873)"), out);
 	}
@@ -104,8 +128,29 @@ class DocumentSearchToolTest {
 			}
 		};
 
-		String out = run(tool(empty), "q", null);
+		ToolResult result = run(tool(empty), "q", null);
 
-		assertTrue(out.startsWith("The document knowledge base is empty"), out);
+		assertTrue(result.getText().startsWith("The document knowledge base is empty"), result.getText());
+		assertFalse(result.isFailure(), "an empty document store is not a failure");
+	}
+
+	@Test
+	void nothingFoundIsNotAFailure() {
+		FakeIngestion ing = new FakeIngestion();
+		ing.hits.clear();
+
+		ToolResult result = run(tool(ing), "q", null);
+
+		assertEquals("No relevant passages found for: q", result.getText());
+		assertFalse(result.isFailure());
+		assertEquals(Collections.emptyList(), result.getSources());
+	}
+
+	@Test
+	void aMissingQueryIsAFailure() {
+		ToolResult result = run(tool(new FakeIngestion()), " ", null);
+
+		assertEquals("Error: 'query' is required", result.getText());
+		assertTrue(result.isFailure());
 	}
 }

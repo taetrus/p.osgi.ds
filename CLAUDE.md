@@ -128,7 +128,8 @@ The list of test classes is in `docs/testing.md` (D.1).
   OpenJDK when `JAVA_HOME` is not set. To get the CI JDK, run
   `JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw clean verify`. This JDK difference is why the parent pom pins ByteBuddy.
 - Expected log noise: a Mockito "self-attaching" warning, and one `The digest algorithms (sha-1) ...`
-  warning for each target bundle. Trust the `Tests run:` totals.
+  warning for each target bundle. `McpToolRegistryTest` and `IngestDocumentsToolTest` also write 5 stack traces on purpose.
+  Trust the `Tests run:` totals.
 - Bundles whose components open windows (`app`, `spike.master`, `spike.detail`) run their tests with
   `-Djava.awt.headless=true`.
 - Test libraries (JUnit, Mockito, ByteBuddy) are test-scope dependencies in the pom. They are not
@@ -169,7 +170,7 @@ com.kk.pde.ds.imp      → Greet implementation (service provider)
 com.kk.pde.ds.app      → App consumer (@Reference injection, starts Clock + Chatbot UI)
 com.kk.pde.ds.rest     → REST API via HTTP Whiteboard (@Reference injection)
 com.kk.pde.ds.webconsole.terminal → Terminal page for the Felix WebConsole (generic plugin: console output and Gogo commands)
-com.kk.pde.ds.mcp.api  → MCP tool contract (IMcpTool, IMcpToolRegistry)
+com.kk.pde.ds.mcp.api  → MCP tool contract (IMcpTool, ToolResult, IMcpToolRegistry)
 com.kk.pde.ds.mcp.server → MCP server (HTTP servlet + tool registry + 7 built-in tools)
 com.kk.pde.ds.mcp.client → MCP client (one-shot daemon thread, stops with the bundle: calls echo, greet, system_info via HTTP/JSON-RPC)
 com.kk.pde.ds.mcp.llm  → OpenRouter LLM bridge (agent loop with tool calls)

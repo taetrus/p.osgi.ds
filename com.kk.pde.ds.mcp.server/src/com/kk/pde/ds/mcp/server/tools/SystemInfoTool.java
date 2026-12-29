@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.kk.pde.ds.mcp.api.IMcpTool;
+import com.kk.pde.ds.mcp.api.ToolResult;
 
 /**
  * MCP tool that returns JVM and OS system information.
@@ -38,12 +39,12 @@ public class SystemInfoTool implements IMcpTool {
 	}
 
 	@Override
-	public String execute(Map<String, String> arguments) {
+	public ToolResult execute(Map<String, String> arguments) {
 		Runtime rt = Runtime.getRuntime();
-		return "Java: " + System.getProperty("java.version")
+		return ToolResult.ok("Java: " + System.getProperty("java.version")
 			+ ", OS: " + System.getProperty("os.name") + " " + System.getProperty("os.version")
 			+ ", Arch: " + System.getProperty("os.arch")
 			+ ", Heap: " + (rt.totalMemory() / 1024 / 1024) + "MB"
-			+ ", Free: " + (rt.freeMemory() / 1024 / 1024) + "MB";
+			+ ", Free: " + (rt.freeMemory() / 1024 / 1024) + "MB");
 	}
 }

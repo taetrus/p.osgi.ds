@@ -12,8 +12,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
@@ -21,14 +19,16 @@ import org.osgi.service.component.annotations.Reference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.kk.pde.ds.mcp.api.IMcpTool;
 import com.kk.pde.ds.mcp.api.IMcpToolRegistry;
 import com.kk.pde.ds.mcp.api.Json;
+import com.kk.pde.ds.mcp.api.ToolInfo;
+import com.kk.pde.ds.mcp.api.ToolResult;
+import com.kk.pde.ds.mcp.api.UnknownToolException;
 
 /**
  * Bridges the OSGi MCP tool registry to the OpenRouter API (OpenAI-compatible).
  *
- * Reads available tools directly from IMcpToolRegistry via OSGi @Reference —
+ * Lists and calls the tools through IMcpToolRegistry via OSGi @Reference —
  * no HTTP call to the MCP server needed; tool execution happens in-process.
  *
  * Agent loop:
@@ -49,12 +49,6 @@ public class OpenRouterAgent {
 	private static final String DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 	private static final String DEFAULT_MODEL = "z-ai/glm-5.3:free";
 	private static final int MAX_TURNS = 10;
-
-	/** Name of the RAG retrieval tool whose results carry document citations. */
-	private static final String DOC_SEARCH_TOOL = "document_search";
-
-	/** A citation line emitted by document_search, e.g. "[1] report.pdf (chunk 2)  (score 0.812)". */
-	private static final Pattern CITATION_LINE = Pattern.compile("^\\s*\\[\\d+\\]\\s+(.*)$");
 
 	private IMcpToolRegistry registry;
 
@@ -121,12 +115,13 @@ public class OpenRouterAgent {
 			model = System.getProperty("openrouter.model", DEFAULT_MODEL);
 		}
 
-		String toolsJson = buildToolsJson();
+		List<ToolInfo> tools = registry.listTools();
+		String toolsJson = buildToolsJson(tools);
 		LOG.info("Chat with history: model={}, messages={}, tools={}",
-			model, messages.size(), registry.getTools().size());
+			model, messages.size(), tools.size());
 
-		// Documents cited via document_search during this answer (insertion-ordered, deduped).
-		Set<String> referencedDocs = new LinkedHashSet<String>();
+		// The sources of all tool results of this answer (insertion-ordered, deduped).
+		Set<String> sources = new LinkedHashSet<String>();
 
 		for (int turn = 0; turn < MAX_TURNS; turn++) {
 			String requestBody = buildRequest(model, messages, toolsJson);
@@ -177,16 +172,7 @@ public class OpenRouterAgent {
 					String toolName = Json.getString(function, "name");
 					Map<String, String> args = parseArguments(function);
 
-					LOG.info("Tool call: {} args={}", toolName, Json.stringify(args));
-
-					String toolResult = executeTool(toolName, args);
-					LOG.info("Tool result for {}: {}", toolName, toolResult);
-
-					if (DOC_SEARCH_TOOL.equals(toolName)) {
-						collectDocumentReferences(toolResult, referencedDocs);
-					}
-
-					messages.add(Json.stringify(toolMessage(callId, toolResult)));
+					messages.add(Json.stringify(toolMessage(callId, callTool(toolName, args, sources))));
 				}
 				continue;
 			}
@@ -200,7 +186,7 @@ public class OpenRouterAgent {
 			}
 			if ("stop".equals(finishReason) || finishReason == null) {
 				String answer = content != null ? content : "(no content in response)";
-				return appendReferences(answer, referencedDocs);
+				return appendReferences(answer, sources);
 			}
 
 			// The model stopped early, for example "length" (no tokens left) or
@@ -210,81 +196,50 @@ public class OpenRouterAgent {
 				return "Error: the model stopped (finish_reason=" + finishReason + ") with no answer";
 			}
 			return appendReferences(content + "\n\n(The model stopped early: finish_reason=" + finishReason + ")",
-				referencedDocs);
+				sources);
 		}
 
 		return "Error: maximum turns (" + MAX_TURNS + ") reached without a final answer";
 	}
 
-	private String executeTool(String toolName, Map<String, String> args) {
-		IMcpTool tool = registry.getTool(toolName);
-		if (tool == null) {
+	/**
+	 * Call the tool and add its sources to {@code sources}. Returns the text for the model. This
+	 * is also the text of a failed call or of an unknown tool, so that the model can try again.
+	 */
+	private String callTool(String toolName, Map<String, String> args, Set<String> sources) {
+		try {
+			ToolResult result = registry.callTool(toolName, args);
+			sources.addAll(result.getSources());
+			return result.getText();
+		} catch (UnknownToolException e) {
 			return "Error: unknown tool '" + toolName + "'";
 		}
-		try {
-			return tool.execute(args);
-		} catch (Exception e) {
-			LOG.error("Tool execution failed: {}", toolName, e);
-			return "Error executing tool '" + toolName + "': " + e.getMessage();
-		}
 	}
 
 	/**
-	 * Pull source document names out of a document_search result and add them to
-	 * {@code out} (deduped, insertion-ordered). The tool emits one citation line per
-	 * hit: {@code "[1] report.pdf (chunk 2)  (score 0.812)"}. We strip the
-	 * {@code "[n] "} prefix, then strip the trailing {@code "  (score …)"} and the
-	 * trailing {@code " (location)"} group, leaving the source filename.
-	 *
-	 * <p>Coupled to {@code DocumentSearchTool.execute}'s output format. The stripping
-	 * is deliberately tolerant (it removes trailing parenthesised groups rather than
-	 * matching "chunk"/"score" literals), so wording tweaks there won't break it. If
-	 * that citation line is ever redesigned, update this method.</p>
-	 */
-	private void collectDocumentReferences(String toolResult, Set<String> out) {
-		if (toolResult == null || toolResult.isEmpty()) {
-			return;
-		}
-		for (String line : toolResult.split("\n")) {
-			Matcher m = CITATION_LINE.matcher(line);
-			if (!m.matches()) {
-				continue;
-			}
-			String rest = m.group(1).trim();                 // "report.pdf (chunk 2)  (score 0.812)"
-			rest = rest.replaceFirst("\\s*\\([^()]*\\)\\s*$", ""); // drop "  (score 0.812)"
-			rest = rest.replaceFirst("\\s*\\([^()]*\\)\\s*$", ""); // drop " (chunk 2)"
-			String source = rest.trim();
-			if (!source.isEmpty()) {
-				out.add(source);
-			}
-		}
-	}
-
-	/**
-	 * Append a References footer to the answer. Lists the cited document names, or
+	 * Append a References footer to the answer. Lists the sources of the tool results, or
 	 * "none" when the answer used no documents. Added to the returned text only —
 	 * never to the conversation history.
 	 */
-	private String appendReferences(String answer, Set<String> docs) {
+	private String appendReferences(String answer, Set<String> sources) {
 		StringBuilder sb = new StringBuilder(answer == null ? "" : answer);
 		sb.append("\n\n---\n**References:** ");
-		if (docs.isEmpty()) {
+		if (sources.isEmpty()) {
 			sb.append("none");
 		} else {
 			sb.append("\n");
-			for (String doc : docs) {
-				sb.append("- ").append(doc).append("\n");
+			for (String source : sources) {
+				sb.append("- ").append(source).append("\n");
 			}
 		}
 		return sb.toString();
 	}
 
-	private String buildToolsJson() {
+	private String buildToolsJson(List<ToolInfo> tools) {
 		StringBuilder sb = new StringBuilder("[");
-		List<IMcpTool> tools = registry.getTools();
 		for (int i = 0; i < tools.size(); i++) {
 			if (i > 0) sb.append(",");
-			IMcpTool tool = tools.get(i);
+			ToolInfo tool = tools.get(i);
 			sb.append("{\"type\":\"function\",\"function\":{");
 			sb.append("\"name\":\"").append(Json.escape(tool.getName())).append("\",");
 			sb.append("\"description\":\"").append(Json.escape(tool.getDescription())).append("\",");
@@ -311,7 +266,7 @@ public class OpenRouterAgent {
 	}
 
 	/**
-	 * Extract tool-call arguments into a flat string map for {@link IMcpTool#execute},
+	 * Extract tool-call arguments into a flat string map for {@link IMcpToolRegistry#callTool},
 	 * handling both formats models emit: {@code "arguments":"{...}"} (a JSON string, the
 	 * OpenAI standard) and {@code "arguments":{...}} (a JSON object, which several
 	 * OpenRouter models produce). Scalars become their textual form; nested values are

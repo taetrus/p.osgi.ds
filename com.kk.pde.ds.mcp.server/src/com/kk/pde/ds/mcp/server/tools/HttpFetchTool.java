@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.kk.pde.ds.mcp.api.IMcpTool;
+import com.kk.pde.ds.mcp.api.ToolResult;
 
 @Component(service = IMcpTool.class)
 public class HttpFetchTool implements IMcpTool {
@@ -41,18 +42,19 @@ public class HttpFetchTool implements IMcpTool {
 	}
 
 	@Override
-	public String execute(Map<String, String> arguments) {
+	public ToolResult execute(Map<String, String> arguments) {
 		String urlStr = arguments.get("url");
 		if (urlStr == null || urlStr.isEmpty()) {
-			return "Error: url is required";
+			return ToolResult.failure("Error: url is required");
 		}
 
 		// Security: only allow HTTP(S)
 		if (!urlStr.toLowerCase().startsWith("http://") && !urlStr.toLowerCase().startsWith("https://")) {
-			return "Error: only http:// and https:// URLs are allowed";
+			return ToolResult.failure("Error: only http:// and https:// URLs are allowed");
 		}
 
 		HttpURLConnection conn = null;
+		int status = 0; // 0: no answer yet
 		try {
 			URL url = new URL(urlStr);
 			conn = (HttpURLConnection) url.openConnection();
@@ -64,17 +66,17 @@ public class HttpFetchTool implements IMcpTool {
 			conn.setReadTimeout(5000);
 			conn.setRequestProperty("User-Agent", "OSGi-MCP-HttpFetch/1.0");
 
-			int status = conn.getResponseCode();
+			status = conn.getResponseCode();
 			if (status >= 300 && status < 400) {
 				String location = conn.getHeaderField("Location");
-				return "HTTP " + status + " (redirect not followed)"
-					+ (location != null ? "\nLocation: " + location : "");
+				return ToolResult.ok("HTTP " + status + " (redirect not followed)"
+					+ (location != null ? "\nLocation: " + location : ""));
 			}
 			java.io.InputStream stream = (status >= 200 && status < 300)
 				? conn.getInputStream() : conn.getErrorStream();
 			if (stream == null) {
 				// Error response with no body — getErrorStream() is null here; avoid NPE.
-				return "HTTP " + status + " (no body)";
+				return ToolResult.ok("HTTP " + status + " (no body)");
 			}
 			BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"));
 
@@ -90,10 +92,14 @@ public class HttpFetchTool implements IMcpTool {
 			reader.close();
 
 			String truncated = totalRead >= MAX_RESPONSE_CHARS ? " (truncated at 4KB)" : "";
-			return "HTTP " + status + truncated + ":\n" + sb.toString();
+			return ToolResult.ok("HTTP " + status + truncated + ":\n" + sb.toString());
 
 		} catch (IOException e) {
-			return "Error fetching " + urlStr + ": " + e.getMessage();
+			if (status > 0) {
+				// The server answered, so this is not a failure. Only the body is not complete.
+				return ToolResult.ok("HTTP " + status + " (body not complete: " + e.getMessage() + ")");
+			}
+			return ToolResult.failure("Error fetching " + urlStr + ": " + e.getMessage());
 		} finally {
 			if (conn != null) conn.disconnect();
 		}

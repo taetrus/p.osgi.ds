@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 
 import com.kk.pde.ds.api.IGreet;
 import com.kk.pde.ds.mcp.api.IMcpTool;
+import com.kk.pde.ds.mcp.api.ToolResult;
 
 /**
  * MCP tool that invokes the OSGi IGreet service.
@@ -48,12 +49,12 @@ public class GreetTool implements IMcpTool {
 	}
 
 	@Override
-	public String execute(Map<String, String> arguments) {
+	public ToolResult execute(Map<String, String> arguments) {
 		greetService.greet();
 		String name = arguments.get("name");
 		if (name != null && !name.isEmpty()) {
-			return "Hello, " + name + "!";
+			return ToolResult.ok("Hello, " + name + "!");
 		}
-		return "Hello from OSGi MCP!";
+		return ToolResult.ok("Hello from OSGi MCP!");
 	}
 }

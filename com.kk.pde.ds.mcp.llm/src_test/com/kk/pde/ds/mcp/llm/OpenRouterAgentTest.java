@@ -6,25 +6,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.kk.pde.ds.mcp.api.IMcpTool;
 import com.kk.pde.ds.mcp.api.IMcpToolRegistry;
+import com.kk.pde.ds.mcp.api.ToolInfo;
+import com.kk.pde.ds.mcp.api.ToolResult;
+import com.kk.pde.ds.mcp.api.UnknownToolException;
 
 /**
  * Tier-1 tests of the agent loop in {@link OpenRouterAgent}, with no network.
  *
  * <p>The seam: {@code post(...)} is package-private, so this test subclasses the agent and
  * answers each request from a queue of canned chat-completions responses. A small fake
- * registry stands in for the OSGi service. This is the cheapest way to test a loop that
- * normally talks to a remote model: script the remote side, then assert on what the loop
- * returned and on which tools it ran.</p>
+ * registry stands in for the OSGi service and gives a fixed tool result for each name. This is
+ * the cheapest way to test a loop that normally talks to a remote model: script the remote
+ * side, then assert on what the loop returned and on which tools it ran.</p>
  */
 class OpenRouterAgentTest {
 
@@ -40,45 +43,37 @@ class OpenRouterAgentTest {
         }
     }
 
-    /** A tool that records each call and answers with a fixed text. */
-    static class RecordingTool implements IMcpTool {
-        final String name;
-        final String answer;
+    /** A registry that answers each tool name with a fixed result, and records each call. */
+    static class FakeRegistry implements IMcpToolRegistry {
+        final Map<String, ToolResult> results = new LinkedHashMap<>();
         final List<Map<String, String>> calls = new ArrayList<>();
 
-        RecordingTool(String name, String answer) {
-            this.name = name;
-            this.answer = answer;
+        @Override public List<ToolInfo> listTools() {
+            List<ToolInfo> infos = new ArrayList<>();
+            for (String name : results.keySet()) {
+                infos.add(new ToolInfo(name, "test tool", "{\"type\":\"object\"}"));
+            }
+            return infos;
         }
 
-        @Override public String getName() { return name; }
-        @Override public String getDescription() { return "test tool"; }
-        @Override public String getInputSchema() { return "{\"type\":\"object\"}"; }
-        @Override public String execute(Map<String, String> arguments) {
+        @Override public ToolResult callTool(String name, Map<String, String> arguments) throws UnknownToolException {
             calls.add(arguments);
-            return answer;
+            if (!results.containsKey(name)) {
+                throw new UnknownToolException(name);
+            }
+            return results.get(name);
         }
     }
 
     private ScriptedAgent agent;
-    private RecordingTool echo;
-    private RecordingTool search;
+    private FakeRegistry registry;
 
     @BeforeEach
     void setUp() {
         agent = new ScriptedAgent();
-        echo = new RecordingTool("echo", "echoed");
-        search = new RecordingTool("document_search", "Found 1 relevant passage(s):\n\n[1] report.pdf (chunk 2)  (score 0.812)\ntext");
-        final List<IMcpTool> tools = Arrays.<IMcpTool>asList(echo, search);
-        agent.setRegistry(new IMcpToolRegistry() {
-            @Override public List<IMcpTool> getTools() { return tools; }
-            @Override public IMcpTool getTool(String name) {
-                for (IMcpTool t : tools) {
-                    if (t.getName().equals(name)) return t;
-                }
-                return null;
-            }
-        });
+        registry = new FakeRegistry();
+        registry.results.put("echo", ToolResult.ok("echoed"));
+        agent.setRegistry(registry);
     }
 
     private static String answer(String finishReason, String content) {
@@ -112,20 +107,63 @@ class OpenRouterAgentTest {
 
         String result = chat("use echo");
 
-        assertEquals(1, echo.calls.size());
-        assertEquals("x", echo.calls.get(0).get("message"));
+        assertEquals(1, registry.calls.size());
+        assertEquals("x", registry.calls.get(0).get("message"));
         assertTrue(result.startsWith("done"), result);
         assertTrue(agent.requests.get(1).contains("echoed"), "the tool result goes back to the model");
     }
 
+    /** The model reads the cause, corrects the arguments and tries again in the same answer. */
     @Test
-    void listsTheDocumentsThatDocumentSearchReturned() {
+    void givesTheModelTheTextOfAFailedToolCall() {
+        registry.results.put("calculator", ToolResult.failure("Error: division by zero"));
+        agent.responses.add(toolCall("tool_calls", "calculator", "{}"));
+        agent.responses.add(answer("stop", "You cannot divide by zero."));
+
+        String result = chat("1 / 0?");
+
+        assertTrue(agent.requests.get(1).contains("\"content\":\"Error: division by zero\""), agent.requests.get(1));
+        assertTrue(result.startsWith("You cannot divide by zero."), result);
+    }
+
+    @Test
+    void givesTheModelATextForAnUnknownTool() {
+        agent.responses.add(toolCall("tool_calls", "nope", "{}"));
+        agent.responses.add(answer("stop", "done"));
+
+        String result = chat("use nope");
+
+        assertTrue(agent.requests.get(1).contains("Error: unknown tool 'nope'"), agent.requests.get(1));
+        assertTrue(result.startsWith("done"), result);
+    }
+
+    @Test
+    void listsTheSourcesOfTheToolResult() {
+        registry.results.put("document_search",
+            ToolResult.ok("[1] report.pdf (chunk 2)  (score 0.812)\ntext", Collections.singletonList("report.pdf")));
         agent.responses.add(toolCall("tool_calls", "document_search", "{\\\"query\\\":\\\"q\\\"}"));
         agent.responses.add(answer("stop", "From the report."));
 
         String result = chat("what does the report say?");
 
         assertTrue(result.contains("**References:** \n- report.pdf"), result);
+    }
+
+    /**
+     * A passage can contain its own bibliography. Before the change, the agent read the text of
+     * the tool line by line, and "Smith, J. A study of caching." became a source of the answer.
+     */
+    @Test
+    void aLineThatLooksLikeACitationIsNotASource() {
+        registry.results.put("document_search",
+            ToolResult.ok("Found 1 relevant passage(s):\n\n[1] report.pdf (chunk 2)  (score 0.812)\n"
+                + "References\n[3] Smith, J. A study of caching.", Collections.singletonList("report.pdf")));
+        agent.responses.add(toolCall("tool_calls", "document_search", "{\\\"query\\\":\\\"q\\\"}"));
+        agent.responses.add(answer("stop", "From the report."));
+
+        String result = chat("what does the report say?");
+
+        assertTrue(result.endsWith("**References:** \n- report.pdf\n"), result);
     }
 
     /** Some providers send tool calls with finish_reason "stop". The calls must still run. */
@@ -136,7 +174,7 @@ class OpenRouterAgentTest {
 
         String result = chat("use echo");
 
-        assertEquals(1, echo.calls.size());
+        assertEquals(1, registry.calls.size());
         assertTrue(result.startsWith("done"), result);
     }
 
@@ -171,7 +209,7 @@ class OpenRouterAgentTest {
 
         String result = chat("loop forever");
 
-        assertEquals(10, echo.calls.size());
+        assertEquals(10, registry.calls.size());
         assertTrue(result.contains("maximum turns (10)"), result);
     }
 

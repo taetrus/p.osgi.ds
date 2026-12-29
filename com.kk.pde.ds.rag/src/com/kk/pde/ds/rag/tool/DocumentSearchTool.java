@@ -1,8 +1,10 @@
 package com.kk.pde.ds.rag.tool;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
@@ -11,13 +13,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.kk.pde.ds.mcp.api.IMcpTool;
+import com.kk.pde.ds.mcp.api.ToolResult;
 import com.kk.pde.ds.rag.api.DocumentIngestionService;
 import com.kk.pde.ds.rag.api.ScoredChunk;
 
 /**
  * Retrieval-as-a-tool: the LLM calls {@code document_search} when it decides it
  * needs grounding from the ingested documents. Returns the top matching chunks
- * with a source citation each, so the model can attribute its answer.
+ * with a source citation each, so the model can attribute its answer. The tool result
+ * also has the names of these documents as its sources.
  *
  * <p>Registering as a plain {@code IMcpTool} {@code @Component} is all that's
  * needed — {@code McpToolRegistry} collects it dynamically and {@code OpenRouterAgent}
@@ -64,32 +68,34 @@ public class DocumentSearchTool implements IMcpTool {
 	}
 
 	@Override
-	public String execute(Map<String, String> arguments) {
+	public ToolResult execute(Map<String, String> arguments) {
 		String query = arguments.get("query");
 		if (query == null || query.trim().isEmpty()) {
-			return "Error: 'query' is required";
+			return ToolResult.failure("Error: 'query' is required");
 		}
 		if (ingestion.chunkCount() == 0) {
-			return "The document knowledge base is empty. Ingest documents first "
-				+ "(set -Drag.docs.dir at startup, or use the ingest_documents tool).";
+			return ToolResult.ok("The document knowledge base is empty. Ingest documents first "
+				+ "(set -Drag.docs.dir at startup, or use the ingest_documents tool).");
 		}
 
 		int topK = parseTopK(arguments.get("top_k"));
 		List<ScoredChunk> hits = ingestion.search(query, topK);
 		if (hits.isEmpty()) {
-			return "No relevant passages found for: " + query;
+			return ToolResult.ok("No relevant passages found for: " + query);
 		}
 
 		StringBuilder sb = new StringBuilder();
+		Set<String> sources = new LinkedHashSet<String>();
 		sb.append("Found ").append(hits.size()).append(" relevant passage(s):\n\n");
 		int n = 1;
 		for (ScoredChunk hit : hits) {
+			sources.add(hit.getChunk().getSource());
 			sb.append("[").append(n++).append("] ")
 				.append(hit.getChunk().getCitation())
 				.append("  (score ").append(String.format(Locale.ROOT, "%.3f", hit.getScore())).append(")\n");
 			sb.append(truncate(hit.getChunk().getText())).append("\n\n");
 		}
-		return sb.toString().trim();
+		return ToolResult.ok(sb.toString().trim(), sources);
 	}
 
 	private int parseTopK(String raw) {

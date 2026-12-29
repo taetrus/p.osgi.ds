@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.kk.pde.ds.mcp.api.IMcpTool;
+import com.kk.pde.ds.mcp.api.ToolResult;
 import com.kk.pde.ds.rag.api.DocumentIngestionService;
 import com.kk.pde.ds.rag.api.IngestResult;
 
@@ -53,18 +54,17 @@ public class IngestDocumentsTool implements IMcpTool {
 	}
 
 	@Override
-	public String execute(Map<String, String> arguments) {
+	public ToolResult execute(Map<String, String> arguments) {
 		String path = arguments.get("path");
 		if (path == null || path.trim().isEmpty()) {
-			return "Error: 'path' is required";
+			return ToolResult.failure("Error: 'path' is required");
 		}
-		LOG.info("Ingest request for path: {}", path);
 		IngestResult result = ingestion.ingestPath(path);
 		StringBuilder sb = new StringBuilder(result.toString());
 		if (result.getDetail() != null && !result.getDetail().isEmpty()) {
 			sb.append('\n').append(result.getDetail());
 		}
 		sb.append("\nKnowledge base now holds ").append(ingestion.chunkCount()).append(" chunk(s).");
-		return sb.toString();
+		return result.isFailure() ? ToolResult.failure(sb.toString()) : ToolResult.ok(sb.toString());
 	}
 }

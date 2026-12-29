@@ -17,7 +17,7 @@ these formats:
 - image files `.png`, `.jpg`, `.jpeg`, `.bmp`, `.tif`, `.tiff`, and `.gif`, through OCR
 
 When you ask a question, the chatbot finds the relevant passages and answers from
-them. The answer includes a citation.
+them. The answer includes a citation, and a **References** footer lists the source documents.
 
 ## Search as a tool
 
