@@ -121,7 +121,8 @@ These calls are failures:
 
 - An argument is missing or invalid.
 - `calculator` divides by zero.
-- `http_fetch` gets no answer, for example because the connection is refused.
+- `http_fetch` gets no answer, for example because the connection is refused, or because the server does not
+  use HTTP.
 - `document_search` cannot embed the query, because the request to the model endpoint fails.
 - `ingest_documents` gets a path that does not exist, or each file that it tries fails.
 - The tool throws an exception. The text is then `Error: <message>`.

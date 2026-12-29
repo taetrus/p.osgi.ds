@@ -64,6 +64,8 @@ class HttpFetchToolTest {
                 return "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nhello\r\n";
             case "/silent":
                 return "";
+            case "/no-http":
+                return "SSH-2.0-OpenSSH_9.9\r\n";
             default:
                 return "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello";
         }
@@ -127,6 +129,15 @@ class HttpFetchToolTest {
         assertTrue(silent.isFailure(), silent.getText());
         assertTrue(refused.isFailure(), refused.getText());
         assertTrue(refused.getText().startsWith("Error fetching " + page + ": "), refused.getText());
+    }
+
+    /** For example the port of an SSH server. The JDK then gives the status -1 and no exception. */
+    @Test
+    void aServerThatDoesNotUseHttpIsAFailure() {
+        ToolResult result = fetch(url("/no-http"));
+
+        assertEquals("Error fetching " + url("/no-http") + ": the server does not use HTTP", result.getText());
+        assertTrue(result.isFailure());
     }
 
     @Test
