@@ -248,7 +248,7 @@ class ChatConfigTest {
 		assertEquals("vendor/saved", config.readSaved().getModel());
 		assertEquals("vendor/saved", SavedSettings.read(settingsFile()).getModel());
 		assertTrue(failure.getMessage().startsWith("Not saved, and the earlier settings stay in use: "
-			+ settingsFile().getAbsolutePath()), failure.getMessage());
+			+ "Cannot write the settings file " + settingsFile().getAbsolutePath()), failure.getMessage());
 		assertFalse(failure.getMessage().contains("sk-typed"), "the window and the log show this text");
 	}
 

@@ -2,10 +2,18 @@ package com.kk.pde.ds.openrouter;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileStore;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Properties;
 
 import org.slf4j.Logger;
@@ -63,7 +71,7 @@ public final class SavedSettings {
 
 	/**
 	 * Write the settings to the file, as plain text. Other entries of the file stay. Thus a file that is not
-	 * readable is a failure, and it does not change.
+	 * readable is a failure. After a failure, the file is the same as before.
 	 */
 	public void write(File file) throws IOException {
 		synchronized (SavedSettings.class) {
@@ -76,12 +84,58 @@ public final class SavedSettings {
 		properties.setProperty(KEY_API_KEY, apiKey);
 		properties.setProperty(KEY_MODEL, model);
 		properties.setProperty(KEY_BASE_URL, baseUrl);
-		File folder = file.getParentFile();
-		if (folder != null) {
-			folder.mkdirs();
+		try {
+			replace(file, properties);
+		} catch (IOException e) {
+			throw new IOException("Cannot write the settings file " + file.getAbsolutePath() + ": " + e, e);
 		}
-		try (OutputStream out = new FileOutputStream(file)) {
-			properties.store(out, "OSGi Chatbot Settings");
+	}
+
+	/** Write a new file next to the old one, and then put it in its place. So the old file is never incomplete. */
+	private static void replace(File file, Properties properties) throws IOException {
+		Path path = file.toPath();
+		if (file.exists()) {
+			if (!file.canWrite()) {
+				throw new AccessDeniedException(path.toString(), null, "the file is read-only");
+			}
+			path = path.toRealPath(); // a symbolic link stays, and its target gets the settings
+		} else if (path.getParent() != null) {
+			Files.createDirectories(path.getParent());
+		}
+		Path newFile = path.resolveSibling(path.getFileName() + ".tmp");
+		Files.deleteIfExists(newFile); // the product can stop during a write
+		try {
+			createWithPermissionsOf(path, newFile);
+			try (OutputStream out = Files.newOutputStream(newFile)) {
+				properties.store(out, "OSGi Chatbot Settings");
+			}
+			try {
+				Files.move(newFile, path, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(newFile, path, StandardCopyOption.REPLACE_EXISTING);
+			}
+		} finally {
+			Files.deleteIfExists(newFile);
+		}
+	}
+
+	/**
+	 * Make the empty new file. It can get the API key, so it must not have more permissions than the old file.
+	 * If there is no old file, it has the permissions of a temporary file: on macOS, only the owner can read it.
+	 */
+	private static void createWithPermissionsOf(Path oldFile, Path newFile) throws IOException {
+		FileStore store = Files.getFileStore(newFile.toAbsolutePath().getParent());
+		if (store.supportsFileAttributeView(PosixFileAttributeView.class)) {
+			Files.createFile(newFile, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+			if (Files.exists(oldFile)) {
+				Files.setPosixFilePermissions(newFile, Files.getPosixFilePermissions(oldFile));
+			}
+		} else {
+			Files.createFile(newFile);
+			if (Files.exists(oldFile) && store.supportsFileAttributeView(AclFileAttributeView.class)) {
+				Files.getFileAttributeView(newFile, AclFileAttributeView.class)
+					.setAcl(Files.getFileAttributeView(oldFile, AclFileAttributeView.class).getAcl());
+			}
 		}
 	}
 
