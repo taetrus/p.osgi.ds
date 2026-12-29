@@ -44,7 +44,7 @@ apply to them. Before you commit a doc change, run
 | `docs/declarative-services.md` | DS components, hand-written `OSGI-INF` XML, binding flow |
 | `docs/rest-api.md` | REST endpoints, limits and errors |
 | `docs/webconsole-and-health-checks.md` | Felix WebConsole and health checks |
-| `docs/webconsole-terminal.md` | The Terminal page of the WebConsole: console output, Gogo commands, properties, limits, tests of the line editor, manual test procedure |
+| `docs/webconsole-terminal.md` | The Terminal page of the WebConsole: console output, Gogo commands, properties, limits, themes and fonts, tests, manual test procedure |
 | `docs/mcp-server.md` | MCP server, the 9 tools, MCP client, how to add a tool |
 | `docs/llm-and-chatbot.md` | LLM agent loop, `/llm/chat`, chatbot UI and its configuration |
 | `docs/ecf-remote-services.md` | Narrative "how and why" of the ECF remote services, with the bugs and the lessons |
@@ -113,7 +113,7 @@ The list of test classes is in `docs/testing.md` (D.1).
 ./mvnw test   -pl com.kk.pde.ds.target,com.kk.pde.ds.api,com.kk.pde.ds.imp -Dtest=GreetHealthCheckTest
 ./mvnw verify -pl com.kk.pde.ds.target,com.kk.pde.ds.api,com.kk.pde.ds.imp -Dit.test=GreetServiceIT
 
-# Line editor of the Terminal page (JavaScript, Node 22, no packages). The Maven build does not run it.
+# Line editor and settings rules of the Terminal page (JavaScript, Node 22, no packages). The Maven build does not run it.
 node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
 ```
 
@@ -148,7 +148,7 @@ Full detail: `docs/testing.md`. To apply the layout to a different project: `doc
   rule on `main` requires the 4 CI jobs (`build`, `docs`, `pde2tycho-windows`, `windows-docs`) to pass before a merge.
   The rule needs no review, blocks force pushes and deletion of `main`, and also applies to admins.
 - CI (`.github/workflows/build.yml`, Temurin 21) runs only for a pull request to `main` and a push to `main`.
-  Jobs: `build` (on macOS: full build, pde2tycho tests, `run_sh_test.sh`, Node tests of the terminal line editor), `docs` (on Linux: `check-docs.sh`), `pde2tycho-windows`,
+  Jobs: `build` (on macOS: full build, pde2tycho tests, `run_sh_test.sh`, Node tests of the terminal page script), `docs` (on Linux: `check-docs.sh`), `pde2tycho-windows`,
   and `windows-docs` (4 parallel phases run the Windows commands of the docs through `.github/verify-windows/verify.ps1`).
   When you add a Windows check, change `expected` of its phase in the workflow. Details: `docs/build.md` (Continuous integration).
 - A change of the base branch of a pull request does not start CI. Push a commit (for example a merge of `main`).
