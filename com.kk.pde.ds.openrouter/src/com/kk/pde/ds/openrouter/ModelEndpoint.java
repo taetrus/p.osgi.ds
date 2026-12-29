@@ -50,6 +50,7 @@ public final class ModelEndpoint {
 
 	/** A proxy can answer with a full HTML page. The start of it is sufficient as a cause. */
 	private static final int MAX_ERROR_CHARS = 1000;
+	private static final int MIN_KEY_CHARS = 8;
 
 	private final String apiKey;
 	private final String apiKeySource;
@@ -173,7 +174,7 @@ public final class ModelEndpoint {
 	}
 
 	/** The JSON of the answer. A failure if the status, the text or an {@code error} field shows an error. */
-	private static Object parse(int status, String text) throws ModelEndpointException {
+	private Object parse(int status, String text) throws ModelEndpointException {
 		Object answer = null;
 		boolean isJson = true;
 		try {
@@ -190,7 +191,7 @@ public final class ModelEndpoint {
 			cause += " with no text";
 		} else {
 			cause += (!isSuccess(status) ? "" : isJson ? " with an error" : " with no JSON")
-				+ ": " + shorten(error != null ? error : text);
+				+ ": " + shorten(hideKey(error != null ? error : text));
 		}
 		throw failure(Reason.HTTP_STATUS, status, cause);
 	}
@@ -208,6 +209,11 @@ public final class ModelEndpoint {
 		String detail = Json.getString(Json.get(error, "metadata"), "raw");
 		return (message != null ? message : Json.stringify(error))
 			+ (detail != null && !detail.isEmpty() ? " (" + detail + ")" : "");
+	}
+
+	/** Some servers repeat the key that they refuse. A shorter value is a false key for a local server. */
+	private String hideKey(String text) {
+		return apiKey.length() < MIN_KEY_CHARS ? text : text.replace(apiKey, "***");
 	}
 
 	/** The start of the text, on one line. */

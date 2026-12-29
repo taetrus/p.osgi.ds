@@ -210,6 +210,26 @@ class ModelEndpointTest {
 		assertTrue(server.requests().isEmpty(), "no request goes out");
 	}
 
+	/** Some servers repeat the refused key. {@code /llm/chat} shows the text to each client. */
+	@Test
+	void aKeyInTheTextOfTheEndpointIsHidden() {
+		server.answerRaw(LocalModelEndpoint.http(401, "{\"error\":{\"message\":\"Incorrect key: sk-1234567890.\"}}"));
+
+		ModelEndpointException failure = assertThrows(ModelEndpointException.class, () -> chat(endpoint("sk-1234567890")));
+
+		assertEquals("the model endpoint gave HTTP 401: Incorrect key: ***.", failure.getMessage());
+	}
+
+	/** A person gives a word such as "test" to a local server that ignores the key. The text must stay readable. */
+	@Test
+	void aShortFalseKeyDoesNotChangeTheText() {
+		server.answerRaw(LocalModelEndpoint.http(404, "the latest model is not loaded"));
+
+		ModelEndpointException failure = assertThrows(ModelEndpointException.class, () -> chat(endpoint("test")));
+
+		assertEquals("the model endpoint gave HTTP 404: the latest model is not loaded", failure.getMessage());
+	}
+
 	@ParameterizedTest
 	@ValueSource(strings = { "localhost:1234/v1", "no address", "file:///tmp" })
 	void anAddressThatIsNotAnHttpAddressIsAFailure(String baseUrl) {

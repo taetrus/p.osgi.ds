@@ -3,7 +3,7 @@ package com.kk.pde.ds.openrouter;
 /**
  * A request to the model endpoint that gave no usable answer. {@link #getMessage()} is a text for the
  * user, on one line. It starts with a lowercase letter, so that a caller can put its own words before
- * it. It never contains the API key.
+ * it. It does not contain the API key.
  */
 public final class ModelEndpointException extends Exception {
 
