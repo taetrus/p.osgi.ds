@@ -67,29 +67,39 @@ public final class ModelEndpoint {
 
 	/** For the tests: Java cannot set an environment variable of its own process. */
 	ModelEndpoint(SavedSettings saved, Map<String, String> environment) {
-		String[] key = firstValue(saved.getApiKey(), "openrouter.api.key", "OPENROUTER_API_KEY", environment, "");
-		apiKey = key[0];
-		apiKeySource = key[1];
-		model = firstValue(saved.getModel(), "openrouter.model", "OPENROUTER_MODEL", environment, DEFAULT_MODEL)[0];
+		Setting key = firstValue(saved.getApiKey(), "openrouter.api.key", "OPENROUTER_API_KEY", environment, "");
+		apiKey = key.value;
+		apiKeySource = key.source;
+		model = firstValue(saved.getModel(), "openrouter.model", "OPENROUTER_MODEL", environment, DEFAULT_MODEL).value;
 		baseUrl = firstValue(saved.getBaseUrl(), "openrouter.base.url", "OPENROUTER_BASE_URL", environment,
-			DEFAULT_BASE_URL)[0].replaceAll("/+$", "");
+			DEFAULT_BASE_URL).value.replaceAll("/+$", "");
 	}
 
-	/** The first value that is not empty, and the name of its source. The default has the source "". */
-	private static String[] firstValue(String saved, String property, String variable,
+	/** A value without the space around it, and the name of its source. */
+	private static final class Setting {
+		final String value;
+		final String source;
+
+		Setting(String value, String source) {
+			this.value = value == null ? "" : value.trim();
+			this.source = source;
+		}
+	}
+
+	/** The first value that is not empty. The default has the source "". */
+	private static Setting firstValue(String saved, String property, String variable,
 			Map<String, String> environment, String defaultValue) {
-		String[][] sources = {
-			{ saved, "saved setting" },
-			{ System.getProperty(property), "-D" + property },
-			{ environment.get(variable), variable },
+		Setting[] settings = {
+			new Setting(saved, "saved setting"),
+			new Setting(System.getProperty(property), "-D" + property),
+			new Setting(environment.get(variable), variable),
 		};
-		for (String[] source : sources) {
-			String value = source[0] == null ? "" : source[0].trim();
-			if (!value.isEmpty()) {
-				return new String[] { value, source[1] };
+		for (Setting setting : settings) {
+			if (!setting.value.isEmpty()) {
+				return setting;
 			}
 		}
-		return new String[] { defaultValue, "" };
+		return new Setting(defaultValue, "");
 	}
 
 	/** The model of the chat. A model that the caller has for this request or session has priority over it. */
