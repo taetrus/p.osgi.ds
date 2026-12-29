@@ -377,7 +377,6 @@
             } catch (e) {
                 // No storage: the settings last for this page only.
             }
-            return true;
         }
 
         return {
@@ -392,7 +391,8 @@
                     return false;
                 }
                 theme = next;
-                return save();
+                save();
+                return true;
             },
             setFont: function (name) {
                 var next = named(FONTS, name);
@@ -400,14 +400,16 @@
                     return false;
                 }
                 font = next;
-                return save();
+                save();
+                return true;
             },
             resize: function (step) {
                 if (!validSize(fontSize + step)) {
                     return false;
                 }
                 fontSize += step;
-                return save();
+                save();
+                return true;
             }
         };
     }
