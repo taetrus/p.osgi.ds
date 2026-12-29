@@ -2,6 +2,7 @@ package com.kk.pde.ds.openrouter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -67,6 +68,17 @@ class SavedSettingsTest {
 		writeText("api.key=sk-1\nnote=C:\\users\\me\n");
 
 		assertSettings("", "", "", SavedSettings.read(file));
+	}
+
+	/** A write keeps the other lines, so it must read the file first. If that fails, the user must not lose the lines. */
+	@Test
+	void aWriteDoesNotReplaceAFileThatIsNotReadable() throws IOException {
+		writeText("api.key=sk-1\nnote=C:\\users\\me\n");
+
+		assertThrows(IOException.class, () -> new SavedSettings("", "new", "").write(file));
+
+		assertEquals("api.key=sk-1\nnote=C:\\users\\me\n",
+			new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1));
 	}
 
 	@Test
