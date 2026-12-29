@@ -14,8 +14,7 @@ import com.kk.pde.ds.mcp.llm.TurnResult;
 
 /**
  * DS component of the chat window. It has the one {@link Conversation} of the window and its settings.
- * Settings are loaded from and persisted to {@code settings/chatbot.properties}
- * via {@link ChatConfig}.
+ * {@link ChatConfig} has the settings.
  *
  * Registered as a service so other bundles (e.g. App) can inject it.
  */
@@ -55,9 +54,9 @@ public class ChatService {
 	public TurnResult send(String userMessage) {
 		LOG.info("Sending chat message: {}", userMessage);
 
-		// Give the endpoint with each call. /llm/chat uses the same agent, but it reads the settings
-		// file, so a model that the user only picked in the window does not change its requests.
-		TurnResult result = conversation.send(userMessage, getModel(), config.getEndpoint());
+		// The endpoint has the session model. /llm/chat uses the same agent, but it reads the settings
+		// file, so a session model does not change its requests.
+		TurnResult result = conversation.send(userMessage, null, config.getEndpoint());
 
 		LOG.info("Chat {}: {}", result.isFailure() ? "failure" : "answer", result.getText());
 		return result;
@@ -69,32 +68,9 @@ public class ChatService {
 		LOG.info("Conversation cleared");
 	}
 
-	/** Set the model ID and persist to config. */
-	public void setModel(String model) {
-		config.setModel(model);
-		LOG.info("Chat model set to: {}", model);
-	}
-
-	/** Get the current model ID. */
-	public String getModel() {
-		return config.getModel();
-	}
-
-	/** Set the API base URL and persist to config. */
-	public void setBaseUrl(String baseUrl) {
-		config.setBaseUrl(baseUrl);
-		LOG.info("Chat base URL set to: {}", baseUrl);
-	}
-
 	/** Get the API base URL. */
 	public String getBaseUrl() {
 		return config.getBaseUrl();
-	}
-
-	/** Set an API key and persist to config. */
-	public void setApiKey(String apiKey) {
-		config.setApiKey(apiKey);
-		LOG.info("Chat API key set");
 	}
 
 	/**

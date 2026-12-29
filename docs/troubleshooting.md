@@ -25,6 +25,7 @@ This document lists known problems with the build and the running product. Each 
 - [LLM and chatbot problems](#llm-and-chatbot-problems)
   - [`/llm/chat` gives HTTP 502 or 503](#llmchat-gives-http-502-or-503)
   - [`No endpoints found for <model>`](#no-endpoints-found-for-model)
+  - [`Not saved, and the earlier settings stay in use`](#not-saved-and-the-earlier-settings-stay-in-use)
   - [`Provider returned error`](#provider-returned-error)
 - [Problems in other documents](#problems-in-other-documents)
 - [Related documents](#related-documents)
@@ -303,7 +304,18 @@ For the statuses 400, 405, 413 and 500, see [Errors of /llm/chat](llm-and-chatbo
 - In the chatbot, click **Settings** and set the model.
 - For `/llm/chat`, send the key `model` in the request.
 
-The chatbot and `/llm/chat` read the model in this order: `settings/chatbot.properties`, `-Dopenrouter.model`, `OPENROUTER_MODEL`, then the default. A model in `settings/chatbot.properties` thus overrides the other values. To use the `-D` value, clear the model in the Settings dialog or in that file.
+The chatbot and `/llm/chat` read the model in this order: `settings/chatbot.properties`, `-Dopenrouter.model`, `OPENROUTER_MODEL`, then the default. A model in `settings/chatbot.properties` thus overrides the other values. To use the `-D` value, clear the model in the Settings dialog and click **Save**. In the chatbot, a model that you select in the list has priority over all of them until you save or close the window. See [Session model and saved model](llm-and-chatbot.md#session-model-and-saved-model).
+
+### `Not saved, and the earlier settings stay in use`
+
+**Symptom:** after **Save** or **Set Default**, the chatbot shows `Not saved, and the earlier settings stay in use: <cause>`.
+
+**Cause:** the write to `settings/chatbot.properties` failed. The cause contains the full path of the file.
+
+- `(Permission denied)`: you do not have the permission to write the file.
+- `Cannot read the settings file ...: Malformed \uxxxx encoding.`: a line of the file has `\u` with no 4 hexadecimal digits after it. An example is a Windows path such as `C:\users`. The chatbot does not replace such a file, because your other lines would be gone.
+
+**Fix:** change the permissions, or change the line in the file. Write `/` or `\\` in a Windows path. Then save again. To use a different model with no write, select it in the list: it applies to this run only.
 
 ### `Provider returned error`
 

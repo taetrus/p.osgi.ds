@@ -50,12 +50,21 @@ public final class SavedSettings {
 
 	/** The settings in the file. {@link #NONE} if there is no file, or if it is not readable. */
 	public static synchronized SavedSettings read(File file) {
-		Properties properties = load(file);
+		Properties properties;
+		try {
+			properties = load(file);
+		} catch (IOException e) {
+			LOG.warn("{}", e.getMessage());
+			return NONE;
+		}
 		return new SavedSettings(properties.getProperty(KEY_API_KEY), properties.getProperty(KEY_MODEL),
 			properties.getProperty(KEY_BASE_URL));
 	}
 
-	/** Write the settings to the file, as plain text. Other entries of the file stay. */
+	/**
+	 * Write the settings to the file, as plain text. Other entries of the file stay. Thus a file that is not
+	 * readable is a failure, and it does not change.
+	 */
 	public void write(File file) throws IOException {
 		synchronized (SavedSettings.class) {
 			store(file);
@@ -76,19 +85,18 @@ public final class SavedSettings {
 		}
 	}
 
-	private static Properties load(File file) {
-		if (!file.exists()) {
-			return new Properties();
-		}
+	/** The entries of the file. None if there is no file. */
+	private static Properties load(File file) throws IOException {
 		Properties properties = new Properties();
-		try (InputStream in = new FileInputStream(file)) {
-			properties.load(in);
-			return properties;
-		} catch (IOException | IllegalArgumentException e) {
-			// IllegalArgumentException: an incorrect Unicode escape, for example in a Windows path.
-			LOG.warn("Cannot read the settings file {}: {}", file.getAbsolutePath(), e.getMessage());
-			return new Properties();
+		if (file.exists()) {
+			try (InputStream in = new FileInputStream(file)) {
+				properties.load(in);
+			} catch (IOException | IllegalArgumentException e) {
+				// IllegalArgumentException: an incorrect Unicode escape, for example in a Windows path.
+				throw new IOException("Cannot read the settings file " + file.getAbsolutePath() + ": " + e.getMessage(), e);
+			}
 		}
+		return properties;
 	}
 
 	public String getApiKey() {

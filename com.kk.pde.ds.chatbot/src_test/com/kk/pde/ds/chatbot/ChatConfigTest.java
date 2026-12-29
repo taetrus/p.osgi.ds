@@ -2,11 +2,18 @@ package com.kk.pde.ds.chatbot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Properties;
 
 import org.junit.jupiter.api.AfterEach;
@@ -18,7 +25,7 @@ import com.kk.pde.ds.openrouter.ModelEndpoint;
 import com.kk.pde.ds.openrouter.SavedSettings;
 
 /**
- * Tests for {@link ChatConfig}: which value wins, and what the Settings dialog may save.
+ * Tests for {@link ChatConfig}: which value wins, and what a save writes.
  *
  * <h2>What this class teaches</h2>
  * <p>
@@ -33,6 +40,14 @@ import com.kk.pde.ds.openrouter.SavedSettings;
  * key from {@code OPENROUTER_API_KEY} into the plaintext settings file, and a model from
  * {@code -Dopenrouter.model} became permanent.
  * {@link #savingTheSavedViewKeepsLaterSystemPropertyChangesLive()} guards against it.
+ * </p>
+ * <p>
+ * A second bug had the same root: one field held the model that the user picked in the list and also the
+ * model of the file. Thus Save in the dialog wrote the pick. Two values need two fields.
+ * {@link #aPickInTheListAndThenSaveInTheDialogDoesNotWriteThePickedModel()} guards against it.
+ * </p>
+ * <p>
+ * The tests need no window. The Swing classes only show what {@link ChatConfig} has.
  * </p>
  * <p>
  * Each test uses a {@link TempDir} file through the package-private constructor, and
@@ -78,14 +93,24 @@ class ChatConfigTest {
 		return new File(tempDir, "settings/chatbot.properties");
 	}
 
-	@Test
-	void firstStartCreatesTheFileWithEmptyValues() throws IOException {
-		new ChatConfig(settingsFile());
+	private void writeFile(String... lines) throws IOException {
+		Files.createDirectories(settingsFile().getParentFile().toPath());
+		Files.write(settingsFile().toPath(), Arrays.asList(lines), StandardCharsets.ISO_8859_1);
+	}
 
+	private Properties readFile() throws IOException {
 		Properties onDisk = new Properties();
 		try (FileInputStream in = new FileInputStream(settingsFile())) {
 			onDisk.load(in);
 		}
+		return onDisk;
+	}
+
+	@Test
+	void firstStartCreatesTheFileWithEmptyValues() throws IOException {
+		new ChatConfig(settingsFile());
+
+		Properties onDisk = readFile();
 		assertEquals("", onDisk.getProperty("api.key"));
 		assertEquals("", onDisk.getProperty("model"));
 		assertEquals("", onDisk.getProperty("base.url"));
@@ -101,10 +126,10 @@ class ChatConfigTest {
 	}
 
 	@Test
-	void savedValueWinsOverSystemProperty() {
+	void savedValueWinsOverSystemProperty() throws IOException {
 		System.setProperty("openrouter.model", "vendor/from-system-property");
 		ChatConfig config = new ChatConfig(settingsFile());
-		config.setModel("vendor/saved");
+		config.save(new SavedSettings("", "vendor/saved", ""));
 
 		assertEquals("vendor/saved", config.getModel());
 		assertEquals("vendor/from-system-property", config.getFallbackModel());
@@ -116,7 +141,7 @@ class ChatConfigTest {
 		ChatConfig config = new ChatConfig(settingsFile());
 
 		assertEquals("-Dopenrouter.api.key", config.getEndpoint().getApiKeySource(), "the chat uses this key");
-		assertEquals("", config.getSavedApiKey(), "the dialog shows this: it must stay empty");
+		assertEquals("", config.readSaved().getApiKey(), "the dialog shows this: it must stay empty");
 	}
 
 	@Test
@@ -135,16 +160,13 @@ class ChatConfigTest {
 	 * so nothing from {@code -D} reaches the file, and a later {@code -D} change still wins.
 	 */
 	@Test
-	void savingTheSavedViewKeepsLaterSystemPropertyChangesLive() {
+	void savingTheSavedViewKeepsLaterSystemPropertyChangesLive() throws IOException {
 		System.setProperty("openrouter.api.key", "sk-first");
 		System.setProperty("openrouter.model", "vendor/first");
 		ChatConfig config = new ChatConfig(settingsFile());
 
-		// The dialog's Save: copy each field (the saved view) back, then save.
-		config.setApiKey(config.getSavedApiKey());
-		config.setModel(config.getSavedModel());
-		config.setBaseUrl(config.getSavedBaseUrl());
-		config.save();
+		// The dialog shows the saved view, and its Save writes the fields.
+		config.save(config.readSaved());
 
 		// Next start, with different -D values.
 		System.setProperty("openrouter.api.key", "sk-second");
@@ -153,16 +175,16 @@ class ChatConfigTest {
 
 		assertEquals("-Dopenrouter.api.key", restarted.getEndpoint().getApiKeySource());
 		assertEquals("vendor/second", restarted.getModel());
-		assertTrue(restarted.getSavedApiKey().isEmpty(), "no key was written to the file");
+		assertTrue(restarted.readSaved().getApiKey().isEmpty(), "no key was written to the file");
 	}
 
-	/** A message goes to this endpoint. It has the values of the window, also before a save. */
+	/** A turn goes to this endpoint. */
 	@Test
-	void theEndpointOfTheChatHasTheSettingsOfTheWindow() {
+	void theEndpointHasTheSessionModelAndTheSavedSettings() throws IOException {
 		System.setProperty("openrouter.base.url", "http://from-system-property/v1");
 		ChatConfig config = new ChatConfig(settingsFile());
-		config.setModel("vendor/picked");
-		config.setApiKey("sk-typed");
+		config.save(new SavedSettings("sk-typed", "vendor/saved", ""));
+		config.setSessionModel("vendor/picked");
 
 		ModelEndpoint endpoint = config.getEndpoint();
 
@@ -171,19 +193,148 @@ class ChatConfigTest {
 		assertEquals("saved setting", endpoint.getApiKeySource());
 	}
 
-	/** {@code /llm/chat} reads the file for each request. So it uses what the user saved, and nothing else. */
+	/** A pick in the list, and then Save in the Settings dialog, for example to change the base URL. */
 	@Test
-	void onlyASaveReachesTheReadersOfTheFile() {
+	void aPickInTheListAndThenSaveInTheDialogDoesNotWriteThePickedModel() throws IOException {
 		ChatConfig config = new ChatConfig(settingsFile());
-		config.setModel("vendor/model");
-		config.setBaseUrl("http://localhost:1234/v1");
+		config.setSessionModel("vendor/picked"); // the list of the window
+		assertEquals("", SavedSettings.read(settingsFile()).getModel(), "/llm/chat reads this");
+
+		// The dialog: it shows the saved values, and Save writes the fields.
+		SavedSettings shown = config.readSaved();
+		config.save(new SavedSettings(shown.getApiKey(), shown.getModel(), "http://localhost:1234/v1"));
+
 		assertEquals("", SavedSettings.read(settingsFile()).getModel());
+	}
 
-		config.save();
+	/** Before the change, the window could show one model and use a different one. */
+	@Test
+	void aSavedModelReplacesTheSessionModelImmediately() throws IOException {
+		ChatConfig config = new ChatConfig(settingsFile());
+		config.setSessionModel("vendor/picked");
 
-		SavedSettings saved = SavedSettings.read(settingsFile());
-		assertEquals("vendor/model", saved.getModel());
-		assertEquals("http://localhost:1234/v1", saved.getBaseUrl());
-		assertEquals("", saved.getApiKey());
+		config.save(new SavedSettings("", "vendor/saved", ""));
+
+		assertEquals("vendor/saved", config.getModel());
+		assertEquals("vendor/saved", SavedSettings.read(settingsFile()).getModel(), "/llm/chat reads this");
+	}
+
+	@Test
+	void anEmptyModelFieldRemovesTheSavedModelAndTheSessionModel() throws IOException {
+		System.setProperty("openrouter.model", "vendor/from-system-property");
+		ChatConfig config = new ChatConfig(settingsFile());
+		config.save(new SavedSettings("", "vendor/saved", ""));
+		config.setSessionModel("vendor/picked");
+
+		config.save(new SavedSettings("", "", ""));
+
+		assertEquals("vendor/from-system-property", config.getModel());
+		assertEquals("", SavedSettings.read(settingsFile()).getModel());
+	}
+
+	/** Before the change, only the log showed this failure, and the window used the values until its end. */
+	@Test
+	void afterAFailedWriteTheEarlierSettingsStayInUse() throws IOException {
+		ChatConfig config = new ChatConfig(settingsFile());
+		config.save(new SavedSettings("sk-saved", "vendor/saved", ""));
+		config.setSessionModel("vendor/picked");
+		assertTrue(settingsFile().setReadOnly());
+
+		IOException failure = assertThrows(IOException.class,
+			() -> config.save(new SavedSettings("sk-typed", "vendor/typed", "")));
+
+		settingsFile().setWritable(true);
+		assertEquals("vendor/picked", config.getModel());
+		assertEquals("vendor/saved", config.readSaved().getModel());
+		assertEquals("vendor/saved", SavedSettings.read(settingsFile()).getModel());
+		assertTrue(failure.getMessage().startsWith("Not saved, and the earlier settings stay in use: "
+			+ settingsFile().getAbsolutePath()), failure.getMessage());
+		assertFalse(failure.getMessage().contains("sk-typed"), "the window and the log show this text");
+	}
+
+	/** Set Default changes one value. The user can edit the others in the file while the product runs. */
+	@Test
+	void setDefaultChangesOnlyTheModelInTheFile() throws IOException {
+		ChatConfig config = new ChatConfig(settingsFile());
+		config.setSessionModel("vendor/picked");
+		writeFile("api.key=sk-1", "model=old", "base.url=http\\://localhost\\:1234/v1");
+
+		config.saveModel("vendor/default");
+
+		assertEquals("vendor/default", config.getModel());
+		assertEquals("http://localhost:1234/v1", config.getBaseUrl());
+		assertEquals("vendor/default", readFile().getProperty("model"));
+		assertEquals("sk-1", readFile().getProperty("api.key"));
+		assertEquals("http://localhost:1234/v1", readFile().getProperty("base.url"));
+	}
+
+	/** The dialog shows what is in the file, also if the user edited the file while the product runs. */
+	@Test
+	void theDialogShowsTheValuesThatAreInTheFileNow() throws IOException {
+		ChatConfig config = new ChatConfig(settingsFile());
+		writeFile("model=vendor/edited");
+
+		assertEquals("vendor/edited", config.readSaved().getModel());
+		assertEquals("vendor/edited", config.getModel(), "the window and the dialog agree");
+	}
+
+	/** A Windows path in the file is an incorrect Unicode escape. A save must not replace the key and the note. */
+	@Test
+	void aSaveNeverReplacesAFileThatIsNotReadable() throws IOException {
+		writeFile("model=vendor/earlier");
+		ChatConfig config = new ChatConfig(settingsFile());
+		writeFile("api.key=sk-1", "note=C:\\users\\me");
+
+		IOException failure = assertThrows(IOException.class, () -> config.saveModel("vendor/default"));
+
+		assertEquals("vendor/earlier", config.getModel());
+		assertEquals(Arrays.asList("api.key=sk-1", "note=C:\\users\\me"),
+			Files.readAllLines(settingsFile().toPath(), StandardCharsets.ISO_8859_1));
+		assertTrue(failure.getMessage().contains(settingsFile().getAbsolutePath()), failure.getMessage());
+	}
+
+	/** This is a file of the version before the session model, with an entry that the code does not know. */
+	@Test
+	void theFileKeepsItsNameItsFormatAndItsOtherEntries() throws IOException {
+		assertEquals(new File("settings/chatbot.properties"), SavedSettings.FILE);
+		writeFile("#OSGi Chatbot Settings", "#Mon Dec 29 10:00:00 CET 2026",
+			"note=mine", "api.key=sk-1", "model=vendor/old", "base.url=http\\://localhost\\:1234/v1");
+		ChatConfig config = new ChatConfig(settingsFile());
+		assertEquals("vendor/old", config.getModel());
+
+		config.saveModel("vendor/new");
+
+		List<String> lines = Files.readAllLines(settingsFile().toPath(), StandardCharsets.ISO_8859_1);
+		assertEquals("#OSGi Chatbot Settings", lines.get(0));
+		assertEquals(new HashSet<String>(Arrays.asList(
+			"note=mine", "api.key=sk-1", "model=vendor/new", "base.url=http\\://localhost\\:1234/v1")),
+			new HashSet<String>(lines.subList(2, lines.size())), "after the text and the date");
+	}
+
+	/** Two saves can follow quickly, and a turn can start between them. */
+	@Test
+	void theFileAndTheChatAgreeAfterSavesOnTwoThreads() throws Exception {
+		ChatConfig config = new ChatConfig(settingsFile());
+		config.save(new SavedSettings("", "vendor/1", "http://host-1/v1"));
+		List<Thread> savers = new ArrayList<Thread>();
+		for (String n : Arrays.asList("1", "2")) {
+			savers.add(new Thread(() -> {
+				try {
+					for (int i = 0; i < 200; i++) {
+						config.save(new SavedSettings("", "vendor/" + n, "http://host-" + n + "/v1"));
+					}
+				} catch (IOException e) {
+					throw new IllegalStateException(e);
+				}
+			}));
+		}
+		for (Thread saver : savers) {
+			saver.start();
+		}
+		while (savers.get(0).isAlive() || savers.get(1).isAlive()) {
+			ModelEndpoint endpoint = config.getEndpoint(); // a turn starts
+			assertEquals(endpoint.getModel().replace("vendor/", "http://host-") + "/v1", endpoint.getBaseUrl());
+		}
+		assertEquals(readFile().getProperty("model"), config.getModel());
 	}
 }
