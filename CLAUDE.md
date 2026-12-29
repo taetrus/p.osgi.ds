@@ -82,7 +82,11 @@ Use the Maven Wrapper `./mvnw` for all builds. It pins the Maven version that CI
 # modules in the local repository only, so run "./mvnw clean install -DskipTests" one time before.
 ./mvnw verify -rf :distribution
 
-# Test the pde2tycho tool (plain Maven, not in the reactor). CI runs this as a second step.
+# Build the fat JAR and test its launcher (plain Maven, not in the reactor). It carries the built product,
+# so do the full build first. CI runs this as a second step.
+./mvnw -f fatjar clean package
+
+# Test the pde2tycho tool (plain Maven, not in the reactor). CI runs this as a third step.
 ./mvnw -f tools/pde2tycho verify
 ```
 
@@ -148,7 +152,7 @@ Full detail: `docs/testing.md`. To apply the layout to a different project: `doc
   rule on `main` requires the 4 CI jobs (`build`, `docs`, `pde2tycho-windows`, `windows-docs`) to pass before a merge.
   The rule needs no review, blocks force pushes and deletion of `main`, and also applies to admins.
 - CI (`.github/workflows/build.yml`, Temurin 21) runs only for a pull request to `main` and a push to `main`.
-  Jobs: `build` (on macOS: full build, pde2tycho tests, `run_sh_test.sh`, Node tests of the terminal page script), `docs` (on Linux: `check-docs.sh`), `pde2tycho-windows`,
+  Jobs: `build` (on macOS: full build, fat JAR and its tests, pde2tycho tests, `run_sh_test.sh`, Node tests of the terminal page script), `docs` (on Linux: `check-docs.sh`), `pde2tycho-windows`,
   and `windows-docs` (4 parallel phases run the Windows commands of the docs through `.github/verify-windows/verify.ps1`).
   When you add a Windows check, change `expected` of its phase in the workflow. Details: `docs/build.md` (Continuous integration).
 - A change of the base branch of a pull request does not start CI. Push a commit (for example a merge of `main`).
@@ -188,7 +192,7 @@ com.kk.pde.ds.spike.detail → Spike detail component
 com.kk.pde.ds.feature  → Feature grouping all bundles
 distribution           → p2 repository + product builds
 settings/mcp.json      → MCP client config. The build copies it into the product. No code reads it.
-fatjar                 → Standalone fat-JAR launcher (built separately, not in the reactor)
+fatjar                 → Fat JAR: carries the built main product and starts it (built separately, not in the reactor)
 tools/pde2tycho        → PDE-workspace-to-Tycho migration CLI (plain Maven, not in the reactor)
 tools/doccheck          → Doc checks for CI: ASD-STE100 lint and relative links (check-docs.sh)
 ```

@@ -77,15 +77,16 @@ GitHub Actions runs the workflow on each push to `main` and on each pull request
 
 1. Set up JDK 21 (Temurin) with `actions/setup-java@v6` and `cache: maven`. This step restores two caches: the Maven repository (`~/.m2/repository`) and the Maven distribution of the wrapper (`~/.m2/wrapper/dists`). The other jobs use the same step.
 2. Run `./mvnw --batch-mode --no-transfer-progress clean verify`.
-3. Run `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`. This step tests the PDE-to-Tycho migration tool, which is outside the Tycho reactor.
-4. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh`, and the launcher and the 4 scripts of the ECF and spike products. It also tests that each shell script stops on a system that is not macOS.
-5. Set up Node 22 with `actions/setup-node@v7`. Then run `node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js`. This step tests the [line editor and the settings rules of the Terminal page](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings). The Maven build does not run these tests.
+3. Run `./mvnw --batch-mode --no-transfer-progress -f fatjar clean package`. This step builds the [fat JAR](fat-jar.md) from the product of step 2 and runs the tests of its launcher.
+4. Run `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`. This step tests the PDE-to-Tycho migration tool, which is outside the Tycho reactor.
+5. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh`, and the launcher and the 4 scripts of the ECF and spike products. It also tests that each shell script stops on a system that is not macOS.
+6. Set up Node 22 with `actions/setup-node@v7`. Then run `node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js`. This step tests the [line editor and the settings rules of the Terminal page](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings). The Maven build does not run these tests.
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
 
 The `windows-docs-phase` job runs the Windows commands of the docs on `windows-latest`. It runs each command exactly as the doc shows it, in `cmd.exe`, Windows PowerShell 5.1 and PowerShell 7. The job has 24 checks:
 
-- The full build with `.\mvnw.cmd` and `mvnw.cmd`, the fat JAR, and a build without tests.
+- The full build with `.\mvnw.cmd` and `mvnw.cmd`, the fat JAR with the tests of its launcher, and a build without tests.
 - The single-test commands of [testing.md](testing.md), in each shell.
 - A start of the product with `run.bat`, an HTTP request to `/api/greet` and a PowerShell call to the MCP server.
 - With the same product, the terminal commands of [webconsole-terminal.md](webconsole-terminal.md#check-the-terminal-on-windows), in each PowerShell. They send `exec` without and with the token, read the stream and look for `echo äöü` output.
@@ -99,7 +100,7 @@ The job is a matrix of the four phases of `verify.ps1`. Each phase has its own W
 
 | Phase | Checks | Content |
 |-------|--------|---------|
-| `ps-build` | 4 | The full build in two shells, the fat JAR, the build without tests |
+| `ps-build` | 4 | The full build in two shells, the fat JAR with the tests of its launcher, the build without tests |
 | `tests` | 7 | The single-test commands |
 | `runtime` | 10 | The product start, the MCP call, the terminal commands, the console log file, the pde2tycho scan |
 | `resume` | 2 | The install and the build that continues from `distribution` |
@@ -338,7 +339,7 @@ These faults have a fix only in a newer major line, or the fixed version did not
 
 [.github/dependabot.yml](../.github/dependabot.yml) makes GitHub open a pull request each week for new versions of the GitHub Actions and of the Maven poms (root, `fatjar`, `tools/pde2tycho`).
 It opens no pull request for a new major version. Do a major update by hand, after a plan. On 2026-12-17, after this rule, Dependabot closed its major-version pull requests for `actions/checkout` and `actions/upload-artifact` (#56, #57).
-Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Check them by hand, for example with the OSV database.
+Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Equinox is one of these bundles, also for the fat JAR, because `fatjar/pom.xml` has no version of it. Check them by hand, for example with the OSV database.
 
 ---
 
@@ -388,7 +389,7 @@ Notes on the start levels:
 - `org.osgi.service.servlet` has a start-level entry, but it is not in the plugin list and not in the built product.
 - Tycho adds the requirements (Logback, slf4j) to the built `config.ini` at level 4 with no auto-start. commons-fileupload and commons-io have no `<configurations>` entry, so they also get level 4 with no auto-start.
 
-The fat JAR uses a different start-level table. See [fat-jar.md](fat-jar.md#start-levels).
+The fat JAR uses the same `config.ini` and thus the same start levels. See [fat-jar.md](fat-jar.md#start-levels).
 
 ### Included plugins
 
@@ -570,7 +571,8 @@ p.osgi.ds/
 │   ├── pom.xml                       # Plain Maven (not Tycho)
 │   ├── run.sh                        # Build + run convenience script
 │   ├── src/assembly/fatjar.xml       # Assembly descriptor
-│   └── src/main/java/.../Main.java   # Embedded Equinox launcher
+│   ├── src/main/java/.../Main.java   # Unpacks and starts the product in the JAR
+│   └── src/test/                     # Tests of the launcher with a small product
 │
 ├── tools/pde2tycho/                  # PDE-to-Tycho migration CLI (plain Maven, not in the reactor)
 │
@@ -676,6 +678,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | Maven modules | 20 in the root pom. The reactor has 21 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
 | Application bundles | 17 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
 | Tests | 270 in 40 classes across 11 bundles: 257 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Tests of the fat JAR launcher | 17 in one class. They run with the build of the fat JAR and not in the reactor. |
 | Tests of the terminal page script | 44 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |

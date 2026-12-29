@@ -42,11 +42,13 @@ build fails (see [troubleshooting.md](troubleshooting.md#maven-310-cannot-build-
 
 ```bash
 ./mvnw clean verify          # the full build with both test tiers, as CI runs it
+./mvnw -f fatjar clean package   # the fat JAR and the tests of its launcher, after the full build
 ./mvnw -f tools/pde2tycho verify
 node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js   # after a change of the Terminal page script
 ```
 
 - Put tests in the `src_test/` folder of the bundle, never in `src/test/java`. Read [testing.md](testing.md).
+  Only `fatjar` and `tools/pde2tycho` use `src/test/java`, because they are plain Maven projects.
 - The line editor and the settings rules of the Terminal page have tests for the test runner of Node, in
   `com.kk.pde.ds.webconsole.terminal/res_test/`.
   Read [webconsole-terminal.md](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings).
