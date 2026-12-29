@@ -172,8 +172,17 @@ you write has precedence. A save keeps the other lines of the file, but not the 
 The chat window reads the file when the product starts, and each time you open the **Settings** dialog. Thus it
 also finds a value that you wrote into the file by hand.
 
-If the file is not readable, the log shows a warning, and the code uses the other sources. A save then
-fails and does not change the file, because it cannot keep the other lines.
+If a line of the file is not correct, for example a Windows path with one `\`, the file is not readable:
+
+- `/llm/chat`, the document search and the start of the chat window use the other sources. The log shows a warning.
+- The chat window keeps the settings in use when you open the **Settings** dialog. The dialog shows them, and in red the
+  text `The earlier settings stay in use: Cannot read the settings file ...`.
+- A save fails and does not change the file, because it cannot keep the other lines.
+
+A save makes a new file next to the old one (`chatbot.properties.tmp`), and then replaces the old one in one step. Thus a
+failed save leaves the old file as it was. The new file has the permissions of the old one. On macOS, a file that did not exist
+before is readable for its owner only. On Windows, it gets the permissions of its folder. The code does not replace a read-only file. If
+the file is a symbolic link, the link stays. Not tested: a file system that cannot replace a file in one step.
 
 **Caution:** A value in the file has precedence over `-D` on each later start. To use
 `-D` again, delete the value from the file.

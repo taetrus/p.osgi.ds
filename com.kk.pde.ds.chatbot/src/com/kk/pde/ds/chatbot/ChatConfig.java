@@ -26,7 +26,7 @@ public final class ChatConfig {
 
 	private final File configFile;
 
-	/** The values of the file at the last read or write. */
+	/** The values of the file at the last read or write that had no failure. */
 	private SavedSettings saved;
 
 	/** The session model, or "" if the user selected none. */
@@ -62,9 +62,22 @@ public final class ChatConfig {
 	/**
 	 * Read the file again, because the user can also edit it by hand. The values apply immediately. The Settings
 	 * dialog shows only these values, and no fallback.
+	 *
+	 * @throws IOException if the file is not readable, for example after an incorrect edit. Then nothing changed.
+	 *                     The message is a text for the user
 	 */
-	public synchronized SavedSettings readSaved() {
-		saved = SavedSettings.read(configFile);
+	public synchronized SavedSettings readSaved() throws IOException {
+		try {
+			saved = SavedSettings.readOrFail(configFile);
+		} catch (IOException e) {
+			LOG.warn("Cannot read config: {}", e.getMessage());
+			throw new IOException("The earlier settings stay in use: " + e.getMessage(), e);
+		}
+		return saved;
+	}
+
+	/** The saved settings in use, from the last read or write that had no failure. */
+	public synchronized SavedSettings getSaved() {
 		return saved;
 	}
 

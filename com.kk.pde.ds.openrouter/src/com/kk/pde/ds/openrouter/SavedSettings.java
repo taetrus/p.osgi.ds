@@ -57,14 +57,21 @@ public final class SavedSettings {
 	}
 
 	/** The settings in the file. {@link #NONE} if there is no file, or if it is not readable. */
-	public static synchronized SavedSettings read(File file) {
-		Properties properties;
+	public static SavedSettings read(File file) {
 		try {
-			properties = load(file);
+			return readOrFail(file);
 		} catch (IOException e) {
 			LOG.warn("{}", e.getMessage());
 			return NONE;
 		}
+	}
+
+	/**
+	 * The settings in the file, for a caller that must know the difference between no settings and a file that
+	 * is not readable. All values are empty if there is no file.
+	 */
+	public static synchronized SavedSettings readOrFail(File file) throws IOException {
+		Properties properties = load(file);
 		return new SavedSettings(properties.getProperty(KEY_API_KEY), properties.getProperty(KEY_MODEL),
 			properties.getProperty(KEY_BASE_URL));
 	}

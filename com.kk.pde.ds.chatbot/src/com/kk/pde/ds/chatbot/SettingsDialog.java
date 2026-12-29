@@ -47,7 +47,13 @@ public class SettingsDialog extends JDialog {
 	public SettingsDialog(JFrame parent, ChatService chatService) {
 		super(parent, "Settings", true);
 		config = chatService.getConfig();
-		SavedSettings saved = config.readSaved();
+		String readFailure = "";
+		try {
+			config.readSaved();
+		} catch (IOException e) {
+			readFailure = e.getMessage();
+		}
+		SavedSettings saved = config.getSaved();
 
 		setPreferredSize(new Dimension(520, 360));
 		setResizable(false);
@@ -132,6 +138,7 @@ public class SettingsDialog extends JDialog {
 		statusArea.setBackground(DarkTheme.BG_DARK);
 		JScrollPane statusPane = new JScrollPane(statusArea);
 		statusPane.setBorder(null);
+		showStatus(readFailure, FAILURE_COLOR);
 		bottomPanel.add(statusPane, BorderLayout.CENTER);
 
 		JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
