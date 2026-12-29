@@ -157,6 +157,21 @@ class EmbeddingFailureTest {
 		assertTrue(text.endsWith("Knowledge base now holds 0 chunk(s)."), text);
 	}
 
+	/** Before the change, the empty file counted as ingested, so the ingest was not a failure. */
+	@Test
+	void aFileWithNoTextDoesNotHideThatNothingIsStored() throws IOException {
+		write("a-empty.txt", " \n");
+		write("b.txt", "Rockets burn fuel.");
+		endpoint.answer(failOn("Rockets", 503, "overloaded"));
+
+		ToolResult result = ingest();
+
+		String text = result.getText();
+		assertTrue(result.isFailure(), text);
+		assertTrue(text.startsWith("Ingested 0 file(s), 1 failed, 1 with no text, 0 chunk(s) added."), text);
+		assertTrue(text.contains("~ a-empty.txt -> no text, so it is not stored"), text);
+	}
+
 	/** Fail the second request from now, and answer all others. */
 	private void failTheSecondRequest(int status) {
 		int second = endpoint.requests().size() + 2;

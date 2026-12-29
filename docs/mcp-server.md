@@ -124,7 +124,7 @@ These calls are failures:
 - `http_fetch` gets no answer, for example because the connection is refused, or because the server does not
   use HTTP.
 - `document_search` cannot embed the query, because the request to the model endpoint fails.
-- `ingest_documents` gets a path that does not exist, or each file that it tries fails.
+- `ingest_documents` gets a path that does not exist, or a file fails and no file is stored.
 - The tool throws an exception. The text is then `Error: <message>`.
 - The tool returns `null`.
 - The tool is for a different version of the tool contract. The text names the tool and the version that it needs:
@@ -136,7 +136,7 @@ These calls are not failures:
 - `ingest_documents` stores some files, and other files fail. The text names each failed file
   and the cause. If the model endpoint stopped the ingest, the text also names the files that the
   tool did not process.
-- `ingest_documents` finds no supported document in a path that exists.
+- `ingest_documents` finds no supported document in a path that exists, or only files with no text.
 - `http_fetch` gets an HTTP status. This includes 404 and 500, and a response that ends before
   the body is complete.
 

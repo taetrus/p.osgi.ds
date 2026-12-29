@@ -98,7 +98,11 @@ needed a key.
   `README.md (chunk 1)`.
 - The ingestion stores a file completely or not at all. If a file fails, the old chunks of that
   file stay in the store.
-- When the bundle stops, the `-Drag.docs.dir` ingest stops after the current file.
+- A file with no text, for example an empty file or a scan with no OCR, is not stored, and it is not a failed file. The
+  result counts it (`1 with no text`) and names it: `~ empty.txt -> no text, so it is not stored`. If the store has chunks of an
+  earlier version of the file, they go away: `~ empty.txt -> no text, so its 3 earlier chunk(s) are removed`.
+- When the bundle stops, the `-Drag.docs.dir` ingest stops after the current file. The log then names the files
+  that the ingest did not process, after `Stopped: the ingest was interrupted.`
 - When the model endpoint fails, the ingest stops. Refer to
   [Failures of the model endpoint](#failures-of-the-model-endpoint).
 - The parser has these limits against a hostile or broken file:
@@ -180,8 +184,8 @@ For server runs, set `-Djava.awt.headless=true`. PDFBox and ImageIO use AWT.
    DocumentIngestionService - Auto-ingesting documents from /path/to/your/documents
    DocumentIngestionService - Auto-ingest complete: Ingested N file(s), 0 failed, M chunk(s) added.
    ```
-   If the path does not exist, if each file failed, or if the model endpoint stopped the ingest, the
-   log shows a warning. The warning starts with `Auto-ingest did not complete:` and gives the full
+   If the path does not exist, if a file failed and no file was stored, or if the ingest stopped before the last
+   file, the log shows a warning. The warning starts with `Auto-ingest did not complete:` and gives the full
    result with the names of the files.
 5. In the chatbot, ask a question about your documents. The model calls
    `document_search`. The answer includes citations such as `report.pdf (chunk 3)`.
@@ -228,7 +232,7 @@ An `ingest_documents` call fails (`isError: true`) in these cases:
 
 - The `path` argument is missing.
 - The path does not exist.
-- Each file that the ingest tried failed.
+- A file failed, and no file was stored. Files with no text do not change this rule.
 
 If the ingest stored some files, the call is not a failure. The text names each failed file and
 the cause. If the path contains no supported document, the call is also not a failure.

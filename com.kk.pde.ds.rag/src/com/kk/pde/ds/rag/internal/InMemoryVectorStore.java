@@ -84,21 +84,24 @@ public class InMemoryVectorStore implements VectorStore {
 	}
 
 	@Override
-	public void replaceSource(String documentKey, List<Chunk> chunks, List<float[]> embeddings) {
+	public int replaceSource(String documentKey, List<Chunk> chunks, List<float[]> embeddings) {
 		if (documentKey == null) {
-			return;
+			return 0;
 		}
 		requireVectors(chunks, embeddings); // before the old chunks go away
 		// One write lock for the remove and the add, so a search never sees the document missing.
 		lock.writeLock().lock();
 		try {
+			int before = entries.size();
 			Iterator<Entry> it = entries.iterator();
 			while (it.hasNext()) {
 				if (documentKey.equals(it.next().chunk.getDocumentKey())) {
 					it.remove();
 				}
 			}
+			int removed = before - entries.size();
 			addAll(chunks, embeddings); // ReentrantReadWriteLock: this thread may lock again
+			return removed;
 		} finally {
 			lock.writeLock().unlock();
 		}

@@ -81,6 +81,21 @@ class DocumentIngestionServiceImplTest {
 		assertEquals(1, service.chunkCount());
 	}
 
+	/** The user removed the text from the file. A search must not find the old text. */
+	@Test
+	void aStoredFileThatHasNoTextNowLeavesTheStore() throws Exception {
+		write(tmp, "a.txt", "Alpha text.");
+		write(tmp, "b.txt", "Beta text.");
+		service.ingestPath(tmp.toString());
+		write(tmp, "a.txt", "");
+
+		IngestResult r = service.ingestPath(tmp.toString());
+
+		assertEquals(1, service.chunkCount());
+		assertEquals("b.txt", service.search("alpha text", 5).get(0).getChunk().getSource());
+		assertTrue(r.getDetail().contains("~ a.txt -> no text, so its 1 earlier chunk(s) are removed"), r.getDetail());
+	}
+
 	/**
 	 * Two folders can hold a file with the same relative name. Before the change, the
 	 * second ingest removed the chunks of the first {@code README.md}.
@@ -159,6 +174,33 @@ class DocumentIngestionServiceImplTest {
 			assertFalse(t.isAlive(), "startup ingest thread still runs");
 		}
 		assertEquals(1, parsed.get(), "files parsed after deactivate");
+	}
+
+	/** The log shows this result when the bundle stops. The user then knows which files to ingest again. */
+	@Test
+	void anInterruptedIngestNamesTheFilesThatItDidNotProcess() throws IOException {
+		write(tmp, "a.txt", "Alpha text.");
+		write(tmp, "b.txt", "Beta text.");
+		write(tmp, "c.txt", "Gamma text.");
+		service.setParser(new Fakes.TextParser() {
+			@Override
+			public String extractText(Path file) throws IOException {
+				String text = super.extractText(file);
+				Thread.currentThread().interrupt();
+				return text;
+			}
+		});
+
+		IngestResult r;
+		try {
+			r = service.ingestPath(tmp.toString());
+		} finally {
+			Thread.interrupted(); // the next test uses this thread too
+		}
+
+		assertEquals("Ingested 1 file(s), 0 failed, 2 not processed, 1 chunk(s) added.", r.toString());
+		assertTrue(r.getDetail().endsWith("Stopped: the ingest was interrupted. These files were not processed:\n"
+			+ "  - b.txt\n  - c.txt"), r.getDetail());
 	}
 
 	private static Thread findThread(String name) {

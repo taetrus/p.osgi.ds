@@ -7,9 +7,11 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.List;
 
 import org.osgi.service.component.annotations.Activate;
@@ -125,26 +127,36 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 			return IngestResult.notStarted("Failed to scan path: " + e.getMessage());
 		}
 		if (files.isEmpty()) {
-			return new IngestResult(0, 0, 0, 0, "No supported documents found under " + root);
+			return new IngestResult(0, 0, 0, 0, 0, "No supported documents found under " + root);
 		}
 
 		int ingested = 0;
 		int failed = 0;
+		int withoutText = 0;
 		int chunksAdded = 0;
-		List<Path> notProcessed = Collections.emptyList();
 		StringBuilder detail = new StringBuilder();
+		Deque<Path> notProcessed = new ArrayDeque<Path>(files);
+		String stopped = null; // why the ingest stops before the last file
 
-		for (Path file : files) {
+		while (stopped == null && !notProcessed.isEmpty()) {
 			if (Thread.currentThread().isInterrupted()) {
-				detail.append("  Stopped: the ingest was interrupted.\n");
-				break;
+				stopped = "the ingest was interrupted";
+				continue;
 			}
+			Path file = notProcessed.remove();
 			try {
-				int added = ingestFile(file, root);
-				ingested++;
-				chunksAdded += added;
-				detail.append("  + ").append(sourceOf(file, root)).append(" -> ")
-					.append(added).append(" chunk(s)\n");
+				List<Chunk> chunks = readChunks(file, root);
+				int removed = store(documentKey(file), chunks);
+				if (chunks.isEmpty()) {
+					withoutText++;
+					detail.append("  ~ ").append(sourceOf(file, root)).append(" -> no text, so ").append(removed == 0
+						? "it is not stored\n" : "its " + removed + " earlier chunk(s) are removed\n");
+				} else {
+					ingested++;
+					chunksAdded += chunks.size();
+					detail.append("  + ").append(sourceOf(file, root)).append(" -> ")
+						.append(chunks.size()).append(" chunk(s)\n");
+				}
 			} catch (EmbeddingException e) {
 				failed++;
 				detail.append("  ! ").append(sourceOf(file, root)).append(" -> ")
@@ -152,8 +164,7 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 				LOG.warn("Failed to ingest {}: {}", file, e.getMessage());
 				if (!e.isInputRejected()) {
 					// Each remaining file would be parsed (with OCR) only to fail in the same way.
-					notProcessed = files.subList(ingested + failed, files.size());
-					break;
+					stopped = "the next file would fail in the same way";
 				}
 			} catch (Exception e) {
 				failed++;
@@ -164,48 +175,46 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 		}
 
 		if (!notProcessed.isEmpty()) {
-			detail.append("  Stopped: the next file would fail in the same way. These files were not processed:\n");
+			detail.append("  Stopped: ").append(stopped).append(". These files were not processed:\n");
 			for (Path file : notProcessed) {
 				detail.append("  - ").append(sourceOf(file, root)).append('\n');
 			}
 		}
 
-		return new IngestResult(ingested, failed, notProcessed.size(), chunksAdded, detail.toString().trim());
+		return new IngestResult(ingested, failed, withoutText, notProcessed.size(), chunksAdded, detail.toString().trim());
+	}
+
+	/** Parse one file and make its chunks. The list is empty if the file has no text. */
+	private List<Chunk> readChunks(Path file, Path root) throws IOException {
+		List<Chunk> chunks = new ArrayList<Chunk>();
+		String text = parser.extractText(file);
+		if (text == null || text.trim().isEmpty()) {
+			return chunks;
+		}
+		String key = documentKey(file);
+		for (Chunk c : chunker.chunk(text, sourceOf(file, root))) {
+			// The chunker knows only the label. The key makes the id unique across folders.
+			chunks.add(new Chunk(key + "#" + c.getOrdinal(), c.getText(), c.getSource(),
+				c.getOrdinal(), c.getLocation(), key));
+		}
+		return chunks;
 	}
 
 	/**
-	 * Parse, chunk, embed and store one file. Returns the number of chunks added.
+	 * Embed and store the chunks of one document. Returns the number of its earlier chunks that went away.
 	 *
 	 * <p>The embedding client gives all vectors or throws, <em>before</em> anything is written
 	 * to the store. Then one {@link VectorStore#replaceSource} call swaps the old chunks of
 	 * this document (same real path) for the new ones. So a failed embedding request leaves
 	 * the store untouched, and re-ingesting the same document replaces its chunks rather
-	 * than duplicating them.</p>
+	 * than duplicating them. A document with no text now has no chunks, so its old chunks go away.</p>
 	 */
-	private int ingestFile(Path file, Path root) throws IOException, EmbeddingException {
-		String text = parser.extractText(file);
-		if (text == null || text.trim().isEmpty()) {
-			return 0;
-		}
-		String source = sourceOf(file, root);
-		String key = documentKey(file);
-		List<Chunk> chunks = new ArrayList<Chunk>();
-		for (Chunk c : chunker.chunk(text, source)) {
-			// The chunker knows only the label. The key makes the id unique across folders.
-			chunks.add(new Chunk(key + "#" + c.getOrdinal(), c.getText(), c.getSource(),
-				c.getOrdinal(), c.getLocation(), key));
-		}
-		if (chunks.isEmpty()) {
-			return 0;
-		}
-
+	private int store(String key, List<Chunk> chunks) throws EmbeddingException {
 		List<String> texts = new ArrayList<String>(chunks.size());
 		for (Chunk c : chunks) {
 			texts.add(c.getText());
 		}
-		// Replace any prior version of this document in one step.
-		vectorStore.replaceSource(key, chunks, embeddingClient.embedPassages(texts));
-		return chunks.size();
+		return vectorStore.replaceSource(key, chunks, embeddingClient.embedPassages(texts));
 	}
 
 	/**

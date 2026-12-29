@@ -29,9 +29,11 @@ public interface VectorStore {
 	 * {@link #search} sees either the old chunks or the new ones, never a missing document.
 	 *
 	 * @param documentKey the {@link Chunk#getDocumentKey()} of the document
+	 * @param chunks      the new chunks. An empty list removes the document.
+	 * @return the number of old chunks that went away
 	 * @throws IllegalArgumentException if a chunk has no vector. The old chunks then stay.
 	 */
-	void replaceSource(String documentKey, List<Chunk> chunks, List<float[]> embeddings);
+	int replaceSource(String documentKey, List<Chunk> chunks, List<float[]> embeddings);
 
 	/**
 	 * Return the {@code topK} chunks most similar to the query embedding,

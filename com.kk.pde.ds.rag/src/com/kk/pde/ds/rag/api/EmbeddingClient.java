@@ -22,7 +22,7 @@ public interface EmbeddingClient {
 
 	/**
 	 * Embed document passages for storage (applies the passage role prefix).
-	 * Returns one vector per input, in the same order.
+	 * Returns one vector per input, in the same order. An empty list sends no request.
 	 *
 	 * @throws EmbeddingException if a request failed. There is no partial result.
 	 */
