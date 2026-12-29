@@ -10,12 +10,15 @@ import com.kk.pde.ds.openrouter.ModelEndpoint;
 import com.kk.pde.ds.openrouter.SavedSettings;
 
 /**
- * The settings of the chat window: the values that the user can edit and save.
+ * The settings of the chat window: the session model and the saved settings.
  *
- * <p>On first use, if no config file exists, one is created with empty values.
- * {@link SavedSettings} knows the file, {@code settings/chatbot.properties} relative to the
- * working directory (the product root). {@link ModelEndpoint} knows the source of a value that
- * the user did not save: {@code -D} property, environment variable, default.
+ * <p>The <em>session model</em> is the model that the user selected in the list, for this run only. It never
+ * goes into the file. The <em>saved settings</em> are the values in the file,
+ * {@code settings/chatbot.properties} relative to the working directory (the product root).
+ * {@link SavedSettings} knows the file. {@link ModelEndpoint} knows the source of a value that the user did
+ * not save: {@code -D} property, environment variable, default.</p>
+ *
+ * <p>{@link #save} applies and stores an edit in one operation. All threads can use one instance.</p>
  */
 public final class ChatConfig {
 
@@ -23,8 +26,11 @@ public final class ChatConfig {
 
 	private final File configFile;
 
-	/** The values of the window. They reach the file with {@link #save()}. */
-	private volatile SavedSettings saved;
+	/** The values of the file at the last read or write. */
+	private SavedSettings saved;
+
+	/** The session model, or "" if the user selected none. */
+	private String sessionModel = "";
 
 	public ChatConfig() {
 		this(SavedSettings.FILE);
@@ -32,66 +38,86 @@ public final class ChatConfig {
 
 	/** Use a specific settings file. Package-private so tests can use a temporary file. */
 	ChatConfig(File configFile) {
-		this.configFile = configFile;
-		saved = SavedSettings.read(configFile);
-		if (configFile.exists()) {
-			LOG.info("Loaded config from {}", configFile.getAbsolutePath());
+		this.configFile = configFile.getAbsoluteFile();
+		saved = SavedSettings.read(this.configFile);
+		if (this.configFile.exists()) {
+			LOG.info("Loaded config from {}", this.configFile);
 		} else {
 			// Make the file so that the user can find and edit it. The values are empty and not the
 			// defaults: a saved default would hide a later -D or environment value.
-			LOG.info("No config file found at {}, creating with empty (fall-through) values",
-				configFile.getAbsolutePath());
-			save();
+			LOG.info("No config file found at {}, creating with empty (fall-through) values", this.configFile);
+			try {
+				saved.write(this.configFile);
+			} catch (IOException e) {
+				LOG.warn("Cannot make the settings file: {}", e.getMessage());
+			}
 		}
+	}
+
+	/** Use this model until the window closes or until a save. It does not go into the file. */
+	public synchronized void setSessionModel(String model) {
+		sessionModel = model;
 	}
 
 	/**
-	 * Persist current settings to disk on a background thread.
-	 * Safe to call from the EDT — file I/O is offloaded so the
-	 * event dispatch thread is never blocked by disk writes.
+	 * Read the file again, because the user can also edit it by hand. The values apply immediately. The Settings
+	 * dialog shows only these values, and no fallback.
 	 */
-	public void saveAsync() {
-		new Thread(new Runnable() {
-			@Override
-			public void run() {
-				save();
-			}
-		}, "ChatConfig-save").start();
+	public synchronized SavedSettings readSaved() {
+		saved = SavedSettings.read(configFile);
+		return saved;
 	}
 
-	/** Persist current settings to disk (blocks the calling thread). */
-	public void save() {
+	/**
+	 * Apply and store the settings. The saved model replaces the session model, also if it is empty: then the
+	 * fallback applies.
+	 *
+	 * @throws IOException if the file cannot be written. Then nothing changed. The message is a text for the user
+	 */
+	public synchronized void save(SavedSettings edit) throws IOException {
 		try {
-			saved.write(configFile);
-			LOG.info("Saved config to {}", configFile.getAbsolutePath());
+			edit.write(configFile);
 		} catch (IOException e) {
-			LOG.error("Failed to save config: {}", e.getMessage());
+			LOG.warn("Cannot save config: {}", e.getMessage());
+			throw new IOException("Not saved, and the earlier settings stay in use: " + e.getMessage(), e);
 		}
+		saved = edit;
+		sessionModel = "";
+		LOG.info("Saved config to {}", configFile);
 	}
 
-	/** The model endpoint with the values of the window. Make a new one for each message. */
-	public ModelEndpoint getEndpoint() {
-		return new ModelEndpoint(saved);
+	/** Apply and store this model, and keep the other settings of the file. */
+	public synchronized void saveModel(String model) throws IOException {
+		SavedSettings now = SavedSettings.read(configFile);
+		save(new SavedSettings(now.getApiKey(), model, now.getBaseUrl()));
 	}
 
-	/** The model endpoint that the user gets if nothing is saved. */
+	/**
+	 * The model endpoint with the session model and the saved settings of this moment. Make a new one for each
+	 * turn.
+	 */
+	public synchronized ModelEndpoint getEndpoint() {
+		String model = sessionModel.isEmpty() ? saved.getModel() : sessionModel;
+		return new ModelEndpoint(new SavedSettings(saved.getApiKey(), model, saved.getBaseUrl()));
+	}
+
+	/** The model that the next turn uses. */
+	public String getModel() {
+		return getEndpoint().getModel();
+	}
+
+	/** The base URL that the next turn uses. */
+	public String getBaseUrl() {
+		return getEndpoint().getBaseUrl();
+	}
+
+	// The fallback of a setting is the value that applies when nothing is saved. The dialog shows it next to
+	// the field, and never in the field: Save would then copy it into the file. A saved value has priority on
+	// each later start, so it would hide a later -D change, and a key from the environment would be in a
+	// plaintext file.
+
 	private static ModelEndpoint fallback() {
 		return new ModelEndpoint(SavedSettings.NONE);
-	}
-
-	// Each setting has three views:
-	//   saved    - the value of the window only ("" when not set). The Settings dialog
-	//              shows and edits only this value.
-	//   fallback - the value used when the saved value is empty (-D, env var, default).
-	//   effective (getModel/getBaseUrl) - saved if set, else fallback.
-	// The API key has no fallback or effective view here: only the endpoint knows that key.
-	// The dialog must never copy a fallback into the file: a saved value has priority on
-	// every later start, so it would hide a later -D change, and a key from the
-	// environment would land in a plaintext file.
-
-	/** The saved API key, or "" when there is none. */
-	public String getSavedApiKey() {
-		return saved.getApiKey();
 	}
 
 	/** Where the fallback API key comes from, for display. Never contains the key. */
@@ -99,45 +125,13 @@ public final class ChatConfig {
 		return fallback().getApiKeySource();
 	}
 
-	public void setApiKey(String apiKey) {
-		saved = new SavedSettings(apiKey, saved.getModel(), saved.getBaseUrl());
-	}
-
-	/** The effective model ID. */
-	public String getModel() {
-		return getEndpoint().getModel();
-	}
-
-	/** The saved model, or "" when there is none. */
-	public String getSavedModel() {
-		return saved.getModel();
-	}
-
 	/** The model that the chat uses when no model is saved. */
 	public String getFallbackModel() {
 		return fallback().getModel();
 	}
 
-	public void setModel(String model) {
-		saved = new SavedSettings(saved.getApiKey(), model, saved.getBaseUrl());
-	}
-
-	/** The effective base URL. */
-	public String getBaseUrl() {
-		return getEndpoint().getBaseUrl();
-	}
-
-	/** The saved base URL, or "" when there is none. */
-	public String getSavedBaseUrl() {
-		return saved.getBaseUrl();
-	}
-
 	/** The base URL that the chat uses when no base URL is saved. */
 	public String getFallbackBaseUrl() {
 		return fallback().getBaseUrl();
-	}
-
-	public void setBaseUrl(String baseUrl) {
-		saved = new SavedSettings(saved.getApiKey(), saved.getModel(), baseUrl);
 	}
 }

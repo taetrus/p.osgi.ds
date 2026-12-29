@@ -9,6 +9,7 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.io.IOException;
 import java.util.List;
 
 import javax.swing.BorderFactory;
@@ -24,9 +25,6 @@ import javax.swing.JTextField;
 import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import com.kk.pde.ds.openrouter.ModelEndpoint;
 import com.kk.pde.ds.openrouter.SavedSettings;
 
@@ -37,10 +35,9 @@ import com.kk.pde.ds.openrouter.SavedSettings;
 public class SettingsDialog extends JDialog {
 
 	private static final long serialVersionUID = 1L;
-	private static final Logger LOG = LoggerFactory.getLogger(SettingsDialog.class);
 	private static final Color FAILURE_COLOR = new Color(220, 80, 80);
 
-	private final ChatService chatService;
+	private final ChatConfig config;
 	private final JPasswordField apiKeyField;
 	private final JTextField modelField;
 	private final JTextField baseUrlField;
@@ -49,7 +46,8 @@ public class SettingsDialog extends JDialog {
 
 	public SettingsDialog(JFrame parent, ChatService chatService) {
 		super(parent, "Settings", true);
-		this.chatService = chatService;
+		config = chatService.getConfig();
+		SavedSettings saved = config.readSaved();
 
 		setPreferredSize(new Dimension(520, 360));
 		setResizable(false);
@@ -80,8 +78,7 @@ public class SettingsDialog extends JDialog {
 		apiKeyField.setBorder(DarkTheme.inputBorder());
 		// Show only the saved value. A key from -D or the environment stays out of the
 		// field, so Save cannot copy it into the plaintext settings file.
-		final ChatConfig config = chatService.getConfig();
-		apiKeyField.setText(config.getSavedApiKey());
+		apiKeyField.setText(saved.getApiKey());
 		formPanel.add(apiKeyField, gbc);
 		String keySource = config.getFallbackApiKeySource();
 		addHint(formPanel, gbc, 1, keySource.isEmpty()
@@ -100,7 +97,7 @@ public class SettingsDialog extends JDialog {
 		modelField.setForeground(DarkTheme.FG_PRIMARY);
 		modelField.setCaretColor(DarkTheme.FG_PRIMARY);
 		modelField.setBorder(DarkTheme.inputBorder());
-		modelField.setText(config.getSavedModel());
+		modelField.setText(saved.getModel());
 		formPanel.add(modelField, gbc);
 		addHint(formPanel, gbc, 3, "Empty: uses " + config.getFallbackModel() + ".");
 
@@ -116,7 +113,7 @@ public class SettingsDialog extends JDialog {
 		baseUrlField.setForeground(DarkTheme.FG_PRIMARY);
 		baseUrlField.setCaretColor(DarkTheme.FG_PRIMARY);
 		baseUrlField.setBorder(DarkTheme.inputBorder());
-		baseUrlField.setText(config.getSavedBaseUrl());
+		baseUrlField.setText(saved.getBaseUrl());
 		formPanel.add(baseUrlField, gbc);
 		addHint(formPanel, gbc, 5, "Empty: uses " + config.getFallbackBaseUrl() + ".");
 
@@ -187,13 +184,17 @@ public class SettingsDialog extends JDialog {
 	 * saved value, so the setting falls back to -D, the environment or the default.
 	 */
 	private void saveSettings() {
-		chatService.setApiKey(new String(apiKeyField.getPassword()).trim());
-		chatService.setModel(modelField.getText().trim());
-		chatService.setBaseUrl(baseUrlField.getText().trim());
+		try {
+			config.save(fields());
+			dispose();
+		} catch (IOException e) {
+			showStatus(e.getMessage(), FAILURE_COLOR);
+		}
+	}
 
-		chatService.getConfig().saveAsync();
-		LOG.info("Settings saved to disk");
-		dispose();
+	/** The values of the fields. An empty field is "not saved". */
+	private SavedSettings fields() {
+		return new SavedSettings(new String(apiKeyField.getPassword()), modelField.getText(), baseUrlField.getText());
 	}
 
 	private void showStatus(String text, Color color) {
@@ -207,8 +208,7 @@ public class SettingsDialog extends JDialog {
 		showStatus("Testing connection...", DarkTheme.FG_DIM);
 
 		// Test the endpoint that the user would get after a save.
-		final ModelEndpoint endpoint = new ModelEndpoint(new SavedSettings(
-			new String(apiKeyField.getPassword()), modelField.getText(), baseUrlField.getText()));
+		final ModelEndpoint endpoint = new ModelEndpoint(fields());
 
 		new SwingWorker<ModelFetcher.Result, Void>() {
 			@Override
