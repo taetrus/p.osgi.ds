@@ -41,7 +41,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Test the line editor of the terminal page (Node test runner, no packages)
+      - name: Test the script of the terminal page (Node test runner, no packages)
         run: node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
 
   docs:

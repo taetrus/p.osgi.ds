@@ -47,8 +47,9 @@ node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js   
 ```
 
 - Put tests in the `src_test/` folder of the bundle, never in `src/test/java`. Read [testing.md](testing.md).
-- The line editor of the Terminal page has tests for the test runner of Node, in `com.kk.pde.ds.webconsole.terminal/res_test/`.
-  Read [webconsole-terminal.md](webconsole-terminal.md#tests-of-the-line-editor).
+- The line editor and the settings rules of the Terminal page have tests for the test runner of Node, in
+  `com.kk.pde.ds.webconsole.terminal/res_test/`.
+  Read [webconsole-terminal.md](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings).
 - For a bug, write a test that fails first. Then change the code until the test passes.
 - Do not use `-pl <module> -am`. List the module and its OSGi upstream modules. Read [testing.md](testing.md).
 

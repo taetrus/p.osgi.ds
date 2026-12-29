@@ -480,8 +480,8 @@ CI runs these two commands in this sequence:
 
 ### C.7 Do the tests of the Terminal page script
 
-The line editor of the Terminal page is JavaScript. Its tests are not a part of the Maven build. They are not in tier 1 or
-tier 2. They need Node and no packages. CI uses Node 22.
+The line editor and the settings rules (theme and font) of the Terminal page are JavaScript. Their tests are not a part of
+the Maven build. They are not in tier 1 or tier 2. They need Node and no packages. CI uses Node 22.
 
 1. Enter this command:
 
@@ -492,7 +492,7 @@ tier 2. They need Node and no packages. CI uses Node 22.
 2. Make sure that the exit code is 0 and that the result shows `fail 0`.
 
 CI does the same command in the `build` job. For the contents of the tests, refer to
-[webconsole-terminal.md](webconsole-terminal.md#tests-of-the-line-editor).
+[webconsole-terminal.md](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings).
 
 ### C.8 Read the results
 

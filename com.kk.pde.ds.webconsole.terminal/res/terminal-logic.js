@@ -290,7 +290,129 @@
         return { input: input, redraw: redraw, above: above, clearScreen: clearScreen, close: close };
     }
 
-    var api = { createLineEditor: createLineEditor };
+    // ---- Settings: theme and font ----------------------------------------------------------
+
+    // The only list of the themes. The first one is the default. The name goes into the storage of
+    // the browser, so do not change or remove one. Each theme other than Dark sets all 16 ANSI
+    // colors, so the red of an error line stays readable on its background. Dark is the xterm.js
+    // default: the look before themes existed.
+    var THEMES = [
+        { name: 'dark', label: 'Dark', colors: { background: '#000000', foreground: '#ffffff' } },
+        { name: 'light', label: 'Light', colors: {
+            background: '#ffffff', foreground: '#1f2328', cursor: '#1f2328', cursorAccent: '#ffffff',
+            selectionBackground: '#b6d7ff',
+            black: '#24292f', red: '#cf222e', green: '#116329', yellow: '#7d4e00',
+            blue: '#0969da', magenta: '#8250df', cyan: '#1b7c83', white: '#6e7781',
+            brightBlack: '#57606a', brightRed: '#a40e26', brightGreen: '#1a7f37', brightYellow: '#633c01',
+            brightBlue: '#218bff', brightMagenta: '#a475f9', brightCyan: '#3192aa', brightWhite: '#8c959f'
+        } },
+        { name: 'contrast', label: 'High contrast', colors: {
+            background: '#000000', foreground: '#ffffff', cursor: '#ffff00', cursorAccent: '#000000',
+            selectionBackground: '#ffffff', selectionForeground: '#000000',
+            black: '#000000', red: '#ff5555', green: '#55ff55', yellow: '#ffff55',
+            blue: '#6ca8ff', magenta: '#ff77ff', cyan: '#55ffff', white: '#ffffff',
+            brightBlack: '#b0b0b0', brightRed: '#ff8080', brightGreen: '#80ff80', brightYellow: '#ffff80',
+            brightBlue: '#99c2ff', brightMagenta: '#ff99ff', brightCyan: '#80ffff', brightWhite: '#ffffff'
+        } },
+        { name: 'solarized', label: 'Solarized Dark', colors: {
+            background: '#002b36', foreground: '#93a1a1', cursor: '#93a1a1', cursorAccent: '#002b36',
+            selectionBackground: '#274642',
+            // red: brighter than the Solarized #dc322f (3.3:1), for 5.0:1 on the background
+            black: '#073642', red: '#ff5f56', green: '#859900', yellow: '#b58900',
+            blue: '#268bd2', magenta: '#d33682', cyan: '#2aa198', white: '#eee8d5',
+            brightBlack: '#657b83', brightRed: '#cb4b16', brightGreen: '#859900', brightYellow: '#b58900',
+            brightBlue: '#268bd2', brightMagenta: '#6c71c4', brightCyan: '#2aa198', brightWhite: '#fdf6e3'
+        } }
+    ];
+
+    // The only list of the fonts, with the same rules. No family: the default of xterm.js.
+    var FONTS = [
+        { name: 'default', label: 'Default' },
+        { name: 'menlo', label: 'Menlo', family: 'Menlo, Monaco, monospace' },
+        { name: 'consolas', label: 'Consolas', family: 'Consolas, "Lucida Console", monospace' },
+        { name: 'dejavu', label: 'DejaVu Sans Mono', family: '"DejaVu Sans Mono", "Liberation Mono", monospace' },
+        { name: 'courier', label: 'Courier New', family: '"Courier New", Courier, monospace' }
+    ];
+    var FONT_SIZE = 15; // the xterm.js default, so the first look does not change
+    var FONT_SIZE_MIN = 10;
+    var FONT_SIZE_MAX = 24;
+
+    function named(list, name) {
+        return list.filter(function (entry) { return entry.name === name; })[0];
+    }
+
+    function validSize(size) {
+        return typeof size === 'number' && size % 1 === 0 && size >= FONT_SIZE_MIN && size <= FONT_SIZE_MAX;
+    }
+
+    /*
+     * The settings of the viewer: theme, font and font size. "storage" keeps them as one text:
+     *
+     *   load()      the stored text, or null. It can throw
+     *   save(text)  stores the text. It can throw
+     *
+     * themes and fonts are the lists for the toolbar. theme() and font() give the selected entry
+     * of the list. setTheme(name), setFont(name) and resize(step) change one setting and store
+     * all. They give false and change nothing for a name that is not in the list, and for a size
+     * outside the limits.
+     */
+    function createSettings(storage) {
+        var stored = load();
+        // Each value falls back alone, so one bad value does not reset the others.
+        var theme = named(THEMES, stored.theme) || THEMES[0];
+        var font = named(FONTS, stored.fontFamily) || FONTS[0];
+        var fontSize = validSize(stored.fontSize) ? stored.fontSize : FONT_SIZE;
+
+        function load() {
+            try {
+                return JSON.parse(storage.load()) || {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function save() {
+            try {
+                storage.save(JSON.stringify({ theme: theme.name, fontFamily: font.name, fontSize: fontSize }));
+            } catch (e) {
+                // No storage: the settings last for this page only.
+            }
+            return true;
+        }
+
+        return {
+            themes: THEMES,
+            fonts: FONTS,
+            theme: function () { return theme; },
+            font: function () { return font; },
+            fontSize: function () { return fontSize; },
+            setTheme: function (name) {
+                var next = named(THEMES, name);
+                if (!next) {
+                    return false;
+                }
+                theme = next;
+                return save();
+            },
+            setFont: function (name) {
+                var next = named(FONTS, name);
+                if (!next) {
+                    return false;
+                }
+                font = next;
+                return save();
+            },
+            resize: function (step) {
+                if (!validSize(fontSize + step)) {
+                    return false;
+                }
+                fontSize += step;
+                return save();
+            }
+        };
+    }
+
+    var api = { createLineEditor: createLineEditor, createSettings: createSettings };
     if (typeof module === 'object' && module.exports) {
         module.exports = api;
     } else {
