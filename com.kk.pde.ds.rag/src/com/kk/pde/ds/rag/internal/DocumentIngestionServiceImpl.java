@@ -28,6 +28,7 @@ import com.kk.pde.ds.rag.api.EmbeddingClient;
 import com.kk.pde.ds.rag.api.EmbeddingException;
 import com.kk.pde.ds.rag.api.IngestResult;
 import com.kk.pde.ds.rag.api.ScoredChunk;
+import com.kk.pde.ds.rag.api.SearchResult;
 import com.kk.pde.ds.rag.api.TextChunker;
 import com.kk.pde.ds.rag.api.VectorStore;
 
@@ -247,9 +248,9 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 	}
 
 	@Override
-	public List<ScoredChunk> search(String query, int topK) throws EmbeddingException {
+	public SearchResult search(String query, int topK) throws EmbeddingException {
 		if (query == null || query.trim().isEmpty()) {
-			return Collections.emptyList();
+			return new SearchResult(Collections.<ScoredChunk>emptyList(), 0);
 		}
 		return vectorStore.search(embeddingClient.embedQuery(query.trim()), topK);
 	}

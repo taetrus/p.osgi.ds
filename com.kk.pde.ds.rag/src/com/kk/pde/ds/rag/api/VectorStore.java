@@ -36,10 +36,10 @@ public interface VectorStore {
 	int replaceSource(String documentKey, List<Chunk> chunks, List<float[]> embeddings);
 
 	/**
-	 * Return the {@code topK} chunks most similar to the query embedding,
-	 * highest score first.
+	 * Return the {@code topK} chunks most similar to the query embedding. The search can compare only vectors
+	 * of the same length, so the result also has the number of the chunks that it left out.
 	 */
-	List<ScoredChunk> search(float[] queryEmbedding, int topK);
+	SearchResult search(float[] queryEmbedding, int topK);
 
 	/** Number of chunks currently stored. */
 	int size();

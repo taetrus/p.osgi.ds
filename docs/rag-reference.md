@@ -56,8 +56,9 @@ default. Refer to [llm-and-chatbot.md](llm-and-chatbot.md#precedence).
   this server must also have the embedding model. Set `openrouter.embeddings.model` to its name.
 - The model of the chat (`openrouter.model`, `OPENROUTER_MODEL` and the saved model) does not change the
   embedding model.
-- After a change of the base URL, the store keeps the vectors of the earlier endpoint. If the new endpoint
-  gives different vectors for the same text, ingest the documents again.
+- After a change of the base URL or of the embedding model, the store keeps the earlier vectors. Ingest the documents
+  again. A search finds out only one case by itself: the new vectors have a different length. Refer to
+  [Passages from a different embedding model](#passages-from-a-different-embedding-model).
 
 Before 2026-12-29, the client did not use the saved settings and `OPENROUTER_BASE_URL`, and it always
 needed a key.
@@ -98,9 +99,10 @@ needed a key.
   `README.md (chunk 1)`.
 - The ingestion stores a file completely or not at all. If a file fails, the old chunks of that
   file stay in the store.
-- A file with no text, for example an empty file or a scan with no OCR, is not stored, and it is not a failed file. The
-  result counts it (`1 with no text`) and names it: `~ empty.txt -> no text, so it is not stored`. If the store has chunks of an
-  earlier version of the file, they go away: `~ empty.txt -> no text, so its 3 earlier chunk(s) are removed`.
+- The ingestion does not store a file with no text, for example an empty file or a scan with no OCR. It is not a
+  failed file. The result counts it (`1 with no text`) and names it: `~ empty.txt -> no text, so it is not stored`.
+- If the store has chunks of an earlier version of such a file, they go away. The result then says
+  `~ empty.txt -> no text, so its 3 earlier chunk(s) are removed`.
 - When the bundle stops, the `-Drag.docs.dir` ingest stops after the current file. The log then names the files
   that the ingest did not process, after `Stopped: the ingest was interrupted.`
 - When the model endpoint fails, the ingest stops. Refer to
@@ -243,6 +245,8 @@ A `document_search` call fails in these cases:
 - The `top_k` argument is not an integer: `Error: 'top_k' must be an integer, not 'abc'`.
 - The embedding request for the query failed. The text gives the cause, for example
   `Error: the document search failed: the model endpoint gave HTTP 401: ...`.
+- The store has passages, but all of them are from a different embedding model. Refer to
+  [Passages from a different embedding model](#passages-from-a-different-embedding-model).
 
 An empty document store and a search with no hits are not failures. The tool result also has the
 names of the source documents. The chat shows them in the
@@ -281,6 +285,22 @@ only the HTTP status. An answer with HTTP 200 and an `error` field stops the ing
 
 The client sends a maximum of 16 chunks in one request. After a failed request, it sends no more
 requests for that file.
+
+## Passages from a different embedding model
+
+A search can compare the query only with vectors of the same length. After a change of the base URL or of
+the embedding model, the stored vectors can have a different length:
+
+| Stored passages | Result of `document_search` |
+|-----------------|-----------------------------|
+| None has the length of the query | A failure: `Error: the document search failed: the 12 stored passage(s) are from a different embedding model. Ingest the documents again` |
+| Only some have the length of the query | The passages that fit. Then this text: `The search left out 3 stored passage(s), because they are from a different embedding model. Ingest their documents again.` |
+
+An ingest of the same files replaces their passages. The passages of a file that does not exist now stay until the
+product stops, because the store is only in memory.
+
+If the two models give vectors of the same length, the search cannot see the difference. The scores then have no
+meaning, and there is no warning.
 
 ## Network access
 

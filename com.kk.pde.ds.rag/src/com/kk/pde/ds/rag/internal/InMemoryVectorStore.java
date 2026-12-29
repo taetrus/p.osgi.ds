@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 
 import com.kk.pde.ds.rag.api.Chunk;
 import com.kk.pde.ds.rag.api.ScoredChunk;
+import com.kk.pde.ds.rag.api.SearchResult;
 import com.kk.pde.ds.rag.api.VectorStore;
 
 /**
@@ -108,21 +109,26 @@ public class InMemoryVectorStore implements VectorStore {
 	}
 
 	@Override
-	public List<ScoredChunk> search(float[] queryEmbedding, int topK) {
+	public SearchResult search(float[] queryEmbedding, int topK) {
 		List<ScoredChunk> results = new ArrayList<ScoredChunk>();
+		int leftOut = 0;
 		if (queryEmbedding == null || queryEmbedding.length == 0) {
-			return results;
+			return new SearchResult(results, leftOut);
 		}
 		double queryNorm = l2norm(queryEmbedding);
 		if (queryNorm == 0.0) {
-			return results;
+			return new SearchResult(results, leftOut);
 		}
 
 		lock.readLock().lock();
 		try {
 			for (Entry e : entries) {
-				if (e.vector.length != queryEmbedding.length || e.norm == 0.0) {
-					continue; // dimension mismatch (e.g. model changed) or zero vector
+				if (e.vector.length != queryEmbedding.length) {
+					leftOut++; // for example, the embedding model changed after the ingest
+					continue;
+				}
+				if (e.norm == 0.0) {
+					continue;
 				}
 				double dot = 0.0;
 				for (int i = 0; i < queryEmbedding.length; i++) {
@@ -143,7 +149,7 @@ public class InMemoryVectorStore implements VectorStore {
 		});
 
 		int limit = topK > 0 ? Math.min(topK, results.size()) : results.size();
-		return new ArrayList<ScoredChunk>(results.subList(0, limit));
+		return new SearchResult(results.subList(0, limit), leftOut);
 	}
 
 	@Override

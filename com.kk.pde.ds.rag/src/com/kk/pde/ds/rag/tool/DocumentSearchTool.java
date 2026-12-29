@@ -18,6 +18,7 @@ import com.kk.pde.ds.mcp.api.ToolResult;
 import com.kk.pde.ds.rag.api.DocumentIngestionService;
 import com.kk.pde.ds.rag.api.EmbeddingException;
 import com.kk.pde.ds.rag.api.ScoredChunk;
+import com.kk.pde.ds.rag.api.SearchResult;
 
 /**
  * Retrieval-as-a-tool: the LLM calls {@code document_search} when it decides it
@@ -87,11 +88,17 @@ public class DocumentSearchTool implements IMcpTool {
 				+ "(set -Drag.docs.dir at startup, or use the ingest_documents tool).");
 		}
 
-		List<ScoredChunk> hits;
+		SearchResult found;
 		try {
-			hits = ingestion.search(query, limit(topK));
+			found = ingestion.search(query, limit(topK));
 		} catch (EmbeddingException e) {
 			return ToolResult.failure("Error: the document search failed: " + e.getMessage());
+		}
+		List<ScoredChunk> hits = found.getHits();
+		int leftOut = found.getChunksLeftOut();
+		if (hits.isEmpty() && leftOut > 0) {
+			return ToolResult.failure("Error: the document search failed: the " + leftOut
+				+ " stored passage(s) are from a different embedding model. Ingest the documents again");
 		}
 		if (hits.isEmpty()) {
 			return ToolResult.ok("No relevant passages found for: " + query);
@@ -107,6 +114,10 @@ public class DocumentSearchTool implements IMcpTool {
 				.append(hit.getChunk().getCitation())
 				.append("  (score ").append(String.format(Locale.ROOT, "%.3f", hit.getScore())).append(")\n");
 			sb.append(truncate(hit.getChunk().getText())).append("\n\n");
+		}
+		if (leftOut > 0) {
+			sb.append("The search left out ").append(leftOut).append(" stored passage(s), because they are from a ")
+				.append("different embedding model. Ingest their documents again.");
 		}
 		return ToolResult.ok(sb.toString().trim(), sources);
 	}

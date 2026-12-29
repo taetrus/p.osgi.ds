@@ -124,6 +124,7 @@ These calls are failures:
 - `http_fetch` gets no answer, for example because the connection is refused, or because the server does not
   use HTTP.
 - `document_search` cannot embed the query, because the request to the model endpoint fails.
+- `document_search` finds only passages from a [different embedding model](rag-reference.md#passages-from-a-different-embedding-model).
 - `ingest_documents` gets a path that does not exist, or a file fails and no file is stored.
 - The tool throws an exception. The text is then `Error: <message>`.
 - The tool returns `null`.
@@ -163,7 +164,7 @@ The server has 9 tools when all bundles of the main product are active.
 | `date_time` | `mcp.server` | `format` (optional) | The current date and time. The default pattern is `yyyy-MM-dd HH:mm:ss z`. `format` is a `SimpleDateFormat` pattern. |
 | `bundle_list` | `mcp.server` | `filter` (optional) | One line for each bundle: ID, symbolic name, version and state. `filter` is a substring of the symbolic name. Case is not important. |
 | `http_fetch` | `mcp.server` | `url` (required) | Sends a GET request. The tool accepts only `http://` and `https://` URLs. The connect and read timeouts are 5 s each. The tool returns the status and a maximum of 4096 characters of the body. It does not follow a redirect: it returns the status and the `Location` header. |
-| `document_search` | `rag` | `query` (required), `top_k` (optional) | The best passages with citation and score. `top_k` is 5 by default. A value above 20 gives 20. A value below 1, or a value that is not a number, gives 5. Each passage is a maximum of 800 characters. |
+| `document_search` | `rag` | `query` (required), `top_k` (optional) | The best passages with citation and score. `top_k` is an integer, 5 by default. A value above 20 gives 20, and a value below 1 gives 5. Each passage is a maximum of 800 characters. |
 | `ingest_documents` | `rag` | `path` (required) | Ingests a file, or a folder and its subfolders. Returns the result of each file and the new chunk count. |
 
 For the RAG tools, refer to [rag-reference.md](rag-reference.md). For a test procedure for

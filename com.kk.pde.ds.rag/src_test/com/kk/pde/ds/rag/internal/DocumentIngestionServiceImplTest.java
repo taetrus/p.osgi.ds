@@ -67,7 +67,7 @@ class DocumentIngestionServiceImplTest {
 
 		assertEquals(2, r.getFilesIngested());
 		assertEquals(2, service.chunkCount());
-		List<ScoredChunk> hits = service.search("rockets orbit fuel", 1);
+		List<ScoredChunk> hits = service.search("rockets orbit fuel", 1).getHits();
 		assertEquals("rockets.md", hits.get(0).getChunk().getSource());
 	}
 
@@ -92,7 +92,7 @@ class DocumentIngestionServiceImplTest {
 		IngestResult r = service.ingestPath(tmp.toString());
 
 		assertEquals(1, service.chunkCount());
-		assertEquals("b.txt", service.search("alpha text", 5).get(0).getChunk().getSource());
+		assertEquals("b.txt", service.search("alpha text", 5).getHits().get(0).getChunk().getSource());
 		assertTrue(r.getDetail().contains("~ a.txt -> no text, so its 1 earlier chunk(s) are removed"), r.getDetail());
 	}
 
@@ -110,7 +110,7 @@ class DocumentIngestionServiceImplTest {
 
 		assertEquals(2, service.chunkCount());
 		Set<String> texts = new HashSet<String>();
-		for (ScoredChunk s : service.search("live", 10)) {
+		for (ScoredChunk s : service.search("live", 10).getHits()) {
 			texts.add(s.getChunk().getText());
 			assertEquals("README.md", s.getChunk().getSource());
 		}

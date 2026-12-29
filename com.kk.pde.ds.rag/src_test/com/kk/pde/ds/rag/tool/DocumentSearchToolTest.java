@@ -23,6 +23,7 @@ import com.kk.pde.ds.rag.api.Chunk;
 import com.kk.pde.ds.rag.api.DocumentIngestionService;
 import com.kk.pde.ds.rag.api.IngestResult;
 import com.kk.pde.ds.rag.api.ScoredChunk;
+import com.kk.pde.ds.rag.api.SearchResult;
 
 /** Tutorial: test an {@code IMcpTool} through {@code execute(Map)} with a fake service. */
 class DocumentSearchToolTest {
@@ -53,9 +54,9 @@ class DocumentSearchToolTest {
 		}
 
 		@Override
-		public List<ScoredChunk> search(String query, int topK) {
+		public SearchResult search(String query, int topK) {
 			lastTopK = topK;
-			return hits;
+			return new SearchResult(hits, 0);
 		}
 
 		@Override
