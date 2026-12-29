@@ -85,6 +85,60 @@ class EmbeddingFailureTest {
 		assertTrue(result.getText().contains("User not found."), result.getText());
 	}
 
+	/** The endpoint gives vectors of this length. A different embedding model gives a different length. */
+	private void useAModelWithVectorsOfLength(int length) {
+		endpoint.answer(inputs -> {
+			String vector = String.join(",", Collections.nCopies(length, "1"));
+			StringBuilder data = new StringBuilder();
+			for (int i = 0; i < inputs.size(); i++) {
+				data.append(i == 0 ? "" : ",").append("{\"index\":" + i + ",\"embedding\":[" + vector + "]}");
+			}
+			return LocalModelEndpoint.http(200, "{\"data\":[" + data + "]}");
+		});
+	}
+
+	/**
+	 * The user saved a different base URL or started with a different embedding model. Before the change, the
+	 * text was "No relevant passages found".
+	 */
+	@Test
+	void aSearchIsAFailureWhenNoStoredPassageFitsTheEmbeddingModel() throws IOException {
+		write("cats.txt", "Cats purr and sleep in the sun.");
+		write("dogs.txt", "Dogs run.");
+		useAModelWithVectorsOfLength(3);
+		ingest();
+		useAModelWithVectorsOfLength(4);
+
+		ToolResult result = search("cats");
+
+		assertEquals("Error: the document search failed: the 2 stored passage(s) are from a different embedding model."
+			+ " Ingest the documents again", result.getText());
+		assertTrue(result.isFailure());
+	}
+
+	/** The user ingested only one of the documents again. */
+	@Test
+	void aSearchSaysHowManyPassagesItLeftOut() throws IOException {
+		write("cats.txt", "Cats purr and sleep in the sun.");
+		write("dogs.txt", "Dogs run.");
+		useAModelWithVectorsOfLength(3);
+		ingest();
+		useAModelWithVectorsOfLength(4);
+		ingest.execute(Collections.singletonMap("path", tmp.resolve("cats.txt").toString()));
+
+		ToolResult result = search("cats");
+
+		String text = result.getText();
+		assertFalse(result.isFailure(), text);
+		assertTrue(text.startsWith("Found 1 relevant passage(s):"), text);
+		assertTrue(text.endsWith("\n\nThe search left out 1 stored passage(s), because they are from a different"
+			+ " embedding model. Ingest their documents again."), text);
+		assertEquals(Collections.singletonList("cats.txt"), result.getSources());
+
+		ingest();
+		assertFalse(search("cats").getText().contains("left out"), "after an ingest of all documents");
+	}
+
 	/** The text of a stored or failed file is in the request, so the endpoint can select by it. */
 	private static LocalModelEndpoint.Answer failOn(String word, int status, String body) {
 		return inputs -> inputs.toString().contains(word) ? LocalModelEndpoint.http(status, body) : null;
@@ -110,7 +164,7 @@ class EmbeddingFailureTest {
 		assertFalse(result.isFailure(), "some files are stored");
 	}
 
-	/** Some providers give an error with HTTP 200. The error is not about the text of the file. */
+	/** Some model endpoints give an error with HTTP 200. The error is not about the text of the file. */
 	@Test
 	void anErrorWithASuccessStatusStopsTheIngest() throws IOException {
 		write("a.txt", "Cats purr.");
@@ -155,6 +209,21 @@ class EmbeddingFailureTest {
 		assertTrue(text.startsWith("Ingested 0 file(s), 1 failed, 1 not processed, 0 chunk(s) added."), text);
 		assertTrue(text.contains("! a.txt -> no answer from the model endpoint"), text);
 		assertTrue(text.endsWith("Knowledge base now holds 0 chunk(s)."), text);
+	}
+
+	/** Before the change, the empty file counted as ingested, so the ingest was not a failure. */
+	@Test
+	void aFileWithNoTextDoesNotHideThatNothingIsStored() throws IOException {
+		write("a-empty.txt", " \n");
+		write("b.txt", "Rockets burn fuel.");
+		endpoint.answer(failOn("Rockets", 503, "overloaded"));
+
+		ToolResult result = ingest();
+
+		String text = result.getText();
+		assertTrue(result.isFailure(), text);
+		assertTrue(text.startsWith("Ingested 0 file(s), 1 failed, 1 with no text, 0 chunk(s) added."), text);
+		assertTrue(text.contains("~ a-empty.txt -> no text, so it is not stored"), text);
 	}
 
 	/** Fail the second request from now, and answer all others. */

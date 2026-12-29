@@ -145,7 +145,7 @@ The version of Equinox in the JAR is the version of the product. The target plat
 
 ## Tests
 
-The class `MainTest` in `fatjar/src/test/java` has 15 tests. Each test makes a small product directory, packs it into a JAR and starts this JAR with `java -jar` from a different working directory. The product has the framework of the built product and four empty bundles. Thus the tests open no port and no window. The class `SmallFatJar` makes the product, and `Probe.java` is the code of its bundles.
+The class `MainTest` in `fatjar/src/test/java` has the tests of the launcher. Each test makes a small product directory, packs it into a JAR and starts this JAR with `java -jar` from a different working directory. The product has the framework of the built product and four empty bundles. Thus the tests open no port and no window. The class `SmallFatJar` makes the product, and `Probe.java` is the code of its bundles.
 
 The tests examine:
 

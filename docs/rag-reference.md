@@ -56,8 +56,9 @@ default. Refer to [llm-and-chatbot.md](llm-and-chatbot.md#precedence).
   this server must also have the embedding model. Set `openrouter.embeddings.model` to its name.
 - The model of the chat (`openrouter.model`, `OPENROUTER_MODEL` and the saved model) does not change the
   embedding model.
-- After a change of the base URL, the store keeps the vectors of the earlier endpoint. If the new endpoint
-  gives different vectors for the same text, ingest the documents again.
+- After a change of the base URL or of the embedding model, the store keeps the earlier vectors. Ingest the documents
+  again. A search finds out only one case by itself: the new vectors have a different length. Refer to
+  [Passages from a different embedding model](#passages-from-a-different-embedding-model).
 
 Before 2026-12-29, the client did not use the saved settings and `OPENROUTER_BASE_URL`, and it always
 needed a key.
@@ -98,7 +99,12 @@ needed a key.
   `README.md (chunk 1)`.
 - The ingestion stores a file completely or not at all. If a file fails, the old chunks of that
   file stay in the store.
-- When the bundle stops, the `-Drag.docs.dir` ingest stops after the current file.
+- The ingestion does not store a file with no text, for example an empty file or a scan with no OCR. It is not a
+  failed file. The result counts it (`1 with no text`) and names it: `~ empty.txt -> no text, so it is not stored`.
+- If the store has chunks of an earlier version of such a file, they go away. The result then says
+  `~ empty.txt -> no text, so its 3 earlier chunk(s) are removed`.
+- When the bundle stops, the `-Drag.docs.dir` ingest stops after the current file. The log then names the files
+  that the ingest did not process, after `Stopped: the ingest was interrupted.`
 - When the model endpoint fails, the ingest stops. Refer to
   [Failures of the model endpoint](#failures-of-the-model-endpoint).
 - The parser has these limits against a hostile or broken file:
@@ -180,8 +186,8 @@ For server runs, set `-Djava.awt.headless=true`. PDFBox and ImageIO use AWT.
    DocumentIngestionService - Auto-ingesting documents from /path/to/your/documents
    DocumentIngestionService - Auto-ingest complete: Ingested N file(s), 0 failed, M chunk(s) added.
    ```
-   If the path does not exist, if each file failed, or if the model endpoint stopped the ingest, the
-   log shows a warning. The warning starts with `Auto-ingest did not complete:` and gives the full
+   If the path does not exist, if a file failed and no file was stored, or if the ingest stopped before the last
+   file, the log shows a warning. The warning starts with `Auto-ingest did not complete:` and gives the full
    result with the names of the files.
 5. In the chatbot, ask a question about your documents. The model calls
    `document_search`. The answer includes citations such as `report.pdf (chunk 3)`.
@@ -198,7 +204,7 @@ or send JSON-RPC requests to the MCP server at `http://localhost:8080/mcp`.
 |------|----------|----------|---------|-------------|
 | `ingest_documents` | `path` | yes | none | A file or a folder to ingest. |
 | `document_search` | `query` | yes | none | The search text. |
-| `document_search` | `top_k` | no | `5` | Number of passages to return. A value above 20 gives 20. A value below 1, or a value that is not a number, gives 5. |
+| `document_search` | `top_k` | no | `5` | Number of passages to return. An integer above 20 gives 20, and an integer below 1 gives 5. `5` and `5.0` are integers. Each other value is a failure. |
 
 To ingest a folder, use this request:
 
@@ -228,7 +234,7 @@ An `ingest_documents` call fails (`isError: true`) in these cases:
 
 - The `path` argument is missing.
 - The path does not exist.
-- Each file that the ingest tried failed.
+- A file failed, and no file was stored. Files with no text do not change this rule.
 
 If the ingest stored some files, the call is not a failure. The text names each failed file and
 the cause. If the path contains no supported document, the call is also not a failure.
@@ -236,8 +242,11 @@ the cause. If the path contains no supported document, the call is also not a fa
 A `document_search` call fails in these cases:
 
 - The `query` argument is missing.
+- The `top_k` argument is not an integer: `Error: 'top_k' must be an integer, not 'abc'`.
 - The embedding request for the query failed. The text gives the cause, for example
   `Error: the document search failed: the model endpoint gave HTTP 401: ...`.
+- The store has passages, but all of them are from a different embedding model. Refer to
+  [Passages from a different embedding model](#passages-from-a-different-embedding-model).
 
 An empty document store and a search with no hits are not failures. The tool result also has the
 names of the source documents. The chat shows them in the
@@ -276,6 +285,22 @@ only the HTTP status. An answer with HTTP 200 and an `error` field stops the ing
 
 The client sends a maximum of 16 chunks in one request. After a failed request, it sends no more
 requests for that file.
+
+## Passages from a different embedding model
+
+A search can compare the query only with vectors of the same length. After a change of the base URL or of
+the embedding model, the stored vectors can have a different length:
+
+| Stored passages | Result of `document_search` |
+|-----------------|-----------------------------|
+| None has the length of the query | A failure: `Error: the document search failed: the 12 stored passage(s) are from a different embedding model. Ingest the documents again` |
+| Only some have the length of the query | The passages that fit. Then this text: `The search left out 3 stored passage(s), because they are from a different embedding model. Ingest their documents again.` |
+
+An ingest of the same files replaces their passages. The passages of a file that does not exist now stay until the
+product stops, because the store is only in memory.
+
+If the two models give vectors of the same length, the search cannot see the difference. The scores then have no
+meaning, and there is no warning.
 
 ## Network access
 
@@ -382,5 +407,14 @@ the RAG bundle. The OCR engine came later, in commit `27e7bfa` on 2026-07-08.
   - A key that was written to the settings file while the product ran was in the next search request.
   - With no key and the default address, the ingest failed with the text for the missing key.
   - Not tested: a real model endpoint, LM Studio, and Windows.
+- **2026-12-30 (issue #82, corrections of the review):** the macOS product with Java 21, headless, and a mock model
+  endpoint:
+  - A folder with one empty file and one good file, and HTTP 503 from the endpoint: `ingest_documents` gave
+    `isError: true`, with `0 file(s), 1 failed, 1 with no text`. With no fault, it stored the good file.
+  - The mock then gave longer vectors. `document_search` gave `isError: true`, and named the passages from a
+    different embedding model. After the ingest of a new file, it gave the new passage and the number that it left out.
+  - A stored file that was empty at the next ingest had no passages in the store after it.
+  - `top_k` `abc` gave `isError: true`.
+  - Not tested on the product: an interrupted ingest, a real model endpoint, and Windows.
 - **Not verified at runtime:** the current count of 8 DS components. That count comes
   from the `OSGI-INF/*.xml` descriptors in the source, not from a runtime check.

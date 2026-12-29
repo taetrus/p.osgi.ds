@@ -121,11 +121,15 @@ These calls are failures:
 
 - An argument is missing or invalid.
 - `calculator` divides by zero.
-- `http_fetch` gets no answer, for example because the connection is refused.
+- `http_fetch` gets no answer, for example because the connection is refused, or because the server does not
+  use HTTP.
 - `document_search` cannot embed the query, because the request to the model endpoint fails.
-- `ingest_documents` gets a path that does not exist, or each file that it tries fails.
+- `document_search` finds only passages from a [different embedding model](rag-reference.md#passages-from-a-different-embedding-model).
+- `ingest_documents` gets a path that does not exist, or a file fails and no file is stored.
 - The tool throws an exception. The text is then `Error: <message>`.
 - The tool returns `null`.
+- The tool is for a different version of the tool contract. The text names the tool and the version that it needs:
+  `Error: the tool '<name>' does not fit this product. A tool needs version 2.0 of the package com.kk.pde.ds.mcp.api (...)`.
 
 These calls are not failures:
 
@@ -133,7 +137,7 @@ These calls are not failures:
 - `ingest_documents` stores some files, and other files fail. The text names each failed file
   and the cause. If the model endpoint stopped the ingest, the text also names the files that the
   tool did not process.
-- `ingest_documents` finds no supported document in a path that exists.
+- `ingest_documents` finds no supported document in a path that exists, or only files with no text.
 - `http_fetch` gets an HTTP status. This includes 404 and 500, and a response that ends before
   the body is complete.
 
@@ -145,7 +149,7 @@ call stays on one line:
 | `INFO` | `Tool call: <name> args=<arguments>` |
 | `DEBUG` | `Tool result of <name>: <text>` |
 | `WARN` | `Tool call failed: <name>: <text>`, or `Unknown tool: <name>` |
-| `ERROR` | `Tool call failed: <name>` with the stack trace, when the tool threw an exception |
+| `ERROR` | `Tool call failed: <name>` with the stack trace, when the tool threw an exception or is for a different version of the contract |
 
 ## Tools
 
@@ -160,7 +164,7 @@ The server has 9 tools when all bundles of the main product are active.
 | `date_time` | `mcp.server` | `format` (optional) | The current date and time. The default pattern is `yyyy-MM-dd HH:mm:ss z`. `format` is a `SimpleDateFormat` pattern. |
 | `bundle_list` | `mcp.server` | `filter` (optional) | One line for each bundle: ID, symbolic name, version and state. `filter` is a substring of the symbolic name. Case is not important. |
 | `http_fetch` | `mcp.server` | `url` (required) | Sends a GET request. The tool accepts only `http://` and `https://` URLs. The connect and read timeouts are 5 s each. The tool returns the status and a maximum of 4096 characters of the body. It does not follow a redirect: it returns the status and the `Location` header. |
-| `document_search` | `rag` | `query` (required), `top_k` (optional) | The best passages with citation and score. `top_k` is 5 by default. A value above 20 gives 20. A value below 1, or a value that is not a number, gives 5. Each passage is a maximum of 800 characters. |
+| `document_search` | `rag` | `query` (required), `top_k` (optional) | The best passages with citation and score. `top_k` is an integer, 5 by default. A value above 20 gives 20, and a value below 1 gives 5. Each passage is a maximum of 800 characters. |
 | `ingest_documents` | `rag` | `path` (required) | Ingests a file, or a folder and its subfolders. Returns the result of each file and the new chunk count. |
 
 For the RAG tools, refer to [rag-reference.md](rag-reference.md). For a test procedure for
@@ -273,9 +277,13 @@ Use `EchoTool` in `com.kk.pde.ds.mcp.server` as the model.
 
    If the class writes log lines, also import `org.slf4j;version="1.7.32"`.
 
-   Do not omit the version range. A bundle with the range `[1.0,2)` is for the old contract,
-   in which `execute` returned a `String`. The framework does not resolve such a bundle. The
-   error message is `Unresolved requirement: Import-Package: com.kk.pde.ds.mcp.api`.
+   Do not omit the version range. It is the only protection against a different version of the contract:
+
+   - With the range, the framework refuses a bundle that does not fit. For example, a bundle with the range
+     `[1.0,2)` is for the old contract, in which `execute` returned a `String`. The framework does not resolve
+     such a bundle. The error message is `Unresolved requirement: Import-Package: com.kk.pde.ds.mcp.api`.
+   - With no range, the framework starts each such bundle, and the tool is in the tool list. The fault shows only
+     when a client calls the tool: each call fails with `Error: the tool '<name>' does not fit this product. ...`.
 
 4. Make sure that the `Service-Component` header includes the new XML file. The value
    `OSGI-INF/*.xml` includes all files. Some bundles list each file by name.

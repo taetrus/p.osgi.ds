@@ -1,7 +1,5 @@
 package com.kk.pde.ds.chatbot;
 
-import java.util.List;
-
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -11,10 +9,11 @@ import org.slf4j.LoggerFactory;
 import com.kk.pde.ds.mcp.llm.Conversation;
 import com.kk.pde.ds.mcp.llm.OpenRouterAgent;
 import com.kk.pde.ds.mcp.llm.TurnResult;
+import com.kk.pde.ds.openrouter.ModelEndpoint;
 
 /**
- * DS component of the chat window. It has the one {@link Conversation} of the window and its settings.
- * {@link ChatConfig} has the settings.
+ * DS component of the chat window. It has the one {@link Conversation} of the window and its settings
+ * ({@link ChatConfig}).
  *
  * Registered as a service so other bundles (e.g. App) can inject it.
  */
@@ -29,7 +28,12 @@ public class ChatService {
 
 	@Activate
 	public void activate() {
-		config = new ChatConfig();
+		start(new ChatConfig());
+	}
+
+	/** Start with these settings. Package-private so that a test can use a temporary file. */
+	void start(ChatConfig config) {
+		this.config = config;
 		conversation = agent.newConversation();
 		LOG.info("ChatService activated (config loaded)");
 	}
@@ -54,9 +58,13 @@ public class ChatService {
 	public TurnResult send(String userMessage) {
 		LOG.info("Sending chat message: {}", userMessage);
 
-		// The endpoint has the session model. /llm/chat uses the same agent, but it reads the settings
-		// file, so a session model does not change its requests.
-		TurnResult result = conversation.send(userMessage, null, config.getEndpoint());
+		String sessionModel;
+		ModelEndpoint endpoint;
+		synchronized (config) { // a save between the two calls would give a mix of two settings
+			sessionModel = config.getSessionModel();
+			endpoint = config.getEndpoint();
+		}
+		TurnResult result = conversation.send(userMessage, sessionModel, endpoint);
 
 		LOG.info("Chat {}: {}", result.isFailure() ? "failure" : "answer", result.getText());
 		return result;
@@ -66,18 +74,5 @@ public class ChatService {
 	public void clearConversation() {
 		conversation.clear();
 		LOG.info("Conversation cleared");
-	}
-
-	/** Get the API base URL. */
-	public String getBaseUrl() {
-		return config.getBaseUrl();
-	}
-
-	/**
-	 * Fetch available models from the configured API endpoint.
-	 * Runs synchronously — caller should invoke from a background thread.
-	 */
-	public ModelFetcher.Result fetchModels() {
-		return ModelFetcher.fetchModels(config.getEndpoint());
 	}
 }

@@ -3,6 +3,9 @@ package com.kk.pde.ds.chatbot;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
+
+import javax.swing.SwingWorker;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +50,31 @@ public final class ModelFetcher {
 	}
 
 	/**
+	 * Do {@link #fetchModels} on a background thread, and then give the result to the window on the event
+	 * dispatch thread.
+	 */
+	static void fetchModelsAsync(final ModelEndpoint endpoint, final Consumer<Result> window) {
+		new SwingWorker<Result, Void>() {
+			@Override
+			protected Result doInBackground() {
+				return fetchModels(endpoint);
+			}
+
+			@Override
+			protected void done() {
+				Result result;
+				try {
+					result = get();
+				} catch (Exception e) { // a fault in the code: fetchModels() makes a result from each failed request
+					LOG.error("Cannot fetch the models", e);
+					result = new Result(Collections.<String>emptyList(), "Connection failed: " + e);
+				}
+				window.accept(result);
+			}
+		}.execute();
+	}
+
+	/**
 	 * Get the models that support tools. A model with no {@code supported_parameters} field also goes into
 	 * the list: LM Studio, for example, does not give the field. This call waits for the answer, so do not
 	 * use it on the event dispatch thread.
@@ -54,7 +82,7 @@ public final class ModelFetcher {
 	public static Result fetchModels(ModelEndpoint endpoint) {
 		Object answer;
 		try {
-			answer = endpoint.get("/models");
+			answer = endpoint.getModelList();
 		} catch (ModelEndpointException e) {
 			return new Result(Collections.<String>emptyList(), "Connection failed: " + e.getMessage());
 		}

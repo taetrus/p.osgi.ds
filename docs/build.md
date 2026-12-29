@@ -102,7 +102,7 @@ The job is a matrix of the four phases of `verify.ps1`. Each phase has its own W
 |-------|--------|---------|
 | `ps-build` | 4 | The full build in two shells, the fat JAR with the tests of its launcher, the build without tests |
 | `tests` | 7 | The single-test commands |
-| `runtime` | 10 | The product start, the MCP call, the terminal commands, the console log file, the pde2tycho scan |
+| `runtime` | 11 | The product start, the MCP call, the terminal commands, the console log file, the pde2tycho scan |
 | `resume` | 2 | The install and the build that continues from `distribution` |
 
 The `runtime` phase first builds the product with the quick build, `clean package -DskipTests`. No phase uses files of a different phase. When you add a check to a phase, also change the number `expected` of that phase in the workflow. Each phase uploads its logs as the artifact `windows-docs-logs-<phase>`.
@@ -557,12 +557,12 @@ p.osgi.ds/
 │   │   ├── ModelFetcher.java         # Model list (tool-capable models only)
 │   │   ├── MarkdownStyler.java       # Markdown rendering of replies
 │   │   └── DarkTheme.java            # Swing dark theme
-│   └── src_test/                     # 5 *Test classes
+│   └── src_test/                     # 6 *Test classes
 │
 ├── com.kk.pde.ds.rag/                # Document Q&A (RAG) bundle
 │   ├── OSGI-INF/
 │   ├── src/com/kk/pde/ds/rag/
-│   │   ├── api/                      # DocumentParser, TextChunker, EmbeddingClient, VectorStore, OcrEngine, ...
+│   │   ├── api/                      # DocumentParser, TextChunker, EmbeddingClient, VectorStore, SearchResult, OcrEngine, ...
 │   │   ├── internal/                 # Implementations (PDFBox parser, chunker, embeddings, OCR, ...)
 │   │   └── tool/                     # DocumentSearchTool, IngestDocumentsTool
 │   └── src_test/                     # 8 *Test classes, Fakes and LocalModelEndpoint (a small server)
@@ -689,7 +689,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 |--------|-------|
 | Maven modules | 21 in the root pom. The reactor has 22 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
 | Application bundles | 18 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, openrouter, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 357 in 48 classes across 12 bundles: 344 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Tests | 401 in 49 classes across 12 bundles: 388 plain-JVM (`*Test`) and 13 in-framework (`*IT`). On macOS, one of them is skipped, because it needs a Windows file system. JUnit 5 and Mockito. |
 | Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
 | Tests of the terminal page script | 44 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |

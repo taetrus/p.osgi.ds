@@ -136,7 +136,7 @@ class ChatConfigTest {
 	}
 
 	@Test
-	void savedViewNeverContainsAFallbackKey() {
+	void savedViewNeverContainsAFallbackKey() throws IOException {
 		System.setProperty("openrouter.api.key", "sk-from-system-property");
 		ChatConfig config = new ChatConfig(settingsFile());
 
@@ -178,9 +178,9 @@ class ChatConfigTest {
 		assertTrue(restarted.readSaved().getApiKey().isEmpty(), "no key was written to the file");
 	}
 
-	/** A turn goes to this endpoint. */
+	/** A turn goes to this endpoint, with the session model next to it. */
 	@Test
-	void theEndpointHasTheSessionModelAndTheSavedSettings() throws IOException {
+	void theEndpointHasTheSavedSettingsAndNotTheSessionModel() throws IOException {
 		System.setProperty("openrouter.base.url", "http://from-system-property/v1");
 		ChatConfig config = new ChatConfig(settingsFile());
 		config.save(new SavedSettings("sk-typed", "vendor/saved", ""));
@@ -188,7 +188,8 @@ class ChatConfigTest {
 
 		ModelEndpoint endpoint = config.getEndpoint();
 
-		assertEquals("vendor/picked", endpoint.getModel());
+		assertEquals("vendor/picked", config.getSessionModel());
+		assertEquals("vendor/saved", endpoint.getModel());
 		assertEquals("http://from-system-property/v1", endpoint.getBaseUrl());
 		assertEquals("saved setting", endpoint.getApiKeySource());
 	}
@@ -248,7 +249,7 @@ class ChatConfigTest {
 		assertEquals("vendor/saved", config.readSaved().getModel());
 		assertEquals("vendor/saved", SavedSettings.read(settingsFile()).getModel());
 		assertTrue(failure.getMessage().startsWith("Not saved, and the earlier settings stay in use: "
-			+ settingsFile().getAbsolutePath()), failure.getMessage());
+			+ "Cannot write the settings file " + settingsFile().getAbsolutePath()), failure.getMessage());
 		assertFalse(failure.getMessage().contains("sk-typed"), "the window and the log show this text");
 	}
 
@@ -276,6 +277,27 @@ class ChatConfigTest {
 
 		assertEquals("vendor/edited", config.readSaved().getModel());
 		assertEquals("vendor/edited", config.getModel(), "the window and the dialog agree");
+	}
+
+	/**
+	 * The user edits the file by hand while the product runs, and then opens the Settings dialog. Before the
+	 * change, the window then used no settings at all: the key, the model and the base URL were gone.
+	 */
+	@Test
+	void theSettingsInUseStayWhenAHandEditMakesTheFileNotReadable() throws IOException {
+		ChatConfig config = new ChatConfig(settingsFile());
+		config.save(new SavedSettings("sk-saved", "vendor/saved", "http://localhost:1234/v1"));
+		config.setSessionModel("vendor/picked");
+		writeFile("model=vendor/edited", "note=C:\\users\\me");
+
+		IOException failure = assertThrows(IOException.class, () -> config.readSaved());
+
+		assertEquals("vendor/picked", config.getModel());
+		assertEquals("vendor/saved", config.getEndpoint().getModel());
+		assertEquals("http://localhost:1234/v1", config.getBaseUrl());
+		assertEquals("saved setting", config.getEndpoint().getApiKeySource());
+		assertEquals("The earlier settings stay in use: Cannot read the settings file " + settingsFile().getAbsolutePath()
+			+ ": Malformed \\uxxxx encoding.", failure.getMessage(), "the dialog shows this");
 	}
 
 	/** A Windows path in the file is an incorrect Unicode escape. A save must not replace the key and the note. */

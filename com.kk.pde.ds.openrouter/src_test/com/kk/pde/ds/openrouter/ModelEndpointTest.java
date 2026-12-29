@@ -20,6 +20,27 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.kk.pde.ds.mcp.api.Json;
 import com.kk.pde.ds.openrouter.ModelEndpointException.Reason;
 
+/**
+ * Tests of the HTTP exchange of {@link ModelEndpoint}: what a request contains, and which failure each
+ * incorrect answer gives. For the sources of the settings, see {@link ModelEndpointSettingsTest}.
+ *
+ * <h2>What this class teaches</h2>
+ * <p>
+ * Do not replace the HTTP call with a fake. The faults of this module were in the HTTP code: for an error
+ * status with no body, the JDK gives a null stream, and for a server that does not use HTTP it gives the
+ * status -1. A fake would not do that. Thus the seam is the address of the endpoint, and a small server on
+ * this computer is there ({@link LocalModelEndpoint}).
+ * </p>
+ * <p>
+ * A test tells the server its next answer, sends one request, and then examines the result and the
+ * request that the server got. An answer can also be incomplete or empty: {@code answerRaw} sends each text
+ * without a change.
+ * </p>
+ * <p>
+ * Each test gives the key and an empty map as the environment. It must never read the key of the
+ * developer: an assertion that fails would print it.
+ * </p>
+ */
 class ModelEndpointTest {
 
 	private LocalModelEndpoint server;
@@ -38,9 +59,14 @@ class ModelEndpointTest {
 		return endpoint(apiKey, server.url());
 	}
 
-	/** With no environment variables: a test must not read, send or print the key of the developer. */
+	/** With no environment variables. */
 	private static ModelEndpoint endpoint(String apiKey, String baseUrl) {
 		return new ModelEndpoint(new SavedSettings(apiKey, "", baseUrl), Collections.emptyMap());
+	}
+
+	/** The local server at the address of OpenRouter, so that no test sends a request to the real one. */
+	private ModelEndpoint openRouter(String apiKey) {
+		return new ModelEndpoint(new SavedSettings(apiKey, "", ""), Collections.emptyMap(), server.url());
 	}
 
 	private static Object chat(ModelEndpoint endpoint) throws ModelEndpointException {
@@ -76,7 +102,7 @@ class ModelEndpointTest {
 	void aGetHasTheKeyAndAsksForJson() throws Exception {
 		server.answer("{\"data\":[]}");
 
-		Object answer = endpoint("sk-1").get("/models");
+		Object answer = endpoint("sk-1").getModelList();
 
 		assertEquals(Collections.emptyList(), Json.get(answer, "data"));
 		LocalModelEndpoint.Request request = server.requests().get(0);
@@ -84,6 +110,45 @@ class ModelEndpointTest {
 		assertEquals("Bearer sk-1", request.header("Authorization"));
 		assertEquals("application/json", request.header("Accept"));
 		assertNull(request.header("X-Title"));
+	}
+
+	/**
+	 * The connection test of the chat is the request for the model list. OpenRouter gives the list for each
+	 * key, also for an incorrect one, but it refuses an incorrect key at {@code /key} (measured on 2026-12-29).
+	 */
+	@Test
+	void openRouterRefusesAnIncorrectKeyBeforeTheModelList() {
+		server.answerRaw(LocalModelEndpoint.http(401, "{\"error\":{\"message\":\"User not found.\",\"code\":401}}"));
+		server.answer("{\"data\":[{\"id\":\"vendor/model\"}]}");
+
+		ModelEndpointException failure = assertThrows(ModelEndpointException.class,
+			() -> openRouter("sk-false").getModelList());
+
+		assertFailure(Reason.HTTP_STATUS, 401, "the model endpoint gave HTTP 401: User not found.", failure);
+		LocalModelEndpoint.Request request = server.requests().get(0);
+		assertTrue(request.head.startsWith("GET /v1/key "), request.head);
+		assertEquals("Bearer sk-false", request.header("Authorization"));
+	}
+
+	@Test
+	void openRouterGivesTheModelListForACorrectKey() throws Exception {
+		server.answer("{\"data\":{\"label\":\"sk-or-v1-...\"}}");
+		server.answer("{\"data\":[{\"id\":\"vendor/model\"}]}");
+
+		Object list = openRouter("sk-correct").getModelList();
+
+		assertEquals("vendor/model", Json.getString(Json.asList(Json.get(list, "data")).get(0), "id"));
+	}
+
+	/** LM Studio, for example, has no {@code /key}. */
+	@Test
+	void aDifferentEndpointGetsOnlyTheRequestForTheModelList() throws Exception {
+		server.answer("{\"data\":[]}");
+
+		endpoint("sk-1").getModelList();
+
+		assertEquals(1, server.requests().size());
+		assertTrue(server.requests().get(0).head.startsWith("GET /v1/models "), server.requests().get(0).head);
 	}
 
 	/** Give this answer to one request, and return the failure. */
@@ -122,7 +187,7 @@ class ModelEndpointTest {
 			failureOf(LocalModelEndpoint.http(429, body)));
 	}
 
-	/** Some providers give an error with HTTP 200. LM Studio gives a string and not an object. */
+	/** Some model endpoints give an error with HTTP 200. LM Studio gives a string and not an object. */
 	@ParameterizedTest
 	@ValueSource(strings = { "{\"error\":{\"message\":\"no credits\"}}", "{\"error\":\"no credits\"}" })
 	void anErrorWithASuccessStatusIsAFailure(String body) {
@@ -172,6 +237,13 @@ class ModelEndpointTest {
 		assertEquals(Reason.NO_CONNECTION, failure.getReason());
 		assertEquals(0, failure.getStatus());
 		assertTrue(failure.getMessage().startsWith("no answer from the model endpoint (java."), failure.getMessage());
+	}
+
+	/** For example the port of an SSH server. The JDK then gives the status -1 and no exception. */
+	@Test
+	void aServerThatDoesNotUseHttpGivesNoAnswer() {
+		assertFailure(Reason.NO_CONNECTION, 0, "no answer from the model endpoint (the server does not use HTTP)",
+			failureOf("SSH-2.0-OpenSSH_9.9\r\n"));
 	}
 
 	@Test

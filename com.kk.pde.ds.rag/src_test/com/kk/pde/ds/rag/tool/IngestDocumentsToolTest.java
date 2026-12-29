@@ -112,6 +112,18 @@ class IngestDocumentsToolTest {
 		assertFalse(result.isFailure());
 	}
 
+	/** Nothing failed, and there is nothing to store. The text tells it to the reader. */
+	@Test
+	void aFileWithNoTextIsNotAFailure() throws IOException {
+		Files.createFile(tmp.resolve("empty.txt"));
+
+		ToolResult result = ingest(tmp);
+
+		assertEquals("Ingested 0 file(s), 0 failed, 1 with no text, 0 chunk(s) added.\n"
+			+ "~ empty.txt -> no text, so it is not stored\nKnowledge base now holds 0 chunk(s).", result.getText());
+		assertFalse(result.isFailure());
+	}
+
 	/** Only the document search reports sources: an ingest stores documents, but uses none. */
 	@Test
 	void anIngestHasNoSources() throws IOException {

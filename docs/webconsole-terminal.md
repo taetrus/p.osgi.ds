@@ -398,7 +398,7 @@ WebConsole 5 (`jakarta.servlet`) is not supported.
 
 ## Tests of the line editor and the settings
 
-The file `res_test/terminal-logic.test.js` of the bundle has 44 tests of `res/terminal-logic.js`. They use the test
+The file `res_test/terminal-logic.test.js` of the bundle has the tests of `res/terminal-logic.js`. They use the test
 runner of Node and no packages. [ADR 1](adr/0001-test-the-terminal-page-with-the-node-test-runner.md) gives the reason.
 
 Run them from the root of the repository. They need no build and no started product:

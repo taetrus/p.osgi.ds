@@ -43,7 +43,7 @@ public final class ModelEndpoint {
 
 	private static final Logger LOG = LoggerFactory.getLogger(ModelEndpoint.class);
 
-	private static final String DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
+	private static final String OPENROUTER_URL = "https://openrouter.ai/api/v1";
 	private static final int CONNECT_TIMEOUT_MILLIS = 10000;
 	private static final int GET_TIMEOUT_MILLIS = 30000;
 	private static final int POST_TIMEOUT_MILLIS = 60000;
@@ -57,6 +57,9 @@ public final class ModelEndpoint {
 	private final String model;
 	private final String baseUrl;
 
+	/** OpenRouter needs an API key and has {@code /key}. All other endpoints are different. */
+	private final boolean isOpenRouter;
+
 	/**
 	 * @param saved the settings of the file, or the values of the fields that the user can save. An empty
 	 *              value uses the next source.
@@ -67,29 +70,45 @@ public final class ModelEndpoint {
 
 	/** For the tests: Java cannot set an environment variable of its own process. */
 	ModelEndpoint(SavedSettings saved, Map<String, String> environment) {
-		String[] key = firstValue(saved.getApiKey(), "openrouter.api.key", "OPENROUTER_API_KEY", environment, "");
-		apiKey = key[0];
-		apiKeySource = key[1];
-		model = firstValue(saved.getModel(), "openrouter.model", "OPENROUTER_MODEL", environment, DEFAULT_MODEL)[0];
-		baseUrl = firstValue(saved.getBaseUrl(), "openrouter.base.url", "OPENROUTER_BASE_URL", environment,
-			DEFAULT_BASE_URL)[0].replaceAll("/+$", "");
+		this(saved, environment, OPENROUTER_URL);
 	}
 
-	/** The first value that is not empty, and the name of its source. The default has the source "". */
-	private static String[] firstValue(String saved, String property, String variable,
+	/** For the tests: with a local server at the address of OpenRouter, no request leaves the computer. */
+	ModelEndpoint(SavedSettings saved, Map<String, String> environment, String openRouterUrl) {
+		Setting key = firstValue(saved.getApiKey(), "openrouter.api.key", "OPENROUTER_API_KEY", environment, "");
+		apiKey = key.value;
+		apiKeySource = key.source;
+		model = firstValue(saved.getModel(), "openrouter.model", "OPENROUTER_MODEL", environment, DEFAULT_MODEL).value;
+		baseUrl = firstValue(saved.getBaseUrl(), "openrouter.base.url", "OPENROUTER_BASE_URL", environment,
+			openRouterUrl).value.replaceAll("/+$", "");
+		isOpenRouter = baseUrl.equals(openRouterUrl);
+	}
+
+	/** A value without the space around it, and the name of its source. */
+	private static final class Setting {
+		final String value;
+		final String source;
+
+		Setting(String value, String source) {
+			this.value = value == null ? "" : value.trim();
+			this.source = source;
+		}
+	}
+
+	/** The first value that is not empty. The default has the source "". */
+	private static Setting firstValue(String saved, String property, String variable,
 			Map<String, String> environment, String defaultValue) {
-		String[][] sources = {
-			{ saved, "saved setting" },
-			{ System.getProperty(property), "-D" + property },
-			{ environment.get(variable), variable },
+		Setting[] settings = {
+			new Setting(saved, "saved setting"),
+			new Setting(System.getProperty(property), "-D" + property),
+			new Setting(environment.get(variable), variable),
 		};
-		for (String[] source : sources) {
-			String value = source[0] == null ? "" : source[0].trim();
-			if (!value.isEmpty()) {
-				return new String[] { value, source[1] };
+		for (Setting setting : settings) {
+			if (!setting.value.isEmpty()) {
+				return setting;
 			}
 		}
-		return new String[] { defaultValue, "" };
+		return new Setting(defaultValue, "");
 	}
 
 	/** The model of the chat. A model that the caller has for this request or session has priority over it. */
@@ -121,13 +140,20 @@ public final class ModelEndpoint {
 		return send("POST", path, title, json);
 	}
 
-	/** Get the JSON at this path after the base URL, for example {@code /models}. */
-	public Object get(String path) throws ModelEndpointException {
-		return send("GET", path, null, null);
+	/**
+	 * Get the JSON of the model list. The connection test of the chat is the same request, so an incorrect
+	 * API key must be a failure. OpenRouter gives the list for each key, but it refuses an incorrect key at
+	 * {@code /key}. The other endpoints do not have this path.
+	 */
+	public Object getModelList() throws ModelEndpointException {
+		if (isOpenRouter) {
+			send("GET", "/key", null, null);
+		}
+		return send("GET", "/models", null, null);
 	}
 
 	private Object send(String method, String path, String title, String json) throws ModelEndpointException {
-		if (apiKey.isEmpty() && baseUrl.equals(DEFAULT_BASE_URL)) {
+		if (apiKey.isEmpty() && isOpenRouter) {
 			throw failure(Reason.NO_KEY, 0,
 				"no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key, or save a key in the Settings dialog");
 		}
@@ -155,6 +181,9 @@ public final class ModelEndpoint {
 				}
 			}
 			status = conn.getResponseCode();
+			if (status < 0) { // the JDK gives no exception for an answer that is not HTTP
+				throw failure(Reason.NO_CONNECTION, 0, "no answer from the model endpoint (the server does not use HTTP)");
+			}
 			text = isSuccess(status) ? read(conn.getInputStream()) : readError(conn.getErrorStream());
 		} catch (IOException e) {
 			throw failure(Reason.NO_CONNECTION, 0, "no answer from the model endpoint (" + e + ")");

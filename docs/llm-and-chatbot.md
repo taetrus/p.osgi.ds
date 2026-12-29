@@ -113,6 +113,9 @@ A local server does not need an API key. With no key, the request has no `Author
 header. If the authentication of LM Studio is on, give its key in the same way as the key of OpenRouter.
 A chat with no key was tested on 2026-12-29 with a small local test server, not with LM Studio.
 
+**Caution:** If a key is set, each request sends it to the base URL that is set, also when this is not OpenRouter. Thus a local
+server gets your OpenRouter key when `OPENROUTER_API_KEY` is set. Set only a base URL that you trust.
+
 ## Configuration
 
 ### Keys and defaults
@@ -123,7 +126,7 @@ A chat with no key was tested on 2026-12-29 with a small local test server, not 
 | `model` | `openrouter.model` | `OPENROUTER_MODEL` | see [The default model](#the-default-model) |
 | `base.url` | `openrouter.base.url` | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` |
 
-The agent sends chat requests to `{base.url}/chat/completions`. `ModelFetcher` gets the model list
+The agent sends chat requests to `{base.url}/chat/completions`. `ModelFetcher` gets the [model list](#model-list)
 from `{base.url}/models`. Both use `ModelEndpoint`. The code accepts a trailing `/` on the base URL.
 
 The API key and the base URL also apply to the embedding requests of the document search. The client sends them
@@ -172,8 +175,18 @@ you write has precedence. A save keeps the other lines of the file, but not the 
 The chat window reads the file when the product starts, and each time you open the **Settings** dialog. Thus it
 also finds a value that you wrote into the file by hand.
 
-If the file is not readable, the log shows a warning, and the code uses the other sources. A save then
-fails and does not change the file, because it cannot keep the other lines.
+If a line of the file is not correct, for example a Windows path with one `\`, the file is not readable:
+
+- `/llm/chat`, the document search and the start of the chat window use the other sources. The log shows a warning.
+- The chat window keeps the settings in use when you open the **Settings** dialog. The dialog shows them, and in red the
+  text `The earlier settings stay in use: Cannot read the settings file ...`.
+- A save fails and does not change the file, because it cannot keep the other lines.
+
+A save makes a new file next to the old one (`chatbot.properties.tmp`), and then replaces the old one in one step. Thus a
+failed save leaves the old file as it was. The new file has the permissions of the old one. On macOS, a file that did not exist
+before is readable for its owner only. On Windows, it gets the permissions of its folder (not tested). The code does not
+replace a read-only file. If the file is a symbolic link, the link stays. Not tested: a file system that cannot replace a
+file in one step.
 
 **Caution:** A value in the file has precedence over `-D` on each later start. To use
 `-D` again, delete the value from the file.
@@ -243,7 +256,8 @@ the moment when a caller made it, and it does not change.
 | Member | Purpose |
 |--------|---------|
 | `new ModelEndpoint(SavedSettings)` | Finds each setting (see [Precedence](#precedence)). |
-| `post(path, title, json)`, `get(path)` | Sends one request. Gives the JSON of the answer, or throws `ModelEndpointException`. |
+| `post(path, title, json)` | Sends one request. Gives the JSON of the answer, or throws `ModelEndpointException`. |
+| `getModelList()` | Gets the JSON of `/models`. For OpenRouter, it examines the API key first (see [Model list](#model-list)). |
 | `getModel()`, `getBaseUrl()`, `getApiKeySource()` | The settings in use. No method gives the API key. |
 
 A `POST` has the headers `HTTP-Referer: http://localhost:8080` and `X-Title`. The title of the
@@ -256,6 +270,7 @@ A failure has a reason, an HTTP status and a text. The log shows each failure at
 |-----------|--------|------|
 | There is no API key, and the base URL is the default address of OpenRouter. No request goes out. | `NO_KEY` | `no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key, or save a key in the Settings dialog` |
 | No complete HTTP answer came: no connection, a timeout, or an address that is not correct. | `NO_CONNECTION` | `no answer from the model endpoint (<Java exception>)` |
+| The server gave an answer that is not HTTP. | `NO_CONNECTION` | `no answer from the model endpoint (the server does not use HTTP)` |
 | Java refuses the API key or the address, for example a key with a line break. | `NO_CONNECTION` | `the request is not possible. Examine the API key and the base URL` |
 | The endpoint gave an error status. | `HTTP_STATUS` | `the model endpoint gave HTTP <status>: <text>` |
 | The answer has no body. | `HTTP_STATUS` | `the model endpoint gave HTTP <status> with no text` |
@@ -296,7 +311,8 @@ call tools before it answers. `Conversation.send()` runs a turn, and `OpenRouter
    step. Strict providers reject messages that echo only the first call.
 6. For each tool call, the agent does these steps:
    1. It reads the arguments. A model can send them as a JSON string or as a JSON
-      object. The agent accepts the two forms.
+      object. The agent accepts the two forms. An empty text and `null` mean "no arguments". If the
+      arguments are not a JSON object, the agent does not call the tool.
    2. It changes each argument value to a string, as the MCP servlet does.
    3. It calls the tool by name through the registry (`IMcpToolRegistry.callTool`). The
       result is a [tool result](mcp-server.md#tool-results).
@@ -314,6 +330,10 @@ arguments and try again:
 | The tool call failed | The text of the tool result, for example `Error: division by zero` |
 | The tool threw an exception | `Error: <message>` |
 | No tool has that name | `Error: unknown tool '<name>'` |
+| The arguments are not valid JSON, or not a JSON object. The tool did not run. | `Error: the arguments are not a valid JSON object, so the tool '<name>' did not run. The arguments start with: <maximum 200 characters>` |
+
+For arguments that are not valid, the assistant message of the next step has `{}`. The reason: an endpoint can
+parse this message and refuse the request. Not tested: which endpoints do this.
 
 The result of a turn is a `TurnResult`. `isFailure()` tells an answer from a failure. A failure has a
 cause (`getCause()`) and a text:
@@ -374,7 +394,7 @@ Request:
 | Field | Required | Description |
 |-------|----------|-------------|
 | `message` | yes | The user message. It must not be empty. |
-| `model` | no | A model ID for this request only. It has precedence over all other [sources](#precedence). |
+| `model` | no | A model ID for this request only. It has precedence over all other [sources](#precedence). A value with only spaces is no model. |
 
 Response (HTTP 200):
 
@@ -457,6 +477,11 @@ only the models whose `supported_parameters` contains `tools`. If a model has no
 `supported_parameters` field (for example in LM Studio), `ModelFetcher` keeps it. The
 list is in alphabetical sequence.
 
+The request for the list is also the connection test. OpenRouter gives the list for an incorrect key too: on 2026-12-29,
+`/models` gave HTTP 200 for a false key, and `/key` gave HTTP 401. Thus, for the default address of OpenRouter,
+`ModelEndpoint` sends a request to `/key` first. If this request fails, the connection test fails, and no request for the list
+goes out. A different base URL gets only the request for the list, because `/key` is a path of OpenRouter.
+
 If there are no models, the window shows one of these texts. The connection test in the
 **Settings** dialog shows the same texts.
 
@@ -472,19 +497,21 @@ Examples of a failed request:
 - No key for OpenRouter: `Connection failed: no API key. Set OPENROUTER_API_KEY or ...`
 
 `ModelFetcherTest` in `com.kk.pde.ds.chatbot/src_test/` checks the first two examples and the empty
-list with a small local server. Not tested: if OpenRouter refuses a request for the model list when the
-key is incorrect. If it does not refuse it, the connection test shows `Connected!`, and the first
-message then fails.
+list with a small local server. `ModelEndpointTest` in `com.kk.pde.ds.openrouter/src_test/` checks the request to `/key`,
+also with a local server. Not tested: the connection test against OpenRouter itself. A local server can accept an incorrect
+key. Then the test shows `Connected!`.
 
 - Type in the **Model** field to filter the list. The filter finds the text in any part
-  of the model ID. Case is not important.
+  of the model ID. Case is not important. The text is only a filter: when the field loses the focus, or when a
+  message goes out, the field shows the model in use again. `ModelSelectorTest` checks this without a window. Not tested:
+  a real change of the focus on the screen.
 - Select a model in the list to use it in this run only. It is the [session model](#session-model-and-saved-model).
-- Click **Set Default** to save the model that the field shows. It goes into `settings/chatbot.properties`, and the
+- Click **Set Default** to save the model in use. It goes into `settings/chatbot.properties`, and the
   other settings in the file stay.
 - Click **Refresh Models** to get the list again.
 
 **Note:** The **Model** field applies only a model that is in the list from `ModelFetcher`. To use a
-model that is not in the list, save it: use the **Settings** dialog or **Set Default**.
+model that is not in the list, save it in the **Settings** dialog.
 
 ### Send a message
 

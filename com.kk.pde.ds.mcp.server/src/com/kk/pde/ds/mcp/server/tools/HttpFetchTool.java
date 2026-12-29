@@ -67,6 +67,9 @@ public class HttpFetchTool implements IMcpTool {
 			conn.setRequestProperty("User-Agent", "OSGi-MCP-HttpFetch/1.0");
 
 			status = conn.getResponseCode();
+			if (status < 0) {
+				throw new IOException("the server does not use HTTP"); // the JDK gives no exception for this
+			}
 			if (status >= 300 && status < 400) {
 				String location = conn.getHeaderField("Location");
 				return ToolResult.ok("HTTP " + status + " (redirect not followed)"

@@ -98,7 +98,7 @@ class ModelEndpointSettingsTest {
 
 	private String authorization(LocalModelEndpoint server, String savedKey) throws ModelEndpointException {
 		server.answer("{}");
-		endpoint(savedKey, "", server.url()).get("/models");
+		endpoint(savedKey, "", server.url()).getModelList();
 		return server.requests().get(server.requests().size() - 1).header("Authorization");
 	}
 
@@ -142,7 +142,7 @@ class ModelEndpointSettingsTest {
 		System.setProperty("https.proxyPort", "1");
 
 		ModelEndpointException failure = assertThrows(ModelEndpointException.class,
-			() -> endpoint("", "", savedBaseUrl).get("/models"));
+			() -> endpoint("", "", savedBaseUrl).getModelList());
 
 		assertEquals("no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key, or save a key in the Settings dialog",
 			failure.getMessage());

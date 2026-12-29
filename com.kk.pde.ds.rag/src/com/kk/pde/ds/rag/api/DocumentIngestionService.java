@@ -1,7 +1,5 @@
 package com.kk.pde.ds.rag.api;
 
-import java.util.List;
-
 /**
  * Orchestrates the ingestion pipeline (parse &rarr; chunk &rarr; embed &rarr;
  * store) and answers retrieval queries against what has been ingested.
@@ -24,10 +22,10 @@ public interface DocumentIngestionService {
 	/**
 	 * Embed the query and return the {@code topK} most relevant stored chunks.
 	 *
-	 * @return the chunks. An empty list means that the store has no match.
+	 * @return the chunks, and the number of stored chunks that do not fit the embedding model in use
 	 * @throws EmbeddingException if the embedding request failed, so that nothing was searched
 	 */
-	List<ScoredChunk> search(String query, int topK) throws EmbeddingException;
+	SearchResult search(String query, int topK) throws EmbeddingException;
 
 	/** Number of chunks currently retrievable. */
 	int chunkCount();
