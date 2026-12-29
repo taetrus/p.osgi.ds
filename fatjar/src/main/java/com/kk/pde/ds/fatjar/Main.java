@@ -138,7 +138,7 @@ public class Main {
         }
     }
 
-    /** The bundles read the model and the base URL only from the system properties. */
+    /** The chat reads these variables itself, but the embedding client reads the base URL only from the property. */
     private static void setFromEnvironment(String key, String variable) {
         String value = System.getenv(variable);
         if (value != null && !value.isEmpty() && System.getProperty(key, "").isEmpty()) {

@@ -1,11 +1,6 @@
 package com.kk.pde.ds.mcp.llm;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -24,33 +19,44 @@ import com.kk.pde.ds.mcp.api.Json;
 import com.kk.pde.ds.mcp.api.ToolInfo;
 import com.kk.pde.ds.mcp.api.ToolResult;
 import com.kk.pde.ds.mcp.api.UnknownToolException;
+import com.kk.pde.ds.openrouter.ModelEndpoint;
+import com.kk.pde.ds.openrouter.ModelEndpointException;
+import com.kk.pde.ds.openrouter.SavedSettings;
 
 /**
- * Bridges the OSGi MCP tool registry to the OpenRouter API (OpenAI-compatible).
+ * Bridges the OSGi MCP tool registry to the {@link ModelEndpoint}.
  *
  * Lists and calls the tools through IMcpToolRegistry via OSGi @Reference —
  * no HTTP call to the MCP server needed; tool execution happens in-process.
  *
  * Agent loop:
- *  1. Sends user message + tools to OpenRouter chat completions
+ *  1. Sends user message + tools to the model endpoint (chat completions)
  *  2. If model responds with tool_calls: executes the tool via the registry,
  *     appends the result to the conversation, and repeats
  *  3. If model responds with stop: returns the final text answer
  *
- * Configuration via system properties (set with -D at startup):
- *   openrouter.api.key   — required; your OpenRouter API key
- *   openrouter.model     — optional; model ID (default: z-ai/glm-5.3:free)
- *   openrouter.base.url  — optional; API base URL (default: https://openrouter.ai/api/v1)
+ * ModelEndpoint owns the settings (API key, model, base URL), the HTTP exchange and the failures.
  */
 @Component(service = OpenRouterAgent.class)
 public class OpenRouterAgent {
 
 	private static final Logger LOG = LoggerFactory.getLogger(OpenRouterAgent.class);
-	private static final String DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
-	private static final String DEFAULT_MODEL = "z-ai/glm-5.3:free";
 	private static final int MAX_TURNS = 10;
 
+	/** The name of this application for the model endpoint. */
+	private static final String TITLE = "OSGi MCP Bridge";
+
+	private final File settingsFile;
 	private IMcpToolRegistry registry;
+
+	public OpenRouterAgent() {
+		this(SavedSettings.FILE);
+	}
+
+	/** Use a specific settings file. Package-private so that a test can use a temporary file. */
+	OpenRouterAgent(File settingsFile) {
+		this.settingsFile = settingsFile;
+	}
 
 	@Activate
 	public void activate() {
@@ -63,57 +69,31 @@ public class OpenRouterAgent {
 	}
 
 	/**
-	 * Run an agent conversation using the ambient credentials
-	 * ({@code -Dopenrouter.*} / {@code OPENROUTER_API_KEY}). Tools are auto-discovered
-	 * from the OSGi registry.
+	 * Run an agent conversation with one user message, for {@code /llm/chat}. It reads the saved settings each
+	 * time, so a setting that the user saves in the chat window applies to the next call.
+	 *
+	 * @param modelOverride model ID for this call, or null/empty for the model of the settings
 	 */
 	public String chat(String userMessage, String modelOverride) {
-		return chat(userMessage, modelOverride, null, null);
-	}
-
-	/**
-	 * Run an agent conversation with an explicit key and base URL (e.g. from the
-	 * Swing chatbot's saved settings). Passing them as arguments — rather than
-	 * mutating shared instance state — keeps concurrent callers (the Swing UI and the
-	 * {@code /llm/chat} servlet, which share this DS singleton) isolated from one another.
-	 *
-	 * @param apiKey   key to use, or null/empty to fall back to system property / env var
-	 * @param baseUrl  base URL to use, or null/empty to fall back to system property / default
-	 */
-	public String chat(String userMessage, String modelOverride, String apiKey, String baseUrl) {
-		String model = (modelOverride != null && !modelOverride.isEmpty())
-			? modelOverride
-			: System.getProperty("openrouter.model", DEFAULT_MODEL);
-
 		List<String> messages = new ArrayList<String>();
 		messages.add(Json.stringify(userMessageJson(userMessage)));
 
-		return chatWithHistory(messages, model, apiKey, baseUrl);
+		return chatWithHistory(messages, modelOverride, new ModelEndpoint(SavedSettings.read(settingsFile)));
 	}
 
 	/**
-	 * Run an agent conversation with externally-managed message history and explicit
-	 * credentials. The caller provides the full message list (including prior
-	 * user/assistant messages); new messages from tool-call loops are appended to it.
+	 * Run an agent conversation with externally-managed message history. The caller provides the full
+	 * message list (including prior user/assistant messages); new messages from tool-call loops are
+	 * appended to it.
 	 *
 	 * @param messages     mutable list of JSON message strings (caller retains reference)
-	 * @param model        model ID to use
-	 * @param apiKeyOverride key to use, or null/empty to fall back to system property / env var
-	 * @param baseUrlOverride base URL to use, or null/empty to fall back to system property / default
+	 * @param modelOverride model ID to use, or null/empty for the model of the endpoint
+	 * @param endpoint     where the requests go. All requests of one call use it, also if the user saves
+	 *                     other settings during the call
 	 * @return final text answer from the LLM, or error string
 	 */
-	public String chatWithHistory(List<String> messages, String model,
-			String apiKeyOverride, String baseUrlOverride) {
-		String apiKey = resolveApiKey(apiKeyOverride);
-		if (apiKey.isEmpty()) {
-			return "Error: No API key found. Set OPENROUTER_API_KEY env var "
-				+ "or start with -Dopenrouter.api.key=your_key";
-		}
-		String baseUrl = resolveBaseUrl(baseUrlOverride);
-
-		if (model == null || model.isEmpty()) {
-			model = System.getProperty("openrouter.model", DEFAULT_MODEL);
-		}
+	public String chatWithHistory(List<String> messages, String modelOverride, ModelEndpoint endpoint) {
+		String model = (modelOverride != null && !modelOverride.isEmpty()) ? modelOverride : endpoint.getModel();
 
 		List<ToolInfo> tools = registry.listTools();
 		String toolsJson = buildToolsJson(tools);
@@ -125,33 +105,19 @@ public class OpenRouterAgent {
 
 		for (int turn = 0; turn < MAX_TURNS; turn++) {
 			String requestBody = buildRequest(model, messages, toolsJson);
-			String response = post(apiKey, baseUrl, requestBody);
-
-			if (response == null) {
-				return "Error: failed to reach OpenRouter API";
-			}
-
-			LOG.debug("OpenRouter response (turn {}): {}", turn, response);
-
-			Object root;
+			Object response;
 			try {
-				root = Json.parse(response);
-			} catch (Json.JsonException e) {
-				LOG.error("Failed to parse OpenRouter response: {}", e.getMessage());
-				return "Error: unexpected response format from OpenRouter";
+				response = endpoint.post("/chat/completions", TITLE, requestBody);
+			} catch (ModelEndpointException e) {
+				return "Error: " + e.getMessage();
+			}
+			if (LOG.isDebugEnabled()) {
+				LOG.debug("Answer of the model endpoint (turn {}): {}", turn, Json.stringify(response));
 			}
 
-			List<Object> choices = Json.asList(Json.get(root, "choices"));
+			List<Object> choices = Json.asList(Json.get(response, "choices"));
 			if (choices == null || choices.isEmpty()) {
-				Object errorBlock = Json.get(root, "error");
-				if (errorBlock != null) {
-					// "Provider returned error" alone does not say why. The provider's own
-					// text, for example a rate limit, is in error.metadata.raw.
-					String detail = Json.getString(Json.get(errorBlock, "metadata"), "raw");
-					return "Error from OpenRouter: " + Json.getString(errorBlock, "message")
-						+ (detail != null && !detail.isEmpty() ? " (" + detail + ")" : "");
-				}
-				return "Error: unexpected response format from OpenRouter";
+				return "Error: unexpected response format from the model endpoint";
 			}
 
 			Object firstChoice = choices.get(0);
@@ -345,79 +311,5 @@ public class OpenRouterAgent {
 		msg.put("tool_call_id", callId);
 		msg.put("content", content);
 		return msg;
-	}
-
-	/**
-	 * Resolve the API key. Priority: explicit override &rarr; {@code -Dopenrouter.api.key}
-	 * &rarr; {@code OPENROUTER_API_KEY} env var.
-	 */
-	private String resolveApiKey(String override) {
-		if (override != null && !override.isEmpty()) {
-			return override;
-		}
-		String key = System.getProperty("openrouter.api.key", "");
-		if (key.isEmpty()) {
-			String envKey = System.getenv("OPENROUTER_API_KEY");
-			if (envKey != null && !envKey.isEmpty()) {
-				key = envKey;
-			}
-		}
-		return key;
-	}
-
-	/**
-	 * Resolve the API base URL. Priority: explicit override (e.g. the Swing chatbot's
-	 * saved setting) &rarr; {@code -Dopenrouter.base.url} system property &rarr; built-in
-	 * default. Mirrors the embeddings client and ChatConfig. A trailing slash is tolerated.
-	 */
-	private String resolveBaseUrl(String override) {
-		String base = (override != null && !override.isEmpty())
-			? override
-			: System.getProperty("openrouter.base.url", DEFAULT_BASE_URL);
-		return base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
-	}
-
-	/** One chat-completions request. Package-private so that a test can replace the HTTP call. */
-	String post(String apiKey, String baseUrl, String jsonBody) {
-		HttpURLConnection conn = null;
-		try {
-			URL url = new URL(baseUrl + "/chat/completions");
-			conn = (HttpURLConnection) url.openConnection();
-			conn.setRequestMethod("POST");
-			conn.setRequestProperty("Content-Type", "application/json");
-			conn.setRequestProperty("Authorization", "Bearer " + apiKey);
-			conn.setRequestProperty("HTTP-Referer", "http://localhost:8080");
-			conn.setRequestProperty("X-Title", "OSGi MCP Bridge");
-			conn.setDoOutput(true);
-			conn.setConnectTimeout(10000);
-			conn.setReadTimeout(60000);
-
-			OutputStream os = conn.getOutputStream();
-			os.write(jsonBody.getBytes("UTF-8"));
-			os.flush();
-			os.close();
-
-			int status = conn.getResponseCode();
-			java.io.InputStream stream = (status >= 200 && status < 300)
-				? conn.getInputStream() : conn.getErrorStream();
-			if (stream == null) {
-				// No response body (e.g. some 4xx / proxy failures) — getErrorStream()
-				// returns null here; avoid the NPE that would escape the IOException catch.
-				LOG.error("OpenRouter returned HTTP {} with no body", status);
-				return null;
-			}
-			BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"));
-			StringBuilder sb = new StringBuilder();
-			String line;
-			while ((line = reader.readLine()) != null) sb.append(line);
-			reader.close();
-			return sb.toString();
-
-		} catch (IOException e) {
-			LOG.error("HTTP POST to OpenRouter failed: {}", e.getMessage());
-			return null;
-		} finally {
-			if (conn != null) conn.disconnect();
-		}
 	}
 }

@@ -24,12 +24,11 @@ import com.kk.pde.ds.rag.api.EmbeddingException;
 /**
  * {@link EmbeddingClient} for an OpenAI-compatible {@code /v1/embeddings} endpoint.
  *
- * <p>Mirrors the chat client ({@code OpenRouterAgent}) exactly for config and
- * transport: plain {@link HttpURLConnection}, {@code Authorization: Bearer},
- * and the same credential/base-URL resolution chain
- * ({@code -Dopenrouter.api.key} &rarr; {@code OPENROUTER_API_KEY};
- * {@code -Dopenrouter.base.url}, default OpenRouter). Only the path differs
- * ({@code /embeddings} instead of {@code /chat/completions}).</p>
+ * <p>It has its own config and transport: plain {@link HttpURLConnection},
+ * {@code Authorization: Bearer}, the key from {@code -Dopenrouter.api.key} &rarr;
+ * {@code OPENROUTER_API_KEY}, and the base URL from {@code -Dopenrouter.base.url}
+ * (default OpenRouter). The chat uses {@code ModelEndpoint} of
+ * {@code com.kk.pde.ds.openrouter} for these.</p>
  *
  * <p>The embedding model defaults to {@code intfloat/multilingual-e5-large} and
  * applies E5 role prefixes ("query:" / "passage:"), both overridable. For a model
@@ -249,7 +248,7 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 		return sb.toString();
 	}
 
-	// ---- config resolution (mirrors OpenRouterAgent) -----------------------
+	// ---- config resolution -------------------------------------------------
 
 	private String resolveApiKey() {
 		String key = System.getProperty("openrouter.api.key", "");

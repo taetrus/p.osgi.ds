@@ -163,7 +163,7 @@ The fat JAR is a separate build. See [fat-jar.md](fat-jar.md).
 </properties>
 ```
 
-The parent POM has 20 modules. It also sets the versions of the test libraries (JUnit 5.14.5, Mockito 5.14.2, ByteBuddy 1.18.17). The test libraries are test-scope dependencies only.
+The parent POM has 21 modules. It also sets the versions of the test libraries (JUnit 5.14.5, Mockito 5.14.2, ByteBuddy 1.18.17). The test libraries are test-scope dependencies only.
 
 ### Build plugins
 
@@ -379,7 +379,7 @@ The `distribution/` module also has four more product files: `com.kk.pde.ds.ecf.
 | **1** | osgi, configadmin, metatype, webconsole.terminal | Core framework. The terminal bundle must start before the Gogo runtime (level 3). See [webconsole-terminal.md](webconsole-terminal.md#start-order). |
 | **2** | scr, service.component, service.component.annotations, util.function, util.promise, fileinstall, service.event, eventadmin, healthcheck.api, healthcheck.core | Services |
 | **3** | gogo.*, equinox.console, healthcheck.generalchecks, healthcheck.webconsoleplugin | Console and plugins |
-| **4** | api, imp, app, rest, mcp.api, mcp.server, mcp.client, mcp.llm, chatbot, rag | Application bundles (auto-start) |
+| **4** | api, imp, app, rest, mcp.api, mcp.server, mcp.client, openrouter, mcp.llm, chatbot, rag | Application bundles (auto-start) |
 | **4** | pdfbox, fontbox, commons-logging | RAG libraries (no auto-start) |
 
 Notes on the start levels:
@@ -395,11 +395,11 @@ The fat JAR uses the same `config.ini` and thus the same start levels. See [fat-
 
 `p2.product` lists the plugins below. Because `autoIncludeRequirements="true"`, Tycho also adds their requirements (for example Logback and slf4j) to the built product. Thus the `plugins/` directory contains more JARs than the list.
 
-**Application (11)**:
+**Application (12)**:
 
 - `com.kk.pde.ds.api`, `com.kk.pde.ds.imp`, `com.kk.pde.ds.app`, `com.kk.pde.ds.rest`
 - `com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server`, `com.kk.pde.ds.mcp.client`, `com.kk.pde.ds.mcp.llm`
-- `com.kk.pde.ds.chatbot`, `com.kk.pde.ds.rag`
+- `com.kk.pde.ds.openrouter`, `com.kk.pde.ds.chatbot`, `com.kk.pde.ds.rag`
 - `com.kk.pde.ds.webconsole.terminal` (start level 1, see [webconsole-terminal.md](webconsole-terminal.md#start-order))
 
 **RAG libraries**: `org.apache.pdfbox`, `org.apache.pdfbox.fontbox`, `org.apache.commons.commons-logging`
@@ -417,7 +417,7 @@ The fat JAR uses the same `config.ini` and thus the same start levels. See [fat-
 
 ```
 p.osgi.ds/
-├── pom.xml                           # Parent POM (Tycho build, 20 modules)
+├── pom.xml                           # Parent POM (Tycho build, 21 modules)
 ├── mvnw, mvnw.cmd                    # Maven Wrapper (use these, not the system mvn)
 ├── .mvn/wrapper/                     # Wrapper config (pins Maven 3.9.16)
 ├── .github/workflows/build.yml       # CI: 5 jobs on Temurin 21 (see Continuous integration)
@@ -521,6 +521,15 @@ p.osgi.ds/
 │   │   └── McpClient.java            # Protocol test client
 │   └── src_test/                     # McpClientTest
 │
+├── com.kk.pde.ds.openrouter/         # Model endpoint module (plain classes, no DS component)
+│   ├── pom.xml
+│   ├── META-INF/MANIFEST.MF
+│   ├── src/com/kk/pde/ds/openrouter/
+│   │   ├── ModelEndpoint.java        # Settings, HTTP exchange, default chat model
+│   │   ├── ModelEndpointException.java # A failure and its reason
+│   │   └── SavedSettings.java        # settings/chatbot.properties
+│   └── src_test/                     # 3 *Test classes and LocalModelEndpoint (a small server)
+│
 ├── com.kk.pde.ds.mcp.llm/            # LLM bridge bundle
 │   ├── pom.xml
 │   ├── META-INF/MANIFEST.MF
@@ -528,7 +537,7 @@ p.osgi.ds/
 │   ├── src/com/kk/pde/ds/mcp/llm/
 │   │   ├── OpenRouterAgent.java      # Agent loop with tool calls
 │   │   └── LlmChatServlet.java       # HTTP endpoint for LLM chat
-│   └── src_test/                     # OpenRouterAgentTest
+│   └── src_test/                     # OpenRouterAgentTest and LocalModelEndpoint (a small server)
 │
 ├── com.kk.pde.ds.chatbot/            # Chatbot UI bundle
 │   ├── pom.xml
@@ -537,7 +546,7 @@ p.osgi.ds/
 │   ├── lib/                          # Embedded commonmark 0.21.0 (+ GFM tables)
 │   ├── src/com/kk/pde/ds/chatbot/
 │   │   ├── ChatService.java          # DS component (history, model)
-│   │   ├── ChatConfig.java           # settings/chatbot.properties
+│   │   ├── ChatConfig.java           # The values that the user can edit and save
 │   │   ├── ChatFrame.java            # Main window (JFrame)
 │   │   ├── ChatPanel.java            # Message display (styled)
 │   │   ├── InputPanel.java           # Text input + buttons
@@ -675,9 +684,9 @@ The tables below give the purpose of the important files. The tree in [Project s
 
 | Metric | Count |
 |--------|-------|
-| Maven modules | 20 in the root pom. The reactor has 21 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
-| Application bundles | 17 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 270 in 40 classes across 11 bundles: 257 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Maven modules | 21 in the root pom. The reactor has 22 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
+| Application bundles | 18 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, openrouter, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
+| Tests | 316 in 43 classes across 12 bundles: 303 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
 | Tests of the fat JAR launcher | 17 in one class. They run with the build of the fat JAR and not in the reactor. |
 | Tests of the terminal page script | 44 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |

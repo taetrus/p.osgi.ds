@@ -46,7 +46,7 @@ apply to them. Before you commit a doc change, run
 | `docs/webconsole-and-health-checks.md` | Felix WebConsole and health checks |
 | `docs/webconsole-terminal.md` | The Terminal page of the WebConsole: console output, Gogo commands, properties, limits, themes and fonts, tests, manual test procedure |
 | `docs/mcp-server.md` | MCP server, the 9 tools, MCP client, how to add a tool |
-| `docs/llm-and-chatbot.md` | LLM agent loop, `/llm/chat`, chatbot UI and its configuration |
+| `docs/llm-and-chatbot.md` | Model endpoint and its settings, LLM agent loop, `/llm/chat`, chatbot UI |
 | `docs/ecf-remote-services.md` | Narrative "how and why" of the ECF remote services, with the bugs and the lessons |
 | `docs/rag-design.md` | Narrative "how and why" of RAG, with the bugs and the lessons |
 | `docs/rag-reference.md` | RAG configuration reference and verification record |
@@ -180,6 +180,7 @@ com.kk.pde.ds.webconsole.terminal → Terminal page for the Felix WebConsole (ge
 com.kk.pde.ds.mcp.api  → MCP tool contract (IMcpTool, ToolResult, IMcpToolRegistry)
 com.kk.pde.ds.mcp.server → MCP server (HTTP servlet + tool registry + 7 built-in tools)
 com.kk.pde.ds.mcp.client → MCP client (one-shot daemon thread, stops with the bundle: calls echo, greet, system_info via HTTP/JSON-RPC)
+com.kk.pde.ds.openrouter → Model endpoint module (plain classes): settings, HTTP exchange, failures, default chat model
 com.kk.pde.ds.mcp.llm  → OpenRouter LLM bridge (agent loop with tool calls)
 com.kk.pde.ds.chatbot  → Swing chatbot UI (model selection, chat history, LLM integration)
 com.kk.pde.ds.rag      → Document Q&A (RAG): parse/chunk/embed/store + 2 tools
@@ -234,7 +235,7 @@ WebConsole: http://localhost:8080/system/console (`admin` / `admin`). REST: `cur
 | REST endpoints | `docs/rest-api.md` |
 | WebConsole, health checks, Terminal page (start level 1, before Gogo) | `docs/webconsole-and-health-checks.md`, `docs/webconsole-terminal.md` |
 | MCP server, 9 tools, MCP client | `docs/mcp-server.md` |
-| LLM agent loop, chatbot, `openrouter.*` properties, default model | `docs/llm-and-chatbot.md` |
+| Model endpoint, LLM agent loop, chatbot, `openrouter.*` properties, `OPENROUTER_*` variables, default model | `docs/llm-and-chatbot.md` |
 | RAG: formats, OCR (Tesseract CLI), limits, `rag.*` properties, why no Tika | `docs/rag-reference.md`, `docs/rag-design.md` |
 | ECF remote services (ports 3288, 3289), EDEF, the pitfalls | `docs/ecf-remote-services.md` |
 | Spike (multi-frame / multi-JVM UI) | `docs/spike-isolation-results.md` |

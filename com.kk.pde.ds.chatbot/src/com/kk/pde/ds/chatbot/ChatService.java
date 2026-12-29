@@ -65,9 +65,9 @@ public class ChatService {
 		LOG.info("Sending chat message (history size={}): {}",
 			history.size(), userMessage);
 
-		// Pass credentials per call rather than mutating the shared agent singleton,
-		// so a Settings change here never leaks into the /llm/chat servlet's requests.
-		String response = agent.chatWithHistory(history, getModel(), getApiKey(), getBaseUrl());
+		// Give the endpoint with each call. /llm/chat uses the same agent, but it reads the settings
+		// file, so a model that the user only picked in the window does not change its requests.
+		String response = agent.chatWithHistory(history, getModel(), config.getEndpoint());
 
 		LOG.info("Chat response: {}", response);
 		return response;

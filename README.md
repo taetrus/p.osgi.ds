@@ -87,7 +87,7 @@ For more detail, see [`docs/build.md`](docs/build.md).
    set OPENROUTER_API_KEY=your_key_here
    ```
 
-   The default model is `z-ai/glm-5.3:free`. To change it, see [`docs/llm-and-chatbot.md`](docs/llm-and-chatbot.md).
+   To use a different model or a local server, see [`docs/llm-and-chatbot.md`](docs/llm-and-chatbot.md#configuration). A local server needs no API key.
 
 3. Start the application.
 

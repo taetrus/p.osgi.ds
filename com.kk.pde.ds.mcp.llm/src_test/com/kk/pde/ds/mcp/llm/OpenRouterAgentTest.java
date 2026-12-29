@@ -2,46 +2,40 @@ package com.kk.pde.ds.mcp.llm;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.ArrayDeque;
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.kk.pde.ds.mcp.api.IMcpToolRegistry;
+import com.kk.pde.ds.mcp.api.Json;
 import com.kk.pde.ds.mcp.api.ToolInfo;
 import com.kk.pde.ds.mcp.api.ToolResult;
 import com.kk.pde.ds.mcp.api.UnknownToolException;
+import com.kk.pde.ds.openrouter.ModelEndpoint;
+import com.kk.pde.ds.openrouter.SavedSettings;
 
 /**
- * Tier-1 tests of the agent loop in {@link OpenRouterAgent}, with no network.
+ * Tier-1 tests of the agent loop in {@link OpenRouterAgent}.
  *
- * <p>The seam: {@code post(...)} is package-private, so this test subclasses the agent and
- * answers each request from a queue of canned chat-completions responses. A small fake
- * registry stands in for the OSGi service and gives a fixed tool result for each name. This is
- * the cheapest way to test a loop that normally talks to a remote model: script the remote
- * side, then assert on what the loop returned and on which tools it ran.</p>
+ * <p>The seam is the address of the model endpoint: {@link LocalModelEndpoint} is a small server on this
+ * computer, and the settings file in a temporary folder gives its address to the agent. So the real HTTP
+ * code and the real settings run, but no request leaves this computer. Each test scripts the answers of the
+ * model, then asserts on the returned text, on the requests and on the tools that ran. A small fake registry
+ * stands in for the OSGi service and gives a fixed tool result for each name.</p>
  */
 class OpenRouterAgentTest {
-
-    /** Answers each request with the next canned response, and keeps the request bodies. */
-    static class ScriptedAgent extends OpenRouterAgent {
-        final Deque<String> responses = new ArrayDeque<>();
-        final List<String> requests = new ArrayList<>();
-
-        @Override
-        String post(String apiKey, String baseUrl, String jsonBody) {
-            requests.add(jsonBody);
-            return responses.poll();
-        }
-    }
 
     /** A registry that answers each tool name with a fixed result, and records each call. */
     static class FakeRegistry implements IMcpToolRegistry {
@@ -65,15 +59,41 @@ class OpenRouterAgentTest {
         }
     }
 
-    private ScriptedAgent agent;
+    @TempDir
+    File folder;
+
+    private File settings;
+    private LocalModelEndpoint server;
+    private OpenRouterAgent agent;
     private FakeRegistry registry;
 
     @BeforeEach
-    void setUp() {
-        agent = new ScriptedAgent();
+    void setUp() throws IOException {
+        server = new LocalModelEndpoint();
+        settings = new File(folder, "chatbot.properties");
+        save("test-key", "");
+        agent = new OpenRouterAgent(settings);
         registry = new FakeRegistry();
         registry.results.put("echo", ToolResult.ok("echoed"));
         agent.setRegistry(registry);
+    }
+
+    @AfterEach
+    void tearDown() throws IOException {
+        server.close();
+    }
+
+    /** What the Settings dialog does. */
+    private void save(String apiKey, String model) throws IOException {
+        new SavedSettings(apiKey, model, server.url()).write(settings);
+    }
+
+    private String request(int index) {
+        return server.requests().get(index).body;
+    }
+
+    private String modelOfRequest(int index) {
+        return Json.getString(Json.parse(request(index)), "model");
     }
 
     private static String answer(String finishReason, String content) {
@@ -86,54 +106,54 @@ class OpenRouterAgentTest {
     }
 
     private String chat(String message) {
-        return agent.chat(message, "test-model", "test-key", "http://unused");
+        return agent.chat(message, "test-model");
     }
 
     @Test
     void returnsTheAnswerWhenTheModelStops() {
-        agent.responses.add(answer("stop", "Hello"));
+        server.answer(answer("stop", "Hello"));
 
         String result = chat("hi");
 
         assertTrue(result.startsWith("Hello"), result);
         assertTrue(result.contains("**References:** none"), result);
-        assertEquals(1, agent.requests.size());
+        assertEquals(1, server.requests().size());
     }
 
     @Test
     void runsTheToolThenReturnsTheNextAnswer() {
-        agent.responses.add(toolCall("tool_calls", "echo", "{\\\"message\\\":\\\"x\\\"}"));
-        agent.responses.add(answer("stop", "done"));
+        server.answer(toolCall("tool_calls", "echo", "{\\\"message\\\":\\\"x\\\"}"));
+        server.answer(answer("stop", "done"));
 
         String result = chat("use echo");
 
         assertEquals(1, registry.calls.size());
         assertEquals("x", registry.calls.get(0).get("message"));
         assertTrue(result.startsWith("done"), result);
-        assertTrue(agent.requests.get(1).contains("echoed"), "the tool result goes back to the model");
+        assertTrue(request(1).contains("echoed"), "the tool result goes back to the model");
     }
 
     /** The model reads the cause, corrects the arguments and tries again in the same answer. */
     @Test
     void givesTheModelTheTextOfAFailedToolCall() {
         registry.results.put("calculator", ToolResult.failure("Error: division by zero"));
-        agent.responses.add(toolCall("tool_calls", "calculator", "{}"));
-        agent.responses.add(answer("stop", "You cannot divide by zero."));
+        server.answer(toolCall("tool_calls", "calculator", "{}"));
+        server.answer(answer("stop", "You cannot divide by zero."));
 
         String result = chat("1 / 0?");
 
-        assertTrue(agent.requests.get(1).contains("\"content\":\"Error: division by zero\""), agent.requests.get(1));
+        assertTrue(request(1).contains("\"content\":\"Error: division by zero\""), request(1));
         assertTrue(result.startsWith("You cannot divide by zero."), result);
     }
 
     @Test
     void givesTheModelATextForAnUnknownTool() {
-        agent.responses.add(toolCall("tool_calls", "nope", "{}"));
-        agent.responses.add(answer("stop", "done"));
+        server.answer(toolCall("tool_calls", "nope", "{}"));
+        server.answer(answer("stop", "done"));
 
         String result = chat("use nope");
 
-        assertTrue(agent.requests.get(1).contains("Error: unknown tool 'nope'"), agent.requests.get(1));
+        assertTrue(request(1).contains("Error: unknown tool 'nope'"), request(1));
         assertTrue(result.startsWith("done"), result);
     }
 
@@ -141,8 +161,8 @@ class OpenRouterAgentTest {
     void listsTheSourcesOfTheToolResult() {
         registry.results.put("document_search",
             ToolResult.ok("[1] report.pdf (chunk 2)  (score 0.812)\ntext", Collections.singletonList("report.pdf")));
-        agent.responses.add(toolCall("tool_calls", "document_search", "{\\\"query\\\":\\\"q\\\"}"));
-        agent.responses.add(answer("stop", "From the report."));
+        server.answer(toolCall("tool_calls", "document_search", "{\\\"query\\\":\\\"q\\\"}"));
+        server.answer(answer("stop", "From the report."));
 
         String result = chat("what does the report say?");
 
@@ -158,8 +178,8 @@ class OpenRouterAgentTest {
         registry.results.put("document_search",
             ToolResult.ok("Found 1 relevant passage(s):\n\n[1] report.pdf (chunk 2)  (score 0.812)\n"
                 + "References\n[3] Smith, J. A study of caching.", Collections.singletonList("report.pdf")));
-        agent.responses.add(toolCall("tool_calls", "document_search", "{\\\"query\\\":\\\"q\\\"}"));
-        agent.responses.add(answer("stop", "From the report."));
+        server.answer(toolCall("tool_calls", "document_search", "{\\\"query\\\":\\\"q\\\"}"));
+        server.answer(answer("stop", "From the report."));
 
         String result = chat("what does the report say?");
 
@@ -169,8 +189,8 @@ class OpenRouterAgentTest {
     /** Some providers send tool calls with finish_reason "stop". The calls must still run. */
     @Test
     void runsToolCallsEvenWhenTheFinishReasonIsStop() {
-        agent.responses.add(toolCall("stop", "echo", "{}"));
-        agent.responses.add(answer("stop", "done"));
+        server.answer(toolCall("stop", "echo", "{}"));
+        server.answer(answer("stop", "done"));
 
         String result = chat("use echo");
 
@@ -181,19 +201,19 @@ class OpenRouterAgentTest {
     /** finish_reason "length": the model ran out of tokens. Keep the partial text and say why. */
     @Test
     void returnsThePartialAnswerAndTheReasonWhenTheModelStopsEarly() {
-        agent.responses.add(answer("length", "The first half"));
+        server.answer(answer("length", "The first half"));
 
         String result = chat("write a long text");
 
         assertTrue(result.startsWith("The first half"), result);
         assertTrue(result.contains("length"), result);
         assertFalse(result.contains("maximum turns"), result);
-        assertEquals(1, agent.requests.size(), "no second request after an early stop");
+        assertEquals(1, server.requests().size(), "no second request after an early stop");
     }
 
     @Test
     void reportsAnEarlyStopWithNoText() {
-        agent.responses.add("{\"choices\":[{\"finish_reason\":\"content_filter\",\"message\":{\"role\":\"assistant\",\"content\":null}}]}");
+        server.answer("{\"choices\":[{\"finish_reason\":\"content_filter\",\"message\":{\"role\":\"assistant\",\"content\":null}}]}");
 
         String result = chat("hi");
 
@@ -204,7 +224,7 @@ class OpenRouterAgentTest {
     @Test
     void stopsAfterTheMaximumNumberOfTurns() {
         for (int i = 0; i < 10; i++) {
-            agent.responses.add(toolCall("tool_calls", "echo", "{}"));
+            server.answer(toolCall("tool_calls", "echo", "{}"));
         }
 
         String result = chat("loop forever");
@@ -216,12 +236,94 @@ class OpenRouterAgentTest {
     /** OpenRouter puts the useful part of a provider error in error.metadata.raw. */
     @Test
     void showsTheProviderDetailOfAnError() {
-        agent.responses.add("{\"error\":{\"message\":\"Provider returned error\",\"code\":429,"
-            + "\"metadata\":{\"raw\":\"model is temporarily rate-limited upstream\"}}}");
+        server.answerRaw(LocalModelEndpoint.http(429, "{\"error\":{\"message\":\"Provider returned error\",\"code\":429,"
+            + "\"metadata\":{\"raw\":\"model is temporarily rate-limited upstream\"}}}"));
+
+        assertEquals("Error: the model endpoint gave HTTP 429: Provider returned error "
+            + "(model is temporarily rate-limited upstream)", chat("hi"));
+    }
+
+    /** Before the change, both texts were "Error: failed to reach OpenRouter API". */
+    @Test
+    void showsTheCauseOfAFailedRequest() throws IOException {
+        server.answerRaw(LocalModelEndpoint.http(503, ""));
+        assertEquals("Error: the model endpoint gave HTTP 503 with no text", chat("hi"));
+
+        server.stop();
+        String result = chat("hi");
+        assertTrue(result.startsWith("Error: no answer from the model endpoint (java.net.ConnectException"), result);
+    }
+
+    /** JSON, but not the answer of a chat. For example, the base URL is the address of a different service. */
+    @Test
+    void reportsAnAnswerWithNoChoices() {
+        server.answer("{\"status\":\"ok\"}");
+
+        assertEquals("Error: unexpected response format from the model endpoint", chat("hi"));
+    }
+
+    /** Before the change, a chat with a local server needed a false key. */
+    @Test
+    void aLocalServerNeedsNoKey() throws IOException {
+        save("", "");
+        server.answer(answer("stop", "Hello"));
 
         String result = chat("hi");
 
-        assertTrue(result.startsWith("Error from OpenRouter: Provider returned error"), result);
-        assertTrue(result.contains("temporarily rate-limited upstream"), result);
+        assertTrue(result.startsWith("Hello"), result);
+        assertNull(server.requests().get(0).header("Authorization"));
+    }
+
+    @Test
+    void sendsTheRequestToTheChatPathWithTheNameOfTheBridge() {
+        server.answer(answer("stop", "Hello"));
+
+        chat("hi");
+
+        LocalModelEndpoint.Request request = server.requests().get(0);
+        assertTrue(request.head.startsWith("POST /v1/chat/completions "), request.head);
+        assertEquals("Bearer test-key", request.header("Authorization"));
+        assertEquals("OSGi MCP Bridge", request.header("X-Title"));
+    }
+
+    @Test
+    void theModelOfTheRequestHasPriorityOverTheSavedModel() throws IOException {
+        save("", "vendor/saved");
+        server.answer(answer("stop", "one"));
+        server.answer(answer("stop", "two"));
+
+        agent.chat("hi", "vendor/of-the-request");
+        agent.chat("hi", null);
+
+        assertEquals("vendor/of-the-request", modelOfRequest(0));
+        assertEquals("vendor/saved", modelOfRequest(1));
+    }
+
+    /** The user can save a setting in the chat window while the product runs. */
+    @Test
+    void aSavedSettingAppliesToTheNextMessage() throws IOException {
+        server.answer(answer("stop", "one"));
+        server.answer(answer("stop", "two"));
+
+        agent.chat("hi", null);
+        save("new-key", "vendor/new");
+        agent.chat("hi", null);
+
+        assertEquals(ModelEndpoint.DEFAULT_MODEL, modelOfRequest(0));
+        assertEquals("vendor/new", modelOfRequest(1));
+        assertEquals("Bearer new-key", server.requests().get(1).header("Authorization"));
+    }
+
+    /** The chat window gives its history and its endpoint. The settings file is not used. */
+    @Test
+    void aConversationUsesTheEndpointOfItsCaller() throws IOException {
+        List<String> messages = new ArrayList<>();
+        messages.add("{\"role\":\"user\",\"content\":\"hi\"}");
+        server.answer(answer("stop", "Hello"));
+
+        agent.chatWithHistory(messages, "", new ModelEndpoint(new SavedSettings("", "vendor/window", server.url())));
+
+        assertEquals("vendor/window", modelOfRequest(0));
+        assertEquals(2, messages.size(), "the answer is in the history: " + messages);
     }
 }

@@ -44,7 +44,9 @@ accept an environment variable. A system property has priority over the environm
 variable.
 
 The embeddings client uses the same `openrouter.*` properties as the chat client.
-Thus the embeddings endpoint uses the same base URL and API key.
+Thus the embeddings endpoint uses the same base URL and API key. But the chat has two more
+sources: the saved settings of the chat window and `OPENROUTER_BASE_URL`. Refer to
+[llm-and-chatbot.md](llm-and-chatbot.md#precedence).
 
 | Property | Env var | Default | Purpose |
 |----------|---------|---------|---------|

@@ -14,6 +14,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.kk.pde.ds.openrouter.ModelEndpoint;
+import com.kk.pde.ds.openrouter.SavedSettings;
+
 /**
  * Tests for {@link ChatConfig}: which value wins, and what the Settings dialog may save.
  *
@@ -33,8 +36,9 @@ import org.junit.jupiter.api.io.TempDir;
  * </p>
  * <p>
  * Each test uses a {@link TempDir} file through the package-private constructor, and
- * restores the system properties it sets. The environment variable cannot be set from
- * Java, so the tests use the {@code -D} property, which has priority over it.
+ * restores the system properties it sets. Java cannot set an environment variable of its own
+ * process, so the tests use the {@code -D} property, which has priority over it. The order of
+ * all sources is a rule of {@link ModelEndpoint}, and its own tests examine it.
  * </p>
  */
 class ChatConfigTest {
@@ -90,7 +94,7 @@ class ChatConfigTest {
 	@Test
 	void emptySavedValueFallsBackToSystemPropertyThenDefault() {
 		ChatConfig config = new ChatConfig(settingsFile());
-		assertEquals(ChatConfig.DEFAULT_MODEL, config.getModel());
+		assertEquals(ModelEndpoint.DEFAULT_MODEL, config.getModel());
 
 		System.setProperty("openrouter.model", "vendor/from-system-property");
 		assertEquals("vendor/from-system-property", config.getModel());
@@ -150,5 +154,36 @@ class ChatConfigTest {
 		assertEquals("sk-second", restarted.getApiKey());
 		assertEquals("vendor/second", restarted.getModel());
 		assertTrue(restarted.getSavedApiKey().isEmpty(), "no key was written to the file");
+	}
+
+	/** A message goes to this endpoint. It has the values of the window, also before a save. */
+	@Test
+	void theEndpointOfTheChatHasTheSettingsOfTheWindow() {
+		System.setProperty("openrouter.base.url", "http://from-system-property/v1");
+		ChatConfig config = new ChatConfig(settingsFile());
+		config.setModel("vendor/picked");
+		config.setApiKey("sk-typed");
+
+		ModelEndpoint endpoint = config.getEndpoint();
+
+		assertEquals("vendor/picked", endpoint.getModel());
+		assertEquals("http://from-system-property/v1", endpoint.getBaseUrl());
+		assertEquals("saved setting", endpoint.getApiKeySource());
+	}
+
+	/** {@code /llm/chat} reads the file for each request. So it uses what the user saved, and nothing else. */
+	@Test
+	void onlyASaveReachesTheReadersOfTheFile() {
+		ChatConfig config = new ChatConfig(settingsFile());
+		config.setModel("vendor/model");
+		config.setBaseUrl("http://localhost:1234/v1");
+		assertEquals("", SavedSettings.read(settingsFile()).getModel());
+
+		config.save();
+
+		SavedSettings saved = SavedSettings.read(settingsFile());
+		assertEquals("vendor/model", saved.getModel());
+		assertEquals("http://localhost:1234/v1", saved.getBaseUrl());
+		assertEquals("", saved.getApiKey());
 	}
 }

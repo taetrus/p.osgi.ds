@@ -63,6 +63,8 @@ This is the recommended method. You do not need to extract an archive. The scrip
 
 You can also give the API key as a system property: `./distribution/scripts/run.sh -Dopenrouter.api.key=your_key`.
 
+The environment variables `OPENROUTER_MODEL` and `OPENROUTER_BASE_URL` select a different chat model or a local server. A local server needs no API key. Example for macOS: `OPENROUTER_BASE_URL=http://localhost:1234/v1 ./distribution/scripts/run.sh`. For all settings and their sequence, see [llm-and-chatbot.md](llm-and-chatbot.md#configuration).
+
 ### Method 2: Run a script from inside the product
 
 The build copies the script into each product. The script finds `plugins/` next to it. macOS products contain only `run.sh`. Windows products contain only `run.bat`.
@@ -202,7 +204,7 @@ x86_64/
     └── run.sh
 ```
 
-The chatbot writes `settings/chatbot.properties` in the working directory. With `run.sh` on macOS, that is `Eclipse.app/Contents/Eclipse/settings/`, next to `mcp.json`.
+The chatbot writes `settings/chatbot.properties` in the working directory. `/llm/chat` reads it. With `run.sh` on macOS, that is `Eclipse.app/Contents/Eclipse/settings/`, next to `mcp.json`.
 
 ## Configuration
 
