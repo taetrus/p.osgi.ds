@@ -54,7 +54,7 @@ public final class ModelFetcher {
 	public static Result fetchModels(ModelEndpoint endpoint) {
 		Object answer;
 		try {
-			answer = endpoint.get("/models");
+			answer = endpoint.getModelList();
 		} catch (ModelEndpointException e) {
 			return new Result(Collections.<String>emptyList(), "Connection failed: " + e.getMessage());
 		}

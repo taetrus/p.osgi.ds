@@ -43,6 +43,11 @@ class ModelEndpointTest {
 		return new ModelEndpoint(new SavedSettings(apiKey, "", baseUrl), Collections.emptyMap());
 	}
 
+	/** The local server at the address of OpenRouter, so that no test sends a request to the real one. */
+	private ModelEndpoint openRouter(String apiKey) {
+		return new ModelEndpoint(new SavedSettings(apiKey, "", ""), Collections.emptyMap(), server.url());
+	}
+
 	private static Object chat(ModelEndpoint endpoint) throws ModelEndpointException {
 		return endpoint.post("/chat/completions", "Test title", "{\"model\":\"m\"}");
 	}
@@ -76,7 +81,7 @@ class ModelEndpointTest {
 	void aGetHasTheKeyAndAsksForJson() throws Exception {
 		server.answer("{\"data\":[]}");
 
-		Object answer = endpoint("sk-1").get("/models");
+		Object answer = endpoint("sk-1").getModelList();
 
 		assertEquals(Collections.emptyList(), Json.get(answer, "data"));
 		LocalModelEndpoint.Request request = server.requests().get(0);
@@ -84,6 +89,45 @@ class ModelEndpointTest {
 		assertEquals("Bearer sk-1", request.header("Authorization"));
 		assertEquals("application/json", request.header("Accept"));
 		assertNull(request.header("X-Title"));
+	}
+
+	/**
+	 * The connection test of the chat is the request for the model list. OpenRouter gives the list for each
+	 * key, also for an incorrect one, but it refuses an incorrect key at {@code /key} (measured on 2026-12-29).
+	 */
+	@Test
+	void openRouterRefusesAnIncorrectKeyBeforeTheModelList() {
+		server.answerRaw(LocalModelEndpoint.http(401, "{\"error\":{\"message\":\"User not found.\",\"code\":401}}"));
+		server.answer("{\"data\":[{\"id\":\"vendor/model\"}]}");
+
+		ModelEndpointException failure = assertThrows(ModelEndpointException.class,
+			() -> openRouter("sk-false").getModelList());
+
+		assertFailure(Reason.HTTP_STATUS, 401, "the model endpoint gave HTTP 401: User not found.", failure);
+		LocalModelEndpoint.Request request = server.requests().get(0);
+		assertTrue(request.head.startsWith("GET /v1/key "), request.head);
+		assertEquals("Bearer sk-false", request.header("Authorization"));
+	}
+
+	@Test
+	void openRouterGivesTheModelListForACorrectKey() throws Exception {
+		server.answer("{\"data\":{\"label\":\"sk-or-v1-...\"}}");
+		server.answer("{\"data\":[{\"id\":\"vendor/model\"}]}");
+
+		Object list = openRouter("sk-correct").getModelList();
+
+		assertEquals("vendor/model", Json.getString(Json.asList(Json.get(list, "data")).get(0), "id"));
+	}
+
+	/** LM Studio, for example, has no {@code /key}. */
+	@Test
+	void aDifferentEndpointGetsOnlyTheRequestForTheModelList() throws Exception {
+		server.answer("{\"data\":[]}");
+
+		endpoint("sk-1").getModelList();
+
+		assertEquals(1, server.requests().size());
+		assertTrue(server.requests().get(0).head.startsWith("GET /v1/models "), server.requests().get(0).head);
 	}
 
 	/** Give this answer to one request, and return the failure. */
