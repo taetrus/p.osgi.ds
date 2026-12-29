@@ -45,6 +45,9 @@ public class OpenRouterAgent {
 	private static final Logger LOG = LoggerFactory.getLogger(OpenRouterAgent.class);
 	private static final int MAX_STEPS = 10;
 
+	/** The model wrote the arguments, so the start of them is sufficient to find the fault. */
+	private static final int MAX_SHOWN_ARGUMENT_CHARS = 200;
+
 	/** The name of this application for the model endpoint. */
 	private static final String TITLE = "OSGi MCP Bridge";
 
@@ -135,11 +138,7 @@ public class OpenRouterAgent {
 
 				for (Object call : toolCalls) {
 					String callId = Json.getString(call, "id");
-					Object function = Json.get(call, "function");
-					String toolName = Json.getString(function, "name");
-					Map<String, String> args = parseArguments(function);
-
-					messages.add(Json.stringify(toolMessage(callId, callTool(toolName, args, sources))));
+					messages.add(Json.stringify(toolMessage(callId, callTool(Json.get(call, "function"), sources))));
 				}
 				continue;
 			}
@@ -177,11 +176,22 @@ public class OpenRouterAgent {
 
 	/**
 	 * Call the tool and add its sources to {@code sources}. Returns the text for the model. This
-	 * is also the text of a failed call or of an unknown tool, so that the model can try again.
+	 * is also the text of a failed call, of an unknown tool or of arguments that are not valid, so that
+	 * the model can try again.
 	 */
-	private String callTool(String toolName, Map<String, String> args, Set<String> sources) {
+	private String callTool(Object function, Set<String> sources) {
+		String toolName = Json.getString(function, "name");
+		Map<String, Object> args = argumentsObject(function);
+		if (args == null) {
+			Object sent = Json.get(function, "arguments");
+			String text = sent instanceof String ? (String) sent : Json.stringify(sent);
+			LOG.warn("Tool {} did not run: its arguments are not a JSON object", Json.stringify(toolName));
+			return "Error: the arguments are not a valid JSON object, so the tool '" + toolName + "' did not run. "
+				+ "The arguments start with: " + text.substring(0, Math.min(text.length(), MAX_SHOWN_ARGUMENT_CHARS));
+		}
 		try {
-			ToolResult result = registry.callTool(toolName, args);
+			// Scalars become their text. A nested value becomes JSON, for a tool that wants structured input.
+			ToolResult result = registry.callTool(toolName, Json.toStringMap(args));
 			sources.addAll(result.getSources());
 			return result.getText();
 		} catch (UnknownToolException e) {
@@ -238,51 +248,38 @@ public class OpenRouterAgent {
 	}
 
 	/**
-	 * Extract tool-call arguments into a flat string map for {@link IMcpToolRegistry#callTool},
-	 * handling both formats models emit: {@code "arguments":"{...}"} (a JSON string, the
-	 * OpenAI standard) and {@code "arguments":{...}} (a JSON object, which several
-	 * OpenRouter models produce). Scalars become their textual form; nested values are
-	 * re-serialized to JSON so a tool that opts into structured input still gets it.
+	 * The arguments of a tool call, or null if they are not a JSON object. Models send two forms:
+	 * {@code "arguments":"{...}"} (a JSON string, the OpenAI standard) and {@code "arguments":{...}} (a JSON
+	 * object, which several OpenRouter models produce). No text and {@code null} mean "no arguments".
 	 */
-	private Map<String, String> parseArguments(Object function) {
-		return Json.toStringMap(argumentsObject(function));
-	}
-
-	/** Normalize a function's {@code arguments} (string- or object-form) to a map. */
-	private Map<String, Object> argumentsObject(Object function) {
+	private static Map<String, Object> argumentsObject(Object function) {
 		Object args = Json.get(function, "arguments");
-		if (args instanceof Map) {
-			return Json.asObject(args);
-		}
 		if (args instanceof String) {
-			String s = ((String) args).trim();
-			if (!s.isEmpty()) {
-				try {
-					Map<String, Object> parsed = Json.asObject(Json.parse(s));
-					if (parsed != null) {
-						return parsed;
-					}
-				} catch (Json.JsonException ignored) {
-					// malformed arguments — fall through to empty
-				}
+			String text = ((String) args).trim();
+			try {
+				args = text.isEmpty() ? null : Json.parse(text);
+			} catch (Json.JsonException e) {
+				return null;
 			}
 		}
-		return new LinkedHashMap<String, Object>();
+		return args == null ? new LinkedHashMap<String, Object>() : Json.asObject(args);
 	}
 
 	/**
 	 * Build the assistant message that echoes every tool call the model requested.
 	 * Arguments are re-serialized to a JSON string, the format the OpenAI/OpenRouter
-	 * protocol expects on the assistant turn.
+	 * protocol expects on the assistant turn. Arguments that are not valid become "{}": an
+	 * endpoint can parse them and refuse the request. The tool message has the start of the original.
 	 */
 	private String buildAssistantToolCallsMessage(List<Object> toolCalls) {
 		List<Object> normalized = new ArrayList<Object>();
 		for (Object call : toolCalls) {
+			Map<String, Object> args = argumentsObject(Json.get(call, "function"));
 			Map<String, Object> function = new LinkedHashMap<String, Object>();
 			function.put("name", Json.getString(call, "name") != null
 				? Json.getString(call, "name")
 				: Json.getString(Json.get(call, "function"), "name"));
-			function.put("arguments", Json.stringify(argumentsObject(Json.get(call, "function"))));
+			function.put("arguments", args == null ? "{}" : Json.stringify(args));
 
 			Map<String, Object> entry = new LinkedHashMap<String, Object>();
 			entry.put("id", Json.getString(call, "id"));

@@ -296,7 +296,8 @@ call tools before it answers. `Conversation.send()` runs a turn, and `OpenRouter
    step. Strict providers reject messages that echo only the first call.
 6. For each tool call, the agent does these steps:
    1. It reads the arguments. A model can send them as a JSON string or as a JSON
-      object. The agent accepts the two forms.
+      object. The agent accepts the two forms. An empty text and `null` mean "no arguments". If the
+      arguments are not a JSON object, the agent does not call the tool.
    2. It changes each argument value to a string, as the MCP servlet does.
    3. It calls the tool by name through the registry (`IMcpToolRegistry.callTool`). The
       result is a [tool result](mcp-server.md#tool-results).
@@ -314,6 +315,10 @@ arguments and try again:
 | The tool call failed | The text of the tool result, for example `Error: division by zero` |
 | The tool threw an exception | `Error: <message>` |
 | No tool has that name | `Error: unknown tool '<name>'` |
+| The arguments are not valid JSON, or not a JSON object. The tool did not run. | `Error: the arguments are not a valid JSON object, so the tool '<name>' did not run. The arguments start with: <maximum 200 characters>` |
+
+For arguments that are not valid, the assistant message of the next step has `{}`. The reason: an endpoint can
+parse this message and refuse the request. Not tested: which endpoints do this.
 
 The result of a turn is a `TurnResult`. `isFailure()` tells an answer from a failure. A failure has a
 cause (`getCause()`) and a text:

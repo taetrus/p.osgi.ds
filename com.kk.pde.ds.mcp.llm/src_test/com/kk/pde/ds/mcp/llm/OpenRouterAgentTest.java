@@ -17,6 +17,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.kk.pde.ds.mcp.api.IMcpToolRegistry;
 import com.kk.pde.ds.mcp.api.Json;
@@ -173,6 +175,52 @@ class OpenRouterAgentTest {
 
         assertTrue(request(1).contains("Error: unknown tool 'nope'"), request(1));
         assertTrue(result.startsWith("done"), result);
+    }
+
+    /**
+     * The model stopped in the middle of the arguments, or it sent JSON that has no names. Before the change,
+     * the tool ran with no arguments, and the model did not know why its call failed.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = { "{\\\"message\\\":\\\"half", "[\\\"half\\\"]", "half" })
+    void doesNotRunAToolWhenItsArgumentsAreNotAJsonObject(String arguments) {
+        server.answer(toolCall("tool_calls", "echo", arguments));
+        server.answer(answer("stop", "done"));
+
+        String result = answerTo("use echo");
+
+        assertEquals(0, registry.calls.size(), "the tool did not run");
+        List<Object> messages = Json.asList(Json.get(Json.parse(request(1)), "messages"));
+        assertEquals("Error: the arguments are not a valid JSON object, so the tool 'echo' did not run. "
+            + "The arguments start with: " + arguments.replace("\\", ""), Json.getString(messages.get(2), "content"));
+        assertTrue(result.startsWith("done"), result);
+        // The endpoint reads the arguments of the message before it. An endpoint can refuse text that is not JSON.
+        assertTrue(request(1).contains("\"arguments\":\"{}\""), request(1));
+    }
+
+    /** The model must not get a very long text a second time. */
+    @Test
+    void showsOnlyTheStartOfLongArgumentsThatAreNotValid() {
+        String longText = String.join("", Collections.nCopies(5000, "x"));
+        server.answer(toolCall("tool_calls", "echo", longText));
+        server.answer(answer("stop", "done"));
+
+        answerTo("use echo");
+
+        assertTrue(request(1).contains("The arguments start with: xxx"), request(1));
+        assertTrue(request(1).length() < 1000, "length " + request(1).length());
+    }
+
+    /** Some models send this for a tool that needs no arguments. */
+    @ParameterizedTest
+    @ValueSource(strings = { "", " ", "null", "{}" })
+    void runsAToolWithNoArguments(String arguments) {
+        server.answer(toolCall("tool_calls", "echo", arguments));
+        server.answer(answer("stop", "done"));
+
+        answerTo("use echo");
+
+        assertEquals(Collections.singletonList(Collections.emptyMap()), registry.calls);
     }
 
     @Test
