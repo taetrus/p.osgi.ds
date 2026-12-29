@@ -419,9 +419,9 @@ class TerminalPluginTest {
     }
 
     /**
-     * terminal.js finds the controls by these ids. The page script is the only owner of the themes,
-     * the fonts and the font size, so the page has the two lists and the size with no content. The
-     * labels are here, so a screen reader has a name for each list.
+     * terminal.js finds the controls by these ids. Only terminal-logic.js has the themes, the fonts and
+     * the font size, so the page has the two lists and the size with no content. The labels are here, so
+     * a screen reader has a name for each list.
      */
     @Test
     void pageContainsExportAndEmptyThemeAndFontControls() throws Exception {

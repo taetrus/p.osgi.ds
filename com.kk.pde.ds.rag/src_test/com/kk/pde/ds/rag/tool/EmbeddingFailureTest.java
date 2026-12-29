@@ -164,7 +164,7 @@ class EmbeddingFailureTest {
 		assertFalse(result.isFailure(), "some files are stored");
 	}
 
-	/** Some providers give an error with HTTP 200. The error is not about the text of the file. */
+	/** Some model endpoints give an error with HTTP 200. The error is not about the text of the file. */
 	@Test
 	void anErrorWithASuccessStatusStopsTheIngest() throws IOException {
 		write("a.txt", "Cats purr.");

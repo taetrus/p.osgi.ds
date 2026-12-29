@@ -10,7 +10,18 @@ import org.junit.jupiter.api.Test;
 
 import com.kk.pde.ds.mcp.api.ToolResult;
 
-/** Tier-1 tests of the argument checks in the small tools {@code echo} and {@code date_time}. */
+/**
+ * Tier-1 tests of the argument checks in the small tools {@code echo} and {@code date_time}.
+ *
+ * <p>An MCP tool is a plain class with one method that does the work: a map of texts goes in, and a
+ * {@link ToolResult} comes out. So a test needs no framework, no registry and no HTTP. It makes the tool,
+ * calls {@code execute} and examines the two parts that a caller sees: the text and the failure mark.
+ * Examine both. A text such as "Error: ..." with no failure mark was a real fault: an MCP client got
+ * {@code isError: false}.</p>
+ *
+ * <p>The tools with more rules have their own class, for example {@link CalculatorToolTest}. For what the
+ * registry does around a tool, see {@code McpToolRegistryTest}.</p>
+ */
 class SimpleToolsTest {
 
     @Test

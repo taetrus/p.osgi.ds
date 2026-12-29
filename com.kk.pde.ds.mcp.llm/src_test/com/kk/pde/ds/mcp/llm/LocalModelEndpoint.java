@@ -16,8 +16,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * A small model endpoint on a loopback socket. It answers each request with the next answer that the
  * test gave, and keeps the requests. The real HTTP code runs, but no request leaves this computer.
  *
- * <p>Why a raw {@link ServerSocket}: see {@code HttpFetchToolTest}. A bundle does not ship its tests,
- * so {@code com.kk.pde.ds.openrouter} has its own copy of this class.</p>
+ * <p>Why a raw {@link ServerSocket}: see {@code HttpFetchToolTest}. A bundle cannot use the test classes of
+ * a different bundle, so three bundles have this class: {@code com.kk.pde.ds.mcp.llm},
+ * {@code com.kk.pde.ds.openrouter} (the same code) and {@code com.kk.pde.ds.rag} (it gives vectors).</p>
  */
 final class LocalModelEndpoint implements AutoCloseable {
 

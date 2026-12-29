@@ -23,7 +23,9 @@ import com.kk.pde.ds.mcp.api.Json;
  * It answers {@code /embeddings} with one {@link Fakes.WordEmbeddings} vector for each input,
  * until a test sets a different answer.
  *
- * <p>Why a raw {@link ServerSocket}: see {@code HttpFetchToolTest}.</p>
+ * <p>Why a raw {@link ServerSocket}: see {@code HttpFetchToolTest}. A bundle cannot use the test classes of
+ * a different bundle, so {@code com.kk.pde.ds.openrouter} and {@code com.kk.pde.ds.mcp.llm} have their own
+ * class with this name. In them, the test gives each answer.</p>
  */
 public final class LocalModelEndpoint implements AutoCloseable {
 

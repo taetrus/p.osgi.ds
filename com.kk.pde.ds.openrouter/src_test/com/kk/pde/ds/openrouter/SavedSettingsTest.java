@@ -27,7 +27,22 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The settings file of the chat. The chat window writes it, and each chat request reads it. */
+/**
+ * Tests of {@link SavedSettings}: the settings file of the chat. The chat window writes it, and each chat
+ * request reads it.
+ *
+ * <h2>What this class teaches</h2>
+ * <p>
+ * A test with files needs no fake file system. {@link TempDir} gives each test its own folder, and JUnit
+ * deletes it after the test. The tests write the file as text and read it as text, because that is what a
+ * user and a different program see.
+ * </p>
+ * <p>
+ * Some rules are visible only through the operating system: the permissions of a file on macOS, and its
+ * access control list on Windows. Such a test asks the file system first ({@code assumeTrue}). On the other
+ * system, the report shows it as skipped, not as passed.
+ * </p>
+ */
 class SavedSettingsTest {
 
 	@TempDir
