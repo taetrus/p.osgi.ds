@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
@@ -35,6 +36,9 @@ public class DocumentSearchTool implements IMcpTool {
 	private static final int DEFAULT_TOP_K = 5;
 	private static final int MAX_TOP_K = 20;
 	private static final int MAX_CHUNK_CHARS = 800;
+
+	/** The tool gets each argument as a text, and the JSON number 5.0 is also an integer. */
+	private static final Pattern INTEGER_OR_NOTHING = Pattern.compile("([+-]?\\d+(\\.0*)?)?");
 
 	private DocumentIngestionService ingestion;
 
@@ -74,15 +78,18 @@ public class DocumentSearchTool implements IMcpTool {
 		if (query == null || query.trim().isEmpty()) {
 			return ToolResult.failure("Error: 'query' is required");
 		}
+		String topK = arguments.get("top_k") == null ? "" : arguments.get("top_k").trim();
+		if (!INTEGER_OR_NOTHING.matcher(topK).matches()) {
+			return ToolResult.failure("Error: 'top_k' must be an integer, not '" + topK + "'");
+		}
 		if (ingestion.chunkCount() == 0) {
 			return ToolResult.ok("The document knowledge base is empty. Ingest documents first "
 				+ "(set -Drag.docs.dir at startup, or use the ingest_documents tool).");
 		}
 
-		int topK = parseTopK(arguments.get("top_k"));
 		List<ScoredChunk> hits;
 		try {
-			hits = ingestion.search(query, topK);
+			hits = ingestion.search(query, limit(topK));
 		} catch (EmbeddingException e) {
 			return ToolResult.failure("Error: the document search failed: " + e.getMessage());
 		}
@@ -104,19 +111,11 @@ public class DocumentSearchTool implements IMcpTool {
 		return ToolResult.ok(sb.toString().trim(), sources);
 	}
 
-	private int parseTopK(String raw) {
-		if (raw == null || raw.trim().isEmpty()) {
-			return DEFAULT_TOP_K;
-		}
-		try {
-			int k = Integer.parseInt(raw.trim());
-			if (k <= 0) {
-				return DEFAULT_TOP_K;
-			}
-			return Math.min(k, MAX_TOP_K);
-		} catch (NumberFormatException e) {
-			return DEFAULT_TOP_K;
-		}
+	/** The number of passages for this argument, which can be missing. */
+	private static int limit(String topK) {
+		// parseDouble also reads more digits than an int can have.
+		double k = topK.isEmpty() ? 0 : Double.parseDouble(topK);
+		return k < 1 ? DEFAULT_TOP_K : (int) Math.min(k, MAX_TOP_K);
 	}
 
 	private static String truncate(String text) {

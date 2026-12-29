@@ -202,7 +202,7 @@ or send JSON-RPC requests to the MCP server at `http://localhost:8080/mcp`.
 |------|----------|----------|---------|-------------|
 | `ingest_documents` | `path` | yes | none | A file or a folder to ingest. |
 | `document_search` | `query` | yes | none | The search text. |
-| `document_search` | `top_k` | no | `5` | Number of passages to return. A value above 20 gives 20. A value below 1, or a value that is not a number, gives 5. |
+| `document_search` | `top_k` | no | `5` | Number of passages to return. An integer above 20 gives 20, and an integer below 1 gives 5. `5` and `5.0` are integers. Each other value is a failure. |
 
 To ingest a folder, use this request:
 
@@ -240,6 +240,7 @@ the cause. If the path contains no supported document, the call is also not a fa
 A `document_search` call fails in these cases:
 
 - The `query` argument is missing.
+- The `top_k` argument is not an integer: `Error: 'top_k' must be an integer, not 'abc'`.
 - The embedding request for the query failed. The text gives the cause, for example
   `Error: the document search failed: the model endpoint gave HTTP 401: ...`.
 

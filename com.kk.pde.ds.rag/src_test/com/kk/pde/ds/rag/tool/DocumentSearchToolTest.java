@@ -14,6 +14,9 @@ import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.kk.pde.ds.mcp.api.ToolResult;
 import com.kk.pde.ds.rag.api.Chunk;
@@ -76,24 +79,29 @@ class DocumentSearchToolTest {
 		return tool;
 	}
 
-	@Test
-	void topKAboveTheMaximumIsClampedTo20() {
+	/** The number of passages that the tool asks for. A JSON number also comes as a text: 5.0 for 5 in some clients. */
+	@ParameterizedTest
+	@CsvSource({ "7,7", "7.0,7", "20,20", "50,20", "99999999999999999999,20", "1,1", "0,5", "-3,5", "' ',5", ",5" })
+	void topKHasALowerAndAnUpperLimit(String topK, int expected) {
 		FakeIngestion ing = new FakeIngestion();
 
-		run(tool(ing), "q", "50");
+		ToolResult result = run(tool(ing), "q", topK);
 
-		assertEquals(20, ing.lastTopK);
+		assertFalse(result.isFailure(), result.getText());
+		assertEquals(expected, ing.lastTopK);
 	}
 
-	@Test
-	void missingOrBadTopKUsesTheDefault() {
+	/** Before the change, the search used the default, and the caller did not see the mistake. */
+	@ParameterizedTest
+	@ValueSource(strings = { "abc", "5.5", "5d", "NaN", "[5]" })
+	void aTopKThatIsNotAnIntegerIsAFailure(String topK) {
 		FakeIngestion ing = new FakeIngestion();
-		run(tool(ing), "q", null);
-		assertEquals(5, ing.lastTopK);
-		run(tool(ing), "q", "abc");
-		assertEquals(5, ing.lastTopK);
-		run(tool(ing), "q", "0");
-		assertEquals(5, ing.lastTopK);
+
+		ToolResult result = run(tool(ing), "q", topK);
+
+		assertEquals("Error: 'top_k' must be an integer, not '" + topK + "'", result.getText());
+		assertTrue(result.isFailure());
+		assertEquals(0, ing.lastTopK, "no search");
 	}
 
 	/** The sources come from the documents of the hits, not from the text of a passage. */
