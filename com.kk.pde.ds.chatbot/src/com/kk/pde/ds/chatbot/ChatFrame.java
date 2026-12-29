@@ -234,20 +234,19 @@ public class ChatFrame extends JFrame {
 	private void testConnectionAndFetchModels() {
 		chatPanel.addSystemMessage("Testing connection to " + chatService.getBaseUrl() + "...");
 
-		new SwingWorker<List<String>, Void>() {
+		new SwingWorker<ModelFetcher.Result, Void>() {
 			@Override
-			protected List<String> doInBackground() {
+			protected ModelFetcher.Result doInBackground() {
 				return chatService.fetchModels();
 			}
 
 			@Override
 			protected void done() {
 				try {
-					List<String> models = get();
+					ModelFetcher.Result result = get();
+					List<String> models = result.getModels();
 					if (models.isEmpty()) {
-						chatPanel.addSystemMessage(
-							"Connection failed \u2014 no models returned. "
-							+ "Check API key and base URL in Settings.");
+						chatPanel.addSystemMessage(result.getFailure());
 					} else {
 						chatPanel.addSystemMessage(
 							"Connected! Loaded " + models.size() + " tool-capable models.");
@@ -297,18 +296,19 @@ public class ChatFrame extends JFrame {
 		refreshModelsButton.setText("Loading...");
 		chatPanel.addSystemMessage("Fetching tool-capable models from " + chatService.getBaseUrl() + "...");
 
-		new SwingWorker<List<String>, Void>() {
+		new SwingWorker<ModelFetcher.Result, Void>() {
 			@Override
-			protected List<String> doInBackground() {
+			protected ModelFetcher.Result doInBackground() {
 				return chatService.fetchModels();
 			}
 
 			@Override
 			protected void done() {
 				try {
-					List<String> models = get();
+					ModelFetcher.Result result = get();
+					List<String> models = result.getModels();
 					if (models.isEmpty()) {
-						chatPanel.addSystemMessage("No models returned. Check API key and base URL.");
+						chatPanel.addSystemMessage(result.getFailure());
 					} else {
 						populateModels(models);
 						chatPanel.addSystemMessage("Loaded " + models.size() + " tool-capable models.");

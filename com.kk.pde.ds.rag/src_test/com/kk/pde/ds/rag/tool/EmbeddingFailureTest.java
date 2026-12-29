@@ -110,6 +110,20 @@ class EmbeddingFailureTest {
 		assertFalse(result.isFailure(), "some files are stored");
 	}
 
+	/** Some providers give an error with HTTP 200. The error is not about the text of the file. */
+	@Test
+	void anErrorWithASuccessStatusStopsTheIngest() throws IOException {
+		write("a.txt", "Cats purr.");
+		write("b.txt", "Rockets burn fuel.");
+		endpoint.answer(inputs -> LocalModelEndpoint.http(200, "{\"error\":{\"message\":\"no credits\"}}"));
+
+		ToolResult result = ingest();
+
+		String text = result.getText();
+		assertTrue(text.startsWith("Ingested 0 file(s), 1 failed, 1 not processed, 0 chunk(s) added."), text);
+		assertTrue(text.contains("! a.txt -> the model endpoint gave HTTP 200 with an error: no credits"), text);
+	}
+
 	/** The endpoint works, but it refuses the text of one file. The other files can succeed. */
 	@ParameterizedTest
 	@ValueSource(ints = { 400, 413 })

@@ -29,9 +29,11 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
-					<!-- A test of the missing key must also pass in a shell that has a key. -->
+					<!-- The settings of the shell must not change a test, and no test must send the key. -->
 					<excludedEnvironmentVariables>
 						<excludedEnvironmentVariable>OPENROUTER_API_KEY</excludedEnvironmentVariable>
+						<excludedEnvironmentVariable>OPENROUTER_BASE_URL</excludedEnvironmentVariable>
+						<excludedEnvironmentVariable>OPENROUTER_EMBEDDINGS_MODEL</excludedEnvironmentVariable>
 					</excludedEnvironmentVariables>
 				</configuration>
 			</plugin>

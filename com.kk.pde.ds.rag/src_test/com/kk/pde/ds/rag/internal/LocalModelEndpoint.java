@@ -32,18 +32,15 @@ public final class LocalModelEndpoint implements AutoCloseable {
 		String to(List<String> inputs);
 	}
 
-	/** An answer that closes the connection and sends nothing. */
-	public static final String SILENCE = "";
-
 	private final ServerSocket server;
 	private final List<List<String>> requests = new CopyOnWriteArrayList<List<String>>();
 	private volatile Answer answer = inputs -> null;
+	private volatile String lastRequest;
 
-	/** Start the endpoint, and set the {@code openrouter.*} properties to it. */
+	/** Start the endpoint, and set the base URL to it. As a local server, it needs no key. */
 	public LocalModelEndpoint() throws IOException {
 		server = new ServerSocket(0, 10, InetAddress.getLoopbackAddress());
 		System.setProperty("openrouter.base.url", "http://127.0.0.1:" + server.getLocalPort() + "/v1");
-		System.setProperty("openrouter.api.key", "test-key");
 		Thread t = new Thread(this::serve, "test-model-endpoint");
 		t.setDaemon(true);
 		t.start();
@@ -64,7 +61,12 @@ public final class LocalModelEndpoint implements AutoCloseable {
 		return requests;
 	}
 
-	/** Refuse all connections from now on. The properties stay. */
+	/** The last request as text: the request line, the header lines and the body. */
+	public String lastRequest() {
+		return lastRequest;
+	}
+
+	/** Refuse all connections from now on. The property stays. */
 	public void stop() throws IOException {
 		server.close();
 	}
@@ -73,7 +75,6 @@ public final class LocalModelEndpoint implements AutoCloseable {
 	public void close() throws IOException {
 		stop();
 		System.clearProperty("openrouter.base.url");
-		System.clearProperty("openrouter.api.key");
 	}
 
 	private void serve() {
@@ -92,7 +93,7 @@ public final class LocalModelEndpoint implements AutoCloseable {
 	}
 
 	/** Read the whole request. Unread bytes at the close make Windows send a reset (see McpClientTest). */
-	private static List<String> readInputs(InputStream in) throws IOException {
+	private List<String> readInputs(InputStream in) throws IOException {
 		StringBuilder head = new StringBuilder();
 		int b;
 		while (head.indexOf("\r\n\r\n") < 0 && (b = in.read()) != -1) {
@@ -110,8 +111,10 @@ public final class LocalModelEndpoint implements AutoCloseable {
 		while (n < length && (read = in.read(body, n, length - n)) != -1) {
 			n += read;
 		}
+		String json = new String(body, StandardCharsets.UTF_8);
+		lastRequest = head + json;
 		List<String> inputs = new ArrayList<String>();
-		for (Object input : Json.asList(Json.get(Json.parse(new String(body, StandardCharsets.UTF_8)), "input"))) {
+		for (Object input : Json.asList(Json.get(Json.parse(json), "input"))) {
 			inputs.add((String) input);
 		}
 		return inputs;

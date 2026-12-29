@@ -62,8 +62,6 @@ public class Main {
         for (String type : new String[] { "DTD", "Schema", "Stylesheet" }) {
             setDefault("javax.xml.accessExternal" + type, "");
         }
-        setFromEnvironment("openrouter.model", "OPENROUTER_MODEL");
-        setFromEnvironment("openrouter.base.url", "OPENROUTER_BASE_URL");
 
         System.out.println("Starting OSGi framework: " + framework);
         URLClassLoader loader = new URLClassLoader(new URL[] { framework.toURI().toURL() },
@@ -134,14 +132,6 @@ public class Main {
     /** Sets a system property, but a {@code -D} option of the caller has priority. */
     private static void setDefault(String key, String value) {
         if (System.getProperty(key) == null) {
-            System.setProperty(key, value);
-        }
-    }
-
-    /** The chat reads these variables itself, but the embedding client reads the base URL only from the property. */
-    private static void setFromEnvironment(String key, String variable) {
-        String value = System.getenv(variable);
-        if (value != null && !value.isEmpty() && System.getProperty(key, "").isEmpty()) {
             System.setProperty(key, value);
         }
     }

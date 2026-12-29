@@ -553,10 +553,10 @@ p.osgi.ds/
 │   │   ├── ChatPanel.java            # Message display (styled)
 │   │   ├── InputPanel.java           # Text input + buttons
 │   │   ├── SettingsDialog.java       # API key / model / base URL editor
-│   │   ├── ModelFetcher.java         # /v1/models query (tool-capable models only)
+│   │   ├── ModelFetcher.java         # Model list (tool-capable models only)
 │   │   ├── MarkdownStyler.java       # Markdown rendering of replies
 │   │   └── DarkTheme.java            # Swing dark theme
-│   └── src_test/                     # ChatConfigTest, ChatPanelTest, MarkdownStylerTest
+│   └── src_test/                     # ChatConfigTest, ChatPanelTest, MarkdownStylerTest, ModelFetcherTest
 │
 ├── com.kk.pde.ds.rag/                # Document Q&A (RAG) bundle
 │   ├── OSGI-INF/
@@ -564,7 +564,7 @@ p.osgi.ds/
 │   │   ├── api/                      # DocumentParser, TextChunker, EmbeddingClient, VectorStore, OcrEngine, ...
 │   │   ├── internal/                 # Implementations (PDFBox parser, chunker, embeddings, OCR, ...)
 │   │   └── tool/                     # DocumentSearchTool, IngestDocumentsTool
-│   └── src_test/                     # 5 *Test classes and Fakes (no network, no Tesseract)
+│   └── src_test/                     # 8 *Test classes, Fakes and LocalModelEndpoint (a small server)
 │
 ├── com.kk.pde.ds.ecf.api/            # IRemoteGreet contract
 ├── com.kk.pde.ds.ecf.host/           # RemoteGreetImpl, exported over ECF
@@ -688,8 +688,8 @@ The tables below give the purpose of the important files. The tree in [Project s
 |--------|-------|
 | Maven modules | 21 in the root pom. The reactor has 22 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
 | Application bundles | 18 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, openrouter, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 334 in 46 classes across 12 bundles: 321 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
-| Tests of the fat JAR launcher | 17 in one class. They run with the build of the fat JAR and not in the reactor. |
+| Tests | 335 in 47 classes across 12 bundles: 322 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
 | Tests of the terminal page script | 44 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |

@@ -1,12 +1,6 @@
 package com.kk.pde.ds.rag.internal;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -18,17 +12,17 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.kk.pde.ds.mcp.api.Json;
+import com.kk.pde.ds.openrouter.ModelEndpoint;
+import com.kk.pde.ds.openrouter.ModelEndpointException;
+import com.kk.pde.ds.openrouter.SavedSettings;
 import com.kk.pde.ds.rag.api.EmbeddingClient;
 import com.kk.pde.ds.rag.api.EmbeddingException;
 
 /**
  * {@link EmbeddingClient} for an OpenAI-compatible {@code /v1/embeddings} endpoint.
  *
- * <p>It has its own config and transport: plain {@link HttpURLConnection},
- * {@code Authorization: Bearer}, the key from {@code -Dopenrouter.api.key} &rarr;
- * {@code OPENROUTER_API_KEY}, and the base URL from {@code -Dopenrouter.base.url}
- * (default OpenRouter). The chat uses {@code ModelEndpoint} of
- * {@code com.kk.pde.ds.openrouter} for these.</p>
+ * <p>{@link ModelEndpoint} owns the API key, the base URL, the HTTP exchange and the failures. This
+ * class knows only the JSON of an embedding request, the embedding model and its prefixes.</p>
  *
  * <p>The embedding model defaults to {@code intfloat/multilingual-e5-large} and
  * applies E5 role prefixes ("query:" / "passage:"), both overridable. For a model
@@ -40,7 +34,6 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 
 	private static final Logger LOG = LoggerFactory.getLogger(OpenAiEmbeddingClient.class);
 
-	private static final String DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 	private static final String DEFAULT_MODEL = "intfloat/multilingual-e5-large";
 	private static final String DEFAULT_QUERY_PREFIX = "query: ";
 	private static final String DEFAULT_PASSAGE_PREFIX = "passage: ";
@@ -48,12 +41,22 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 	/** Keep request bodies modest; embed passages in batches of this size. */
 	private static final int BATCH_SIZE = 16;
 
-	/** A proxy can answer with a full HTML page. The start of it is sufficient as a cause. */
-	private static final int MAX_ERROR_CHARS = 1000;
+	/** The name of this application for the model endpoint. */
+	private static final String TITLE = "OSGi RAG";
 
+	private final File settingsFile;
 	private String model;
 	private String queryPrefix;
 	private String passagePrefix;
+
+	public OpenAiEmbeddingClient() {
+		this(SavedSettings.FILE);
+	}
+
+	/** Use a specific settings file. Package-private so that a test can use a temporary file. */
+	OpenAiEmbeddingClient(File settingsFile) {
+		this.settingsFile = settingsFile;
+	}
 
 	@Activate
 	public void activate() {
@@ -65,7 +68,7 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 
 	@Override
 	public float[] embedQuery(String query) throws EmbeddingException {
-		return embed(Collections.singletonList(queryPrefix + query)).get(0);
+		return embed(endpoint(), Collections.singletonList(queryPrefix + query)).get(0);
 	}
 
 	@Override
@@ -74,36 +77,46 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 		if (passages == null || passages.isEmpty()) {
 			return out;
 		}
+		ModelEndpoint endpoint = endpoint();
 		for (int start = 0; start < passages.size(); start += BATCH_SIZE) {
 			int end = Math.min(start + BATCH_SIZE, passages.size());
 			List<String> batch = new ArrayList<String>(end - start);
 			for (int i = start; i < end; i++) {
 				batch.add(passagePrefix + passages.get(i));
 			}
-			out.addAll(embed(batch));
+			out.addAll(embed(endpoint, batch));
 		}
 		return out;
 	}
 
 	// ---- core --------------------------------------------------------------
 
-	/** One request. Gives one vector for each input, or throws. */
-	private List<float[]> embed(List<String> inputs) throws EmbeddingException {
-		String apiKey = resolveApiKey();
-		if (apiKey.isEmpty()) {
-			throw new EmbeddingException("no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key");
-		}
+	/**
+	 * A new endpoint for each query and for each file. So a setting that the user saves applies to the next
+	 * one, without a restart. All batches of one file use the same endpoint, because vectors of two endpoints
+	 * do not fit together.
+	 */
+	private ModelEndpoint endpoint() {
+		return new ModelEndpoint(SavedSettings.read(settingsFile));
+	}
 
-		String response = post(apiKey, buildRequest(inputs));
+	/** One request. Gives one vector for each input, or throws. */
+	private List<float[]> embed(ModelEndpoint endpoint, List<String> inputs) throws EmbeddingException {
+		Object answer;
 		try {
-			return parseEmbeddings(response, inputs.size());
+			answer = endpoint.post("/embeddings", TITLE, buildRequest(inputs));
+		} catch (ModelEndpointException e) {
+			// 400: for example too many tokens. 413: the request is too large. All others are not about the inputs.
+			throw new EmbeddingException(e.getMessage(), e.getStatus() == 400 || e.getStatus() == 413);
+		}
+		try {
+			return parseEmbeddings(answer, inputs.size());
 		} catch (RuntimeException e) {
 			throw new EmbeddingException("the model endpoint gave no usable answer: " + e.getMessage());
 		}
 	}
 
-	// Package-private for OpenAiEmbeddingClientTest.
-	String buildRequest(List<String> inputs) {
+	private String buildRequest(List<String> inputs) {
 		StringBuilder sb = new StringBuilder("{");
 		sb.append("\"model\":\"").append(Json.escape(model)).append("\",");
 		sb.append("\"input\":[");
@@ -117,18 +130,10 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 		return sb.toString();
 	}
 
-	// Package-private for OpenAiEmbeddingClientTest.
-	List<float[]> parseEmbeddings(String response, int expected) {
-		Object root = Json.parse(response);
-		Map<String, Object> obj = Json.asObject(root);
-		if (obj == null) {
-			throw new IllegalStateException("response is not a JSON object");
-		}
-		List<Object> data = Json.asList(obj.get("data"));
+	private static List<float[]> parseEmbeddings(Object answer, int expected) {
+		List<Object> data = Json.asList(Json.get(answer, "data"));
 		if (data == null) {
-			Map<String, Object> error = Json.asObject(obj.get("error"));
-			String msg = error != null ? String.valueOf(error.get("message")) : "no 'data' field";
-			throw new IllegalStateException("embeddings error: " + msg);
+			throw new IllegalStateException("no 'data' field");
 		}
 		// Place each vector at its reported "index" rather than trusting array order.
 		// The OpenAI embeddings contract guarantees an index per entry; honoring it
@@ -174,97 +179,6 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
 			result.add(slots[i]);
 		}
 		return result;
-	}
-
-	private String post(String apiKey, String jsonBody) throws EmbeddingException {
-		HttpURLConnection conn = null;
-		try {
-			URL url = new URL(resolveBaseUrl() + "/embeddings");
-			conn = (HttpURLConnection) url.openConnection();
-			conn.setRequestMethod("POST");
-			conn.setRequestProperty("Content-Type", "application/json");
-			conn.setRequestProperty("Authorization", "Bearer " + apiKey);
-			conn.setRequestProperty("HTTP-Referer", "http://localhost:8080");
-			conn.setRequestProperty("X-Title", "OSGi RAG");
-			conn.setDoOutput(true);
-			conn.setConnectTimeout(10000);
-			conn.setReadTimeout(60000);
-
-			OutputStream os = conn.getOutputStream();
-			os.write(jsonBody.getBytes("UTF-8"));
-			os.flush();
-			os.close();
-
-			int status = conn.getResponseCode();
-			if (status < 200 || status >= 300) {
-				throw statusFailure(status, readError(conn.getErrorStream()));
-			}
-			String answer = read(conn.getInputStream());
-			if (answer.isEmpty()) {
-				throw statusFailure(status, "");
-			}
-			return answer;
-		} catch (IOException e) {
-			throw new EmbeddingException("no answer from the model endpoint (" + e + ")");
-		} catch (RuntimeException e) {
-			// The JDK refused the key or the address. Do not show its text: it can contain the key.
-			throw new EmbeddingException("the request is not possible. Examine the API key and openrouter.base.url");
-		} finally {
-			if (conn != null) {
-				conn.disconnect();
-			}
-		}
-	}
-
-	private static EmbeddingException statusFailure(int status, String text) {
-		// 400: for example too many tokens. 413: the request is too large. All others are not about the inputs.
-		boolean inputRejected = status == 400 || status == 413;
-		return new EmbeddingException("the model endpoint gave HTTP " + status
-			+ (text.isEmpty() ? " with no text" : ": " + text), inputRejected);
-	}
-
-	/** The start of an error body, or an empty text if there is none. The status is then the only cause. */
-	private static String readError(InputStream stream) {
-		if (stream == null) {
-			return ""; // that is how the JDK shows an error status with no body
-		}
-		try {
-			String text = read(stream);
-			return text.length() <= MAX_ERROR_CHARS ? text : text.substring(0, MAX_ERROR_CHARS) + " …";
-		} catch (IOException e) {
-			return "";
-		}
-	}
-
-	/** The body on one line. */
-	private static String read(InputStream stream) throws IOException {
-		StringBuilder sb = new StringBuilder();
-		try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
-			String line;
-			while ((line = reader.readLine()) != null) {
-				sb.append(line);
-			}
-		}
-		return sb.toString();
-	}
-
-	// ---- config resolution -------------------------------------------------
-
-	private String resolveApiKey() {
-		String key = System.getProperty("openrouter.api.key", "");
-		if (key.isEmpty()) {
-			String env = System.getenv("OPENROUTER_API_KEY");
-			if (env != null && !env.isEmpty()) {
-				key = env;
-			}
-		}
-		return key;
-	}
-
-	private String resolveBaseUrl() {
-		String base = System.getProperty("openrouter.base.url", DEFAULT_BASE_URL);
-		// Tolerate a trailing slash in the configured base URL.
-		return base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
 	}
 
 	private static String resolve(String sysProp, String envVar, String def) {

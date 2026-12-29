@@ -38,7 +38,7 @@ the `/mcp` servlet.
 | `com.kk.pde.ds.mcp.llm` | `LlmChatServlet` | HTTP Whiteboard servlet at `/llm/chat`. It gives a conversation of one turn to HTTP clients. |
 | `com.kk.pde.ds.chatbot` | `ChatService` | DS service. It has the conversation of the window and the settings. |
 | `com.kk.pde.ds.chatbot` | `ChatConfig` | Holds the values that the user can edit and save in the window. |
-| `com.kk.pde.ds.chatbot` | `ModelFetcher` | Gets the list of models that support tools. |
+| `com.kk.pde.ds.chatbot` | `ModelFetcher` | Gets the list of models that support tools through `ModelEndpoint`, or the cause of a failure. |
 | `com.kk.pde.ds.chatbot` | `ChatFrame`, `ChatPanel`, `InputPanel`, `SettingsDialog` | The Swing window and its parts. |
 | `com.kk.pde.ds.chatbot` | `MarkdownStyler`, `DarkTheme` | Markdown text and colors. |
 
@@ -121,12 +121,12 @@ A chat with no key was tested on 2026-12-29 with a small local test server, not 
 | `model` | `openrouter.model` | `OPENROUTER_MODEL` | see [The default model](#the-default-model) |
 | `base.url` | `openrouter.base.url` | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` |
 
-The agent sends chat requests to `{base.url}/chat/completions`. `ModelFetcher` sends
-`GET {base.url}/models`. The code accepts a trailing `/` on the base URL.
+The agent sends chat requests to `{base.url}/chat/completions`. `ModelFetcher` gets the model list
+from `{base.url}/models`. Both use `ModelEndpoint`. The code accepts a trailing `/` on the base URL.
 
-The RAG embeddings client reads `openrouter.api.key`, `OPENROUTER_API_KEY` and
-`openrouter.base.url`. It does not read `OPENROUTER_BASE_URL` or `chatbot.properties`. Refer to
-[rag-reference.md](rag-reference.md).
+The API key and the base URL also apply to the embedding requests of the document search. The client sends them
+to `{base.url}/embeddings`. The model does not apply to them: the embedding model has its own setting. Refer to
+[rag-reference.md](rag-reference.md#configuration).
 
 ### Precedence
 
@@ -203,7 +203,7 @@ If the default model stops, use one of these methods to change the model:
 
 ## Requests to the model endpoint
 
-`ModelEndpoint` sends the requests of the chat. It is a plain class. An object of it has the settings of
+`ModelEndpoint` sends the requests of the chat, the model list and the document search. It is a plain class. An object of it has the settings of
 the moment when a caller made it, and it does not change.
 
 | Member | Purpose |
@@ -213,7 +213,7 @@ the moment when a caller made it, and it does not change.
 | `getModel()`, `getBaseUrl()`, `getApiKeySource()` | The settings in use. No method gives the API key. |
 
 A `POST` has the headers `HTTP-Referer: http://localhost:8080` and `X-Title`. The title of the
-chat is `OSGi MCP Bridge`. The connect timeout is 10 s. The read timeout is 60 s for a `POST` and
+chat is `OSGi MCP Bridge`, and the title of the document search is `OSGi RAG`. The connect timeout is 10 s. The read timeout is 60 s for a `POST` and
 30 s for a `GET`.
 
 A failure has a reason, an HTTP status and a text. The log shows each failure at `WARN`:
@@ -392,16 +392,33 @@ The window "OSGi Chatbot" has three areas.
 1. The window shows `Testing connection to <base URL>...`.
 2. A `SwingWorker` calls `ModelFetcher` on a background thread.
 3. If the list has models, the window shows `Connected! Loaded N tool-capable models.`
-4. If the list is empty, the window shows `Connection failed — no models returned.`
-   Examine the API key and the base URL in **Settings**.
+4. If there are no models, the window shows the cause. Refer to [Model list](#model-list).
 
 ### Model list
 
-`ModelFetcher` sends `GET {base}/models` with the API key as a bearer token. It keeps
+`ModelFetcher` gets the list from `{base}/models` through `ModelEndpoint`. It keeps
 only the models whose `supported_parameters` contains `tools`. If a model has no
 `supported_parameters` field (for example in LM Studio), `ModelFetcher` keeps it. The
-list is in alphabetical sequence. On an error, the list is empty and the log shows the
-cause.
+list is in alphabetical sequence.
+
+If there are no models, the window shows one of these texts. The connection test in the
+**Settings** dialog shows the same texts.
+
+| Condition | Text |
+|-----------|------|
+| The request failed. | `Connection failed: <text>`. For each `<text>`, refer to [Requests to the model endpoint](#requests-to-the-model-endpoint). |
+| The endpoint answered, but it gave no model that supports tools. | `Connected, but the model endpoint has no models that support tools.` |
+
+Examples of a failed request:
+
+- An incorrect key: `Connection failed: the model endpoint gave HTTP 401: User not found.`
+- No connection: `Connection failed: no answer from the model endpoint (java.net.ConnectException: ...)`
+- No key for OpenRouter: `Connection failed: no API key. Set OPENROUTER_API_KEY or ...`
+
+`ModelFetcherTest` in `com.kk.pde.ds.chatbot/src_test/` checks the first two examples and the empty
+list with a small local server. Not tested: if OpenRouter refuses a request for the model list when the
+key is incorrect. If it does not refuse it, the connection test shows `Connected!`, and the first
+message then fails.
 
 - Type in the **Model** field to filter the list. The filter finds the text in any part
   of the model ID. Case is not important.
@@ -440,7 +457,7 @@ Each field shows only the value saved in `settings/chatbot.properties`. An empty
 
 | Button | Action |
 |--------|--------|
-| **Test Connection** | Calls `ModelFetcher` with the field values. For an empty field, it uses the fallback value. It shows the number of tool-capable models, or `Connection failed`. It does not save. |
+| **Test Connection** | Gets the model list with the values in the fields. For an empty field, `ModelEndpoint` uses the next source, as after a save. The dialog shows the number of tool-capable models, or the cause of the failure (refer to [Model list](#model-list)). It does not save. |
 | **Cancel** | Closes the dialog. It does not save. |
 | **Save** | Writes the three fields to `settings/chatbot.properties` exactly as shown, on a background thread. Then it closes the dialog. |
 
@@ -525,7 +542,8 @@ puts `Error: ` before it.
 |---------|-------|------------|
 | `no API key. ...` | No key in the file, in `-D`, or in the environment, and the base URL is OpenRouter. | Set `OPENROUTER_API_KEY`, or use the **Settings** dialog. For a local server, set the base URL. |
 | `the model endpoint gave HTTP ...: No endpoints found for <model>.` | OpenRouter does not supply that model now. | Select a different model. Refer to [The default model](#the-default-model). |
-| `Connection failed — no models returned.` | The key or the base URL is incorrect, or the endpoint is not available. | Examine the values in **Settings**. Click **Test Connection**. |
+| `Connection failed: ...` | The text after the colon shows the cause, for example `HTTP 401` or `no answer from the model endpoint`. | Correct the key or the base URL in **Settings**. Click **Test Connection**. |
+| `Connected, but the model endpoint has no models that support tools.` | The base URL and the key are not the problem. The endpoint has no model that the chat can use. | Add a model that supports tools to the endpoint, or set a different base URL. |
 | The chat ignores `-Dopenrouter.model` or `OPENROUTER_MODEL`. | `settings/chatbot.properties` has a `model` value. | Delete the value from the file. |
 | `maximum steps (10) reached without a final answer` | The model called tools in each of the 10 steps. | Ask a more specific question, or use a different model. |
 | `the model gave an answer with no text` | The model stopped with no text. | Send the message again, or use a different model. |

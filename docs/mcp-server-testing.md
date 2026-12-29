@@ -235,8 +235,9 @@ The table after each command shows only the `text` value.
 
    Text: `The document knowledge base is empty. Ingest documents first (set -Drag.docs.dir at startup, or use the ingest_documents tool).`
 
-9. Call `ingest_documents`. This step needs an embeddings endpoint. Set
-   `OPENROUTER_API_KEY` before you start the application. Replace the path with an
+9. Call `ingest_documents`. This step needs a model endpoint with an embedding model. Set
+   `OPENROUTER_API_KEY` before you start the application. For a local server, set
+   `OPENROUTER_BASE_URL` instead. Replace the path with an
    absolute path to a folder of documents:
 
    ```zsh

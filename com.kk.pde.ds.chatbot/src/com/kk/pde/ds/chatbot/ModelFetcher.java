@@ -1,10 +1,5 @@
 package com.kk.pde.ds.chatbot;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -13,88 +8,71 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.kk.pde.ds.mcp.api.Json;
+import com.kk.pde.ds.openrouter.ModelEndpoint;
+import com.kk.pde.ds.openrouter.ModelEndpointException;
 
 /**
- * Queries OpenAI-compatible /v1/models endpoint to list available models.
- * Works with OpenRouter, LM Studio, and any OpenAI-compatible API.
+ * Gets the list of the models that support tools from the model endpoint. The connection test of the
+ * chat is the same request.
  */
 public final class ModelFetcher {
 
 	private static final Logger LOG = LoggerFactory.getLogger(ModelFetcher.class);
 
+	private static final String NO_MODELS = "Connected, but the model endpoint has no models that support tools.";
+
 	private ModelFetcher() {
 	}
 
+	/** The models, or the reason why there are none. */
+	public static final class Result {
+
+		private final List<String> models;
+		private final String failure;
+
+		private Result(List<String> models, String failure) {
+			this.models = Collections.unmodifiableList(models);
+			this.failure = failure;
+		}
+
+		/** The model IDs in alphabetical sequence. Empty after a failure. */
+		public List<String> getModels() {
+			return models;
+		}
+
+		/** Why there are no models, as a text for the user. It is "" if there are models. */
+		public String getFailure() {
+			return failure;
+		}
+	}
+
 	/**
-	 * Fetch tool-capable model IDs from the given base URL.
-	 * Only returns models whose supported_parameters include "tools".
-	 * If the API doesn't provide supported_parameters (e.g. LM Studio),
-	 * all models are included.
-	 *
-	 * @param baseUrl  API base URL (e.g. "https://openrouter.ai/api/v1")
-	 * @param apiKey   bearer token (may be empty for local APIs like LM Studio)
-	 * @return sorted list of model ID strings, empty list on error
+	 * Get the models that support tools. A model with no {@code supported_parameters} field also goes into
+	 * the list: LM Studio, for example, does not give the field. This call waits for the answer, so do not
+	 * use it on the event dispatch thread.
 	 */
-	public static List<String> fetchModels(String baseUrl, String apiKey) {
-		String modelsUrl = baseUrl.endsWith("/") ? baseUrl + "models" : baseUrl + "/models";
-
-		HttpURLConnection conn = null;
+	public static Result fetchModels(ModelEndpoint endpoint) {
+		Object answer;
 		try {
-			URL url = new URL(modelsUrl);
-			conn = (HttpURLConnection) url.openConnection();
-			conn.setRequestMethod("GET");
-			conn.setRequestProperty("Accept", "application/json");
-			if (apiKey != null && !apiKey.isEmpty()) {
-				conn.setRequestProperty("Authorization", "Bearer " + apiKey);
-			}
-			conn.setConnectTimeout(10000);
-			conn.setReadTimeout(30000);
+			answer = endpoint.get("/models");
+		} catch (ModelEndpointException e) {
+			return new Result(Collections.<String>emptyList(), "Connection failed: " + e.getMessage());
+		}
 
-			int status = conn.getResponseCode();
-			if (status < 200 || status >= 300) {
-				LOG.warn("Models endpoint returned status {}", status);
-				return Collections.emptyList();
-			}
-
-			BufferedReader reader = new BufferedReader(
-				new InputStreamReader(conn.getInputStream(), "UTF-8"));
-			StringBuilder sb = new StringBuilder();
-			String line;
-			while ((line = reader.readLine()) != null) sb.append(line);
-			reader.close();
-
-			String json = sb.toString();
-			List<Object> data = Json.asList(Json.get(Json.parseObject(json), "data"));
-			if (data == null) {
-				LOG.warn("No 'data' array in models response");
-				return Collections.emptyList();
-			}
-
-			List<String> modelIds = new ArrayList<String>();
+		List<String> models = new ArrayList<String>();
+		List<Object> data = Json.asList(Json.get(answer, "data"));
+		if (data != null) {
 			for (Object element : data) {
 				String id = Json.getString(element, "id");
-				if (id == null || id.isEmpty()) {
-					continue;
+				List<Object> parameters = Json.asList(Json.get(element, "supported_parameters"));
+				boolean supportsTools = parameters == null || parameters.contains("tools");
+				if (id != null && !id.isEmpty() && supportsTools) {
+					models.add(id);
 				}
-				// Filter: only include models that support tool calls.
-				// If supported_parameters is absent (e.g. LM Studio), include the model.
-				List<Object> params = Json.asList(Json.get(element, "supported_parameters"));
-				if (params != null && !params.contains("tools")) {
-					continue;
-				}
-				modelIds.add(id);
 			}
-
-			Collections.sort(modelIds);
-			LOG.info("Fetched {} tool-capable models from {} (total: {})",
-				modelIds.size(), modelsUrl, data.size());
-			return modelIds;
-
-		} catch (IOException e) {
-			LOG.error("Failed to fetch models from {}: {}", modelsUrl, e.getMessage());
-			return Collections.emptyList();
-		} finally {
-			if (conn != null) conn.disconnect();
 		}
+		Collections.sort(models);
+		LOG.info("{} models of {} support tools", models.size(), endpoint.getBaseUrl());
+		return new Result(models, models.isEmpty() ? NO_MODELS : "");
 	}
 }
