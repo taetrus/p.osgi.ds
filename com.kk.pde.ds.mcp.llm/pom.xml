@@ -12,16 +12,28 @@
 	<artifactId>com.kk.pde.ds.mcp.llm</artifactId>
 	<packaging>eclipse-plugin</packaging>
 
-	<!-- Test-only. Version and scope come from the parent. -->
+	<!-- Test-only. Versions and scope come from the parent. -->
 	<dependencies>
 		<dependency>
 			<groupId>org.junit.jupiter</groupId>
 			<artifactId>junit-jupiter</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>org.mockito</groupId>
+			<artifactId>mockito-core</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>net.bytebuddy</groupId>
+			<artifactId>byte-buddy</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>net.bytebuddy</groupId>
+			<artifactId>byte-buddy-agent</artifactId>
+		</dependency>
 	</dependencies>
 
-	<!-- Tier 1 only: OpenRouterAgentTest runs the agent against a model endpoint on a loopback socket. So
-	     it needs no framework and no network. -->
+	<!-- Tier 1 only: the tests run a turn, a conversation and the servlet against a model endpoint on a
+	     loopback socket. So they need no framework and no network. -->
 	<build>
 		<plugins>
 			<plugin>

@@ -19,6 +19,7 @@ import com.kk.pde.ds.mcp.api.Json;
 import com.kk.pde.ds.mcp.api.ToolInfo;
 import com.kk.pde.ds.mcp.api.ToolResult;
 import com.kk.pde.ds.mcp.api.UnknownToolException;
+import com.kk.pde.ds.mcp.llm.TurnResult.Cause;
 import com.kk.pde.ds.openrouter.ModelEndpoint;
 import com.kk.pde.ds.openrouter.ModelEndpointException;
 import com.kk.pde.ds.openrouter.SavedSettings;
@@ -29,19 +30,20 @@ import com.kk.pde.ds.openrouter.SavedSettings;
  * Lists and calls the tools through IMcpToolRegistry via OSGi @Reference —
  * no HTTP call to the MCP server needed; tool execution happens in-process.
  *
- * Agent loop:
- *  1. Sends user message + tools to the model endpoint (chat completions)
+ * It runs the steps of a turn. Each step is one request to the model endpoint:
+ *  1. Sends the messages + tools to the model endpoint (chat completions)
  *  2. If model responds with tool_calls: executes the tool via the registry,
- *     appends the result to the conversation, and repeats
+ *     appends the result to the messages, and does the next step
  *  3. If model responds with stop: returns the final text answer
  *
+ * A {@link Conversation} owns the messages, and it decides which messages stay after the turn.
  * ModelEndpoint owns the settings (API key, model, base URL), the HTTP exchange and the failures.
  */
 @Component(service = OpenRouterAgent.class)
 public class OpenRouterAgent {
 
 	private static final Logger LOG = LoggerFactory.getLogger(OpenRouterAgent.class);
-	private static final int MAX_TURNS = 10;
+	private static final int MAX_STEPS = 10;
 
 	/** The name of this application for the model endpoint. */
 	private static final String TITLE = "OSGi MCP Bridge";
@@ -68,56 +70,54 @@ public class OpenRouterAgent {
 		this.registry = registry;
 	}
 
+	/** Make an empty conversation, for example for a chat window. */
+	public Conversation newConversation() {
+		return new Conversation(this);
+	}
+
 	/**
-	 * Run an agent conversation with one user message, for {@code /llm/chat}. It reads the saved settings each
+	 * Run a conversation of one turn, for {@code /llm/chat}. It reads the saved settings each
 	 * time, so a setting that the user saves in the chat window applies to the next call.
 	 *
 	 * @param modelOverride model ID for this call, or null/empty for the model of the settings
 	 */
-	public String chat(String userMessage, String modelOverride) {
-		List<String> messages = new ArrayList<String>();
-		messages.add(Json.stringify(userMessageJson(userMessage)));
-
-		return chatWithHistory(messages, modelOverride, new ModelEndpoint(SavedSettings.read(settingsFile)));
+	public TurnResult chat(String userMessage, String modelOverride) {
+		return newConversation().send(userMessage, modelOverride, new ModelEndpoint(SavedSettings.read(settingsFile)));
 	}
 
 	/**
-	 * Run an agent conversation with externally-managed message history. The caller provides the full
-	 * message list (including prior user/assistant messages); new messages from tool-call loops are
-	 * appended to it.
+	 * Run the steps of one turn, for {@link Conversation}.
 	 *
-	 * @param messages     mutable list of JSON message strings (caller retains reference)
-	 * @param modelOverride model ID to use, or null/empty for the model of the endpoint
-	 * @param endpoint     where the requests go. All requests of one call use it, also if the user saves
-	 *                     other settings during the call
-	 * @return final text answer from the LLM, or error string
+	 * @param messages the messages of the conversation, each as JSON. The last one is the new message of
+	 *                 the user. This method appends the messages of the model and of the tools.
 	 */
-	public String chatWithHistory(List<String> messages, String modelOverride, ModelEndpoint endpoint) {
+	TurnResult runTurn(List<String> messages, String modelOverride, ModelEndpoint endpoint) {
 		String model = (modelOverride != null && !modelOverride.isEmpty()) ? modelOverride : endpoint.getModel();
 
 		List<ToolInfo> tools = registry.listTools();
 		String toolsJson = buildToolsJson(tools);
-		LOG.info("Chat with history: model={}, messages={}, tools={}",
+		LOG.info("Turn starts: model={}, messages={}, tools={}",
 			model, messages.size(), tools.size());
 
-		// The sources of all tool results of this answer (insertion-ordered, deduped).
+		// The sources of all tool results of this turn (insertion-ordered, deduped).
 		Set<String> sources = new LinkedHashSet<String>();
 
-		for (int turn = 0; turn < MAX_TURNS; turn++) {
+		for (int step = 1; step <= MAX_STEPS; step++) {
 			String requestBody = buildRequest(model, messages, toolsJson);
 			Object response;
 			try {
 				response = endpoint.post("/chat/completions", TITLE, requestBody);
 			} catch (ModelEndpointException e) {
-				return "Error: " + e.getMessage();
+				return TurnResult.failure(e.getReason() == ModelEndpointException.Reason.NO_KEY
+					? Cause.NO_KEY : Cause.ENDPOINT, e.getMessage());
 			}
 			if (LOG.isDebugEnabled()) {
-				LOG.debug("Answer of the model endpoint (turn {}): {}", turn, Json.stringify(response));
+				LOG.debug("Answer of the model endpoint (step {}): {}", step, Json.stringify(response));
 			}
 
 			List<Object> choices = Json.asList(Json.get(response, "choices"));
 			if (choices == null || choices.isEmpty()) {
-				return "Error: unexpected response format from the model endpoint";
+				return failure(Cause.NO_ANSWER, "unexpected response format from the model endpoint");
 			}
 
 			Object firstChoice = choices.get(0);
@@ -143,29 +143,35 @@ public class OpenRouterAgent {
 				continue;
 			}
 			if ("tool_calls".equals(finishReason)) {
-				return "Error: tool_calls array is empty";
+				return failure(Cause.NO_ANSWER, "tool_calls array is empty");
 			}
 
+			// The model can stop early, for example "length" (no tokens left) or "content_filter".
+			boolean stoppedEarly = finishReason != null && !"stop".equals(finishReason);
 			String content = Json.getString(message, "content");
-			if (content != null) {
-				messages.add(Json.stringify(assistantMessage(content)));
-			}
-			if ("stop".equals(finishReason) || finishReason == null) {
-				String answer = content != null ? content : "(no content in response)";
-				return appendReferences(answer, sources);
-			}
-
-			// The model stopped early, for example "length" (no tokens left) or
-			// "content_filter". Keep the partial text and say why it ended.
-			LOG.warn("Model stopped early: finish_reason={}", finishReason);
 			if (content == null || content.trim().isEmpty()) {
-				return "Error: the model stopped (finish_reason=" + finishReason + ") with no answer";
+				return failure(Cause.NO_ANSWER, stoppedEarly
+					? "the model stopped (finish_reason=" + finishReason + ") with no answer"
+					: "the model gave an answer with no text");
 			}
-			return appendReferences(content + "\n\n(The model stopped early: finish_reason=" + finishReason + ")",
-				sources);
+			// Only the words of the model go into the conversation, without the note and the footer. The
+			// next request must not show the model a text of this application as its own.
+			messages.add(Json.stringify(assistantMessage(content)));
+			if (stoppedEarly) {
+				// Keep the partial text and say why it ended.
+				LOG.warn("Model stopped early: finish_reason={}", finishReason);
+				content += "\n\n(The model stopped early: finish_reason=" + finishReason + ")";
+			}
+			return answerWithReferences(content, sources);
 		}
 
-		return "Error: maximum turns (" + MAX_TURNS + ") reached without a final answer";
+		return failure(Cause.STEP_LIMIT, "maximum steps (" + MAX_STEPS + ") reached without a final answer");
+	}
+
+	/** Log the failure. ModelEndpoint logs its own failures. */
+	private static TurnResult failure(Cause cause, String text) {
+		LOG.warn("Turn failed: {}", text);
+		return TurnResult.failure(cause, text);
 	}
 
 	/**
@@ -183,12 +189,11 @@ public class OpenRouterAgent {
 	}
 
 	/**
-	 * Append a References footer to the answer. Lists the sources of the tool results, or
-	 * "none" when the answer used no documents. Added to the returned text only —
-	 * never to the conversation history.
+	 * The result with a References footer after the answer. The footer lists the sources of the tool
+	 * results, or "none" when the answer used no documents. It never goes into the conversation.
 	 */
-	private String appendReferences(String answer, Set<String> sources) {
-		StringBuilder sb = new StringBuilder(answer == null ? "" : answer);
+	private static TurnResult answerWithReferences(String answer, Set<String> sources) {
+		StringBuilder sb = new StringBuilder(answer);
 		sb.append("\n\n---\n**References:** ");
 		if (sources.isEmpty()) {
 			sb.append("none");
@@ -198,7 +203,7 @@ public class OpenRouterAgent {
 				sb.append("- ").append(source).append("\n");
 			}
 		}
-		return sb.toString();
+		return TurnResult.answer(sb.toString(), sources);
 	}
 
 	private String buildToolsJson(List<ToolInfo> tools) {
@@ -289,13 +294,6 @@ public class OpenRouterAgent {
 		msg.put("content", null);
 		msg.put("tool_calls", normalized);
 		return Json.stringify(msg);
-	}
-
-	private Map<String, Object> userMessageJson(String content) {
-		Map<String, Object> msg = new LinkedHashMap<String, Object>();
-		msg.put("role", "user");
-		msg.put("content", content);
-		return msg;
 	}
 
 	private Map<String, Object> assistantMessage(String content) {

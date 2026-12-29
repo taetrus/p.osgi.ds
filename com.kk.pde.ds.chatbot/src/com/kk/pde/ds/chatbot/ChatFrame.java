@@ -25,6 +25,8 @@ import javax.swing.border.EmptyBorder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.kk.pde.ds.mcp.llm.TurnResult;
+
 /**
  * Main chat window. Contains a model selector bar at the top,
  * a scrollable chat display in the center, and an input panel at the bottom.
@@ -146,7 +148,7 @@ public class ChatFrame extends JFrame {
 			new InputPanel.ClearListener() {
 				@Override
 				public void onClear() {
-					chatService.clearHistory();
+					chatService.clearConversation();
 					chatPanel.clear();
 					chatPanel.addSystemMessage("Conversation cleared.");
 				}
@@ -264,25 +266,23 @@ public class ChatFrame extends JFrame {
 	private void sendMessageAsync(final String message) {
 		chatPanel.addUserMessage(message);
 		inputPanel.setSendEnabled(false);
-		// Disable Clear too: clearHistory() must not run while the worker below is
-		// iterating/appending the same history list.
+		// Disable Clear too: the conversation refuses a clear during a turn.
 		inputPanel.setClearEnabled(false);
 		chatPanel.addSystemMessage("Thinking...");
 
-		new SwingWorker<String, Void>() {
+		new SwingWorker<TurnResult, Void>() {
 			@Override
-			protected String doInBackground() {
+			protected TurnResult doInBackground() {
 				return chatService.send(message);
 			}
 
 			@Override
 			protected void done() {
 				try {
-					String response = get();
-					chatPanel.addAssistantMessage(response);
+					chatPanel.addResult(get());
 				} catch (Exception e) {
 					LOG.error("Chat error", e);
-					chatPanel.addSystemMessage("Error: " + e.getMessage());
+					chatPanel.addFailure(e.getMessage());
 				} finally {
 					inputPanel.setSendEnabled(true);
 					inputPanel.setClearEnabled(true);

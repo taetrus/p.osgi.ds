@@ -16,7 +16,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
 /**
- * Input panel with multi-line text area, Send button, and Clear History button.
+ * Input panel with multi-line text area, Send button, and Clear button.
  * Enter sends the message; Shift+Enter inserts a newline.
  */
 public class InputPanel extends JPanel {
@@ -28,7 +28,7 @@ public class InputPanel extends JPanel {
 		void onSend(String message);
 	}
 
-	/** Callback interface for when the user clears history. */
+	/** Callback interface for when the user clears the conversation. */
 	public interface ClearListener {
 		void onClear();
 	}
@@ -79,7 +79,7 @@ public class InputPanel extends JPanel {
 		buttonPanel.setBackground(DarkTheme.BG_DARK);
 
 		clearButton = DarkTheme.createButton("Clear");
-		clearButton.setToolTipText("Clear conversation history");
+		clearButton.setToolTipText("Clear the conversation");
 		clearButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
@@ -122,9 +122,8 @@ public class InputPanel extends JPanel {
 	}
 
 	/**
-	 * Enable or disable the Clear button. Disabled while a send is in flight so the
-	 * conversation history can't be cleared mid-request (which would race the worker
-	 * iterating that same history list).
+	 * Enable or disable the Clear button. Disabled during a turn, because the
+	 * conversation then refuses a clear.
 	 */
 	public void setClearEnabled(boolean enabled) {
 		clearButton.setEnabled(enabled);

@@ -86,7 +86,8 @@ public class LlmChatServlet extends HttpServlet {
 		}
 
 		LOG.info("LLM chat request: {}", message);
-		String response = agent.chat(message, model);
+		TurnResult result = agent.chat(message, model);
+		String response = result.isFailure() ? "Error: " + result.getText() : result.getText();
 
 		resp.setContentType("application/json");
 		resp.setCharacterEncoding("UTF-8");
