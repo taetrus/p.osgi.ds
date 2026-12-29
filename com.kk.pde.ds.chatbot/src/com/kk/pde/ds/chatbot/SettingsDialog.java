@@ -1,6 +1,7 @@
 package com.kk.pde.ds.chatbot;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
@@ -17,12 +18,17 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import com.kk.pde.ds.openrouter.ModelEndpoint;
+import com.kk.pde.ds.openrouter.SavedSettings;
 
 /**
  * Settings dialog for configuring the chatbot's API connection.
@@ -32,12 +38,13 @@ public class SettingsDialog extends JDialog {
 
 	private static final long serialVersionUID = 1L;
 	private static final Logger LOG = LoggerFactory.getLogger(SettingsDialog.class);
+	private static final Color FAILURE_COLOR = new Color(220, 80, 80);
 
 	private final ChatService chatService;
 	private final JPasswordField apiKeyField;
 	private final JTextField modelField;
 	private final JTextField baseUrlField;
-	private final JLabel statusLabel;
+	private final JTextArea statusArea;
 	private final JButton testButton;
 
 	public SettingsDialog(JFrame parent, ChatService chatService) {
@@ -119,9 +126,17 @@ public class SettingsDialog extends JDialog {
 		JPanel bottomPanel = new JPanel(new BorderLayout(5, 5));
 		bottomPanel.setBackground(DarkTheme.BG_DARK);
 
-		statusLabel = new JLabel(" ");
-		statusLabel.setForeground(DarkTheme.FG_DIM);
-		bottomPanel.add(statusLabel, BorderLayout.CENTER);
+		// A text area and not a label: the cause of a failure needs more than one line, and a
+		// label shows HTML that comes from the endpoint.
+		statusArea = new JTextArea(3, 0);
+		statusArea.setEditable(false);
+		statusArea.setLineWrap(true);
+		statusArea.setWrapStyleWord(true);
+		statusArea.setFont(baseUrlField.getFont());
+		statusArea.setBackground(DarkTheme.BG_DARK);
+		JScrollPane statusPane = new JScrollPane(statusArea);
+		statusPane.setBorder(null);
+		bottomPanel.add(statusPane, BorderLayout.CENTER);
 
 		JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
 		buttonPanel.setBackground(DarkTheme.BG_DARK);
@@ -153,7 +168,7 @@ public class SettingsDialog extends JDialog {
 		});
 		buttonPanel.add(saveButton);
 
-		bottomPanel.add(buttonPanel, BorderLayout.EAST);
+		bottomPanel.add(buttonPanel, BorderLayout.SOUTH);
 		contentPane.add(bottomPanel, BorderLayout.SOUTH);
 
 		pack();
@@ -182,38 +197,38 @@ public class SettingsDialog extends JDialog {
 		dispose();
 	}
 
+	private void showStatus(String text, Color color) {
+		statusArea.setForeground(color);
+		statusArea.setText(text);
+		statusArea.setCaretPosition(0); // show the start of a long text
+	}
+
 	private void testConnection() {
 		testButton.setEnabled(false);
-		statusLabel.setText("Testing connection...");
-		statusLabel.setForeground(DarkTheme.FG_DIM);
+		showStatus("Testing connection...", DarkTheme.FG_DIM);
 
-		// Test what Save would use: the field value, else the fallback.
-		ChatConfig config = chatService.getConfig();
-		String urlText = baseUrlField.getText().trim();
-		String keyText = new String(apiKeyField.getPassword()).trim();
-		final String baseUrl = urlText.isEmpty() ? config.getFallbackBaseUrl() : urlText;
-		final String apiKey = keyText.isEmpty() ? config.getFallbackApiKey() : keyText;
+		// Test the endpoint that the user would get after a save.
+		final ModelEndpoint endpoint = new ModelEndpoint(new SavedSettings(
+			new String(apiKeyField.getPassword()), modelField.getText(), baseUrlField.getText()));
 
-		new SwingWorker<List<String>, Void>() {
+		new SwingWorker<ModelFetcher.Result, Void>() {
 			@Override
-			protected List<String> doInBackground() {
-				return ModelFetcher.fetchModels(baseUrl, apiKey);
+			protected ModelFetcher.Result doInBackground() {
+				return ModelFetcher.fetchModels(endpoint);
 			}
 
 			@Override
 			protected void done() {
 				try {
-					List<String> models = get();
+					ModelFetcher.Result result = get();
+					List<String> models = result.getModels();
 					if (models.isEmpty()) {
-						statusLabel.setText("Connection failed \u2014 no models returned.");
-						statusLabel.setForeground(new java.awt.Color(220, 80, 80));
+						showStatus(result.getFailure(), FAILURE_COLOR);
 					} else {
-						statusLabel.setText("Connected! Found " + models.size() + " tool-capable models.");
-						statusLabel.setForeground(DarkTheme.ACCENT_GREEN);
+						showStatus("Connected! Found " + models.size() + " tool-capable models.", DarkTheme.ACCENT_GREEN);
 					}
 				} catch (Exception e) {
-					statusLabel.setText("Error: " + e.getMessage());
-					statusLabel.setForeground(new java.awt.Color(220, 80, 80));
+					showStatus("Error: " + e.getMessage(), FAILURE_COLOR);
 				} finally {
 					testButton.setEnabled(true);
 				}

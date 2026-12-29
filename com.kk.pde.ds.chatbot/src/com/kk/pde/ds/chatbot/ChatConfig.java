@@ -83,29 +83,15 @@ public final class ChatConfig {
 	//   saved    - the value of the window only ("" when not set). The Settings dialog
 	//              shows and edits only this value.
 	//   fallback - the value used when the saved value is empty (-D, env var, default).
-	//   effective (getApiKey/getModel/getBaseUrl) - saved if set, else fallback.
+	//   effective (getModel/getBaseUrl) - saved if set, else fallback.
+	// The API key has no fallback or effective view here: only the endpoint knows that key.
 	// The dialog must never copy a fallback into the file: a saved value has priority on
 	// every later start, so it would hide a later -D change, and a key from the
 	// environment would land in a plaintext file.
 
-	/** The effective API key, or "" if there is none. Only {@link ModelFetcher} needs it: a chat uses {@link #getEndpoint()}. */
-	public String getApiKey() {
-		String saved = getSavedApiKey();
-		return saved.isEmpty() ? getFallbackApiKey() : saved;
-	}
-
 	/** The saved API key, or "" when there is none. */
 	public String getSavedApiKey() {
 		return saved.getApiKey();
-	}
-
-	/** The API key from {@code -Dopenrouter.api.key}, else {@code OPENROUTER_API_KEY}, else "". */
-	public String getFallbackApiKey() {
-		String val = System.getProperty("openrouter.api.key", "");
-		if (!val.isEmpty()) return val;
-
-		String envKey = System.getenv("OPENROUTER_API_KEY");
-		return envKey != null ? envKey : "";
 	}
 
 	/** Where the fallback API key comes from, for display. Never contains the key. */

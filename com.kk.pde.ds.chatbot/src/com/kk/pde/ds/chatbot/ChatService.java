@@ -101,11 +101,6 @@ public class ChatService {
 		return config.getBaseUrl();
 	}
 
-	/** Get the API key (resolved via config priority chain). */
-	public String getApiKey() {
-		return config.getApiKey();
-	}
-
 	/** Set an API key and persist to config. */
 	public void setApiKey(String apiKey) {
 		config.setApiKey(apiKey);
@@ -116,7 +111,7 @@ public class ChatService {
 	 * Fetch available models from the configured API endpoint.
 	 * Runs synchronously — caller should invoke from a background thread.
 	 */
-	public List<String> fetchModels() {
-		return ModelFetcher.fetchModels(getBaseUrl(), getApiKey());
+	public ModelFetcher.Result fetchModels() {
+		return ModelFetcher.fetchModels(config.getEndpoint());
 	}
 }

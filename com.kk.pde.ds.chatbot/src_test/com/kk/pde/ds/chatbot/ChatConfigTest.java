@@ -115,7 +115,7 @@ class ChatConfigTest {
 		System.setProperty("openrouter.api.key", "sk-from-system-property");
 		ChatConfig config = new ChatConfig(settingsFile());
 
-		assertEquals("sk-from-system-property", config.getApiKey(), "effective key");
+		assertEquals("-Dopenrouter.api.key", config.getEndpoint().getApiKeySource(), "the chat uses this key");
 		assertEquals("", config.getSavedApiKey(), "the dialog shows this: it must stay empty");
 	}
 
@@ -151,7 +151,7 @@ class ChatConfigTest {
 		System.setProperty("openrouter.model", "vendor/second");
 		ChatConfig restarted = new ChatConfig(settingsFile());
 
-		assertEquals("sk-second", restarted.getApiKey());
+		assertEquals("-Dopenrouter.api.key", restarted.getEndpoint().getApiKeySource());
 		assertEquals("vendor/second", restarted.getModel());
 		assertTrue(restarted.getSavedApiKey().isEmpty(), "no key was written to the file");
 	}
