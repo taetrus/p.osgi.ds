@@ -200,7 +200,7 @@ Central, with the groupId `org.eclipse.ecf`.
    On Windows, use `mvnw.cmd clean verify` in `cmd.exe` or `.\mvnw.cmd clean verify` in PowerShell.
 2. In terminal 1, start the host.
 
-   macOS and Linux:
+   macOS:
    ```bash
    ./distribution/scripts/run-ecf-host.sh
    ```
@@ -210,7 +210,7 @@ Central, with the groupId `org.eclipse.ecf`.
    ```
 3. In terminal 2, start the consumer.
 
-   macOS and Linux:
+   macOS:
    ```bash
    ./distribution/scripts/run-ecf-consumer.sh
    ```

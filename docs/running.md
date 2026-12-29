@@ -34,7 +34,7 @@ This document tells you how to start, configure, log, debug and control the OSGi
 
 ### Method 1: Run a script from the source tree
 
-This is the recommended method. You do not need to extract an archive. The script finds your operating system and the built product directory for it.
+This is the recommended method. You do not need to extract an archive. The script finds the built product directory for your operating system.
 
 1. Build the product from the repository root:
    ```bash
@@ -42,7 +42,7 @@ This is the recommended method. You do not need to extract an archive. The scrip
    ```
 2. Optional: set the API key for the chatbot and the LLM features. We recommend this step.
 
-   macOS or Linux:
+   macOS:
    ```bash
    export OPENROUTER_API_KEY=your_key_here
    ```
@@ -52,7 +52,7 @@ This is the recommended method. You do not need to extract an archive. The scrip
    ```
 3. Run the script from the repository root.
 
-   macOS or Linux:
+   macOS:
    ```bash
    ./distribution/scripts/run.sh
    ```
@@ -65,13 +65,7 @@ You can also give the API key as a system property: `./distribution/scripts/run.
 
 ### Method 2: Run a script from inside the product
 
-The build copies the script into each product. The script finds `plugins/` next to it. Linux and macOS products contain only `run.sh`. Windows products contain only `run.bat`.
-
-**Linux product:**
-```bash
-cd distribution/target/products/com.kk.pde.ds.product/linux/gtk/x86_64
-./run.sh
-```
+The build copies the script into each product. The script finds `plugins/` next to it. macOS products contain only `run.sh`. Windows products contain only `run.bat`.
 
 **macOS product.** The macOS build puts the product inside an `.app` bundle:
 ```bash
@@ -87,11 +81,10 @@ run.bat
 
 The product archives contain the same directories:
 
-- `distribution/target/products/com.kk.pde.ds.product-linux.gtk.x86_64.tar.gz`
 - `distribution/target/products/com.kk.pde.ds.product-macosx.cocoa.x86_64.tar.gz`
 - `distribution/target/products/com.kk.pde.ds.product-win32.win32.x86_64.zip`
 
-The build keeps the `755` mode on `run.sh` in the `.tar.gz` archives.
+The build keeps the `755` mode on `run.sh` in the macOS archive.
 
 ### Method 3: Manual start
 
@@ -121,10 +114,11 @@ Use one of these methods:
 
 The two scripts are `distribution/scripts/run.sh` and `distribution/scripts/run.bat`. They do these steps:
 
-1. If `plugins/` is next to the script, the script runs from inside a product. It uses the script directory as the product directory.
-2. If not, the script runs from `distribution/scripts/` in the source tree. It uses the built product for the current operating system. `run.sh` supports macOS and Linux only. On a different system it shows an error and tells you to use `run.bat`.
-3. The script finds `plugins/org.eclipse.osgi_*.jar`. If there is no jar, it shows an error and tells you to build first.
-4. The script changes to the product directory, makes the [console log file](#console-log-file) and starts Java.
+1. `run.sh` examines the system. On a system that is not macOS, it stops with `ERROR: Unsupported OS`. The message tells you to use `run.bat` on Windows. The ECF and spike shell scripts do the same check.
+2. If `plugins/` is next to the script, the script runs from inside a product. It uses the script directory as the product directory.
+3. If not, the script runs from `distribution/scripts/` in the source tree. `run.sh` uses the built macOS product, and `run.bat` uses the built Windows product.
+4. The script finds `plugins/org.eclipse.osgi_*.jar`. If there is no jar, it shows an error and tells you to build first.
+5. The script changes to the product directory, makes the [console log file](#console-log-file) and starts Java.
 
 The Java command is the same in the two scripts. `run.bat` also gives the code page of the console to Java.
 
@@ -156,7 +150,7 @@ A `-D` flag on the command line overrides the same key in `config.ini`. For exam
 
 ## Product directory structure
 
-Linux (`linux/gtk/x86_64/`) and Windows (`win32/win32/x86_64/`):
+Windows (`win32/win32/x86_64/`):
 
 ```
 x86_64/
@@ -170,7 +164,7 @@ x86_64/
 │   └── mcp.json                # MCP client config (not read by the application)
 ├── p2/, artifacts.xml, eclipse.ini
 ├── logs/                       # Console log files, after the first start
-└── run.sh                      # Linux only (Windows: run.bat, console-charset.bat and console-tee.ps1)
+└── run.bat, console-charset.bat, console-tee.ps1
 ```
 
 macOS (`macosx/cocoa/x86_64/`):
@@ -295,7 +289,7 @@ Logback uses the charset in the system property `console.charset`. If it is not 
 - A letter that the code page does not have becomes `?`. Example: `ğ` on code page 437. To keep all letters, run `chcp 65001` before `run.bat`.
 - On the code pages 932, 949 and 950, the scripts set `console.charset` (`MS932`, `MS949`, `MS950`). Java cannot load these charsets at its start, so `System.out` itself keeps the default charset of Java. Only Logback and the Terminal page use `console.charset`.
 - The fat JAR has no script, so nothing sets the property. Refer to [fat-jar.md](fat-jar.md#log-letters-on-windows).
-- `run.sh` does not set the properties. The bytes of the log lines were the same as with no `<charset>` (macOS and Linux, with and without a UTF-8 locale).
+- `run.sh` does not set the properties. The bytes of the log lines were the same as with no `<charset>` (macOS, with and without a UTF-8 locale).
 - The second property is not `stdout.encoding`: on Java 21 that is `US-ASCII` with `LANG=C`, and the log lines would lose letters.
 
 ### Log levels
@@ -343,9 +337,9 @@ Some framework messages do not go through Logback. The `-consoleLog` flag writes
 The ECF and spike scripts, the fat JAR and the manual start (Method 3) make no file.
 
 - **File:** `logs/console-<yyyyMMdd-HHmmss>.log` in the product directory. The script prints the path at the start. On macOS, the product directory is `Eclipse.app/Contents/Eclipse`.
-- **Old files:** each start makes a new file. The newest 5 old files stay, and also each file that a running instance has open. The script deletes the other old files. It does not touch files with a different name form. On macOS the script uses `lsof` to find open files.
+- **Old files:** each start makes a new file. The newest 5 old files stay, and also each file that a running instance has open. The script deletes the other old files. It does not touch files with a different name form. `run.sh` uses `lsof` to find open files.
 - **Size:** the file of one run has no size limit.
-- **Permissions:** on macOS and Linux, only the owner can read the file. A new directory gets the usual mode of the caller.
+- **Permissions:** on macOS, only the owner can read the file. A new directory gets the usual mode of the caller.
 - **Exit code:** the exit code of the script is the exit code of Java. On Windows, this is not so after `Ctrl+C` and the answer `Y`. Refer to the effects below.
 
 Two environment variables control the file:
@@ -359,7 +353,7 @@ These are environment variables because the scripts send all arguments to the JV
 
 > **Note:** each build that makes the product also deletes its `logs/`, with or without `clean`. To keep the files, set `CONSOLE_LOG_DIR` to a directory outside `target/`. Read or copy a log before you build again.
 
-Example on macOS and Linux:
+Example on macOS:
 
 ```bash
 CONSOLE_LOG_DIR="$HOME/osgi-logs" ./distribution/scripts/run.sh
@@ -377,8 +371,8 @@ Effects:
 
 Test status on 2026-12-01:
 
-- `distribution/scripts_test/run_sh_test.sh` (macOS and Linux) and `run_bat_test.ps1` (Windows) passed. They use a fake `java`.
-- The real product ran on macOS. After `kill -9` (exit code 137) and after `Ctrl+C` (exit code 130), the file had the output. No process stayed. With a fake `java`, the file also had the lines after SIGTERM, SIGHUP and SIGQUIT to the process group (macOS and Linux).
+- `distribution/scripts_test/run_sh_test.sh` (macOS) and `run_bat_test.ps1` (Windows) passed. They use a fake `java`.
+- The real product ran on macOS. After `kill -9` (exit code 137) and after `Ctrl+C` (exit code 130), the file had the output. No process stayed. With a fake `java`, the file also had the lines after SIGTERM, SIGHUP and SIGQUIT to the process group (macOS).
 - The real product ran on Windows on the CI runner, with no interactive console.
 - On Windows, `run.bat` ran with a small Java program in place of the product. After `Ctrl+C` and after a forced stop of Java, the file had the output. The console showed `äöü` as `äöü` with code page 437 on Java 8, 17 and 21. See the [design](superpowers/specs/2026-11-29-console-log-file-design.md).
 - The real product ran on Windows on the CI runner in an interactive console (ConPTY, Java 21). After the commands `ss` and `echo`, the test sent the `Ctrl+C` key. It did this 3 times in `cmd` with `Y`, 2 times in `cmd` with `N`, and 2 times in PowerShell with `Y`. Each time, the file had the output of the commands and the last line of the shell. No process stayed, and port 8080 was free.
@@ -387,7 +381,7 @@ Test status on 2026-12-01:
 - Those runs did not have the property `console.charset`. With it, the real product ran on 932, 949 and 950 on Java 8, 17 and 21, with and without the file (18 runs). A Logback line with letters of the code page (`あ漢`, `가한`, `中文`) was right on the screen, on the Terminal page and in the file.
 - The real product also ran on Java 21 on 437, 850, 852, 857, 866, 1250, 1251, 1252, 1253, 1254 and 65001. A line with letters of the code page was right in the three places.
 - The test sent `Ctrl+C` to the real product in `cmd` and in PowerShell, with `Y` and with `N`. It did this on Java 8, 17 and 21 (12 runs). Each time, the file had the last line of the shell. No process stayed, and port 8080 was free. The exit code in PowerShell was 130 with `N` and 255 with `Y`.
-- A full disk (Windows, macOS and Linux, Java 21): the product continued, and the screen showed all later lines. One message showed that the disk is full. The last of these lines was not in the file. After the disk had space again, the file received new lines on macOS only. On Windows and Linux it received none for the rest of the run.
+- A full disk (Windows and macOS, Java 21): the product continued, and the screen showed all later lines. One message showed that the disk is full. The last of these lines was not in the file. After the disk had space again, the file received new lines on macOS only. On Windows it received none for the rest of the run.
 - A person used a physical keyboard on a Windows PC (10.0.26300, code page 437, Java 25) in PowerShell. Backspace worked. `echo ğüşıöç` came back wrong at `g!` and right on the Terminal page. After `Ctrl+C` and `Y`, the file had the last line of the shell. No process stayed, and port 8080 was free.
 - On the same PC, the test sent `Ctrl+C` through a remote terminal in `cmd` and PowerShell, with `Y` and with `N`. The four files were complete. The exit codes were 0 (`cmd`) and 255 (PowerShell) with `Y`, and 130 with `N`.
 - The ECF and spike products ran in an interactive console (ConPTY) with their `.bat` scripts. They ran on 857 and 932 on Java 17 and 21, and on 1254 on Java 21 (20 runs). The Logback lines with letters of the code page were right.
@@ -524,7 +518,6 @@ Source: https://www.jetbrains.com/help/idea/run-debug-configuration-jar.html
 
 The platform directory is one of these, under `distribution/target/products/com.kk.pde.ds.product/`:
 
-- `linux/gtk/x86_64`
 - `win32/win32/x86_64`
 - `macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse`
 

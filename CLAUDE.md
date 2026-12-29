@@ -6,7 +6,7 @@ This file gives guidance to Claude Code (claude.ai/code) for the code in this re
 
 This project is an OSGi Declarative Services (DS) demo. Maven Tycho 5.0.4 builds it. It shows a
 service-oriented architecture with separate API contracts, implementations and consumers. The
-build makes a p2 repository and a product archive for each platform.
+build makes a p2 repository and a product archive for each platform (Windows and macOS).
 
 > **Security:** The HTTP surface (port 8080) has no authentication by design. It listens on **all network interfaces**, and so do the ECF ports 3288 and 3289. `-Dorg.apache.felix.http.host=127.0.0.1` limits port 8080 to this computer. [`SECURITY.md`](SECURITY.md) lists the known exposures (`/mcp`, `/llm/chat`, `ingest_documents`, `http_fetch`, the ECF ports). It also gives the checklist to complete before other people can connect.
 

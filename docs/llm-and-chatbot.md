@@ -67,7 +67,7 @@ dialog does not change the requests of `/llm/chat`.
 1. Get an API key from OpenRouter.
 2. Set the key and start the product.
 
-   macOS and Linux:
+   macOS:
 
    ```bash
    export OPENROUTER_API_KEY=your_key_here
@@ -150,7 +150,6 @@ Java:
 | Platform | File location |
 |----------|---------------|
 | macOS | `<product>/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse/settings/chatbot.properties` |
-| Linux | `<product>/linux/gtk/x86_64/settings/chatbot.properties` |
 | Windows | `<product>\win32\win32\x86_64\settings\chatbot.properties` |
 
 `<product>` is `distribution/target/products/com.kk.pde.ds.product`.
@@ -306,7 +305,7 @@ An agent error, for example a missing API key, also gives HTTP 200. The text of
 
 The 413 and 400 errors use the default Jetty error page, not JSON.
 
-Example, macOS and Linux:
+Example, macOS:
 
 ```bash
 curl -s -X POST http://localhost:8080/llm/chat -H 'Content-Type: application/json' \

@@ -10,6 +10,7 @@ This document lists known problems with the build and the running product. Each 
   - [`-pl X -am` cannot find an OSGi bundle](#-pl-x--am-cannot-find-an-osgi-bundle)
 - [Start problems](#start-problems)
   - [The script cannot find the OSGi jar](#the-script-cannot-find-the-osgi-jar)
+  - [The shell script does not support the system](#the-shell-script-does-not-support-the-system)
   - [The ECF or spike script needs Java 17](#the-ecf-or-spike-script-needs-java-17)
   - [The script cannot write the console log](#the-script-cannot-write-the-console-log)
   - [Configuration has no effect](#configuration-has-no-effect)
@@ -100,12 +101,17 @@ For the build procedure, refer to [build.md](build.md).
 
 **Symptom:** `run.sh` or `run.bat` shows `ERROR: Could not find org.eclipse.osgi jar in: ...`.
 
-**Cause:** the product is not built, or the script cannot find the product for your operating system.
+**Cause:** the product is not built.
 
-**Fix:**
+**Fix:** build the product from the repository root: `./mvnw clean verify`.
 
-1. Build the product from the repository root: `./mvnw clean verify`.
-2. On Windows, use `run.bat`. `run.sh` supports macOS and Linux only.
+### The shell script does not support the system
+
+**Symptom:** a `.sh` script stops with `ERROR: Unsupported OS (...). This script runs on macOS only.`
+
+**Cause:** the products are for macOS and Windows only. The `.sh` scripts are for macOS.
+
+**Fix:** on Windows, use the `.bat` script with the same name. For the fat JAR, use `java -jar`. Refer to [fat-jar.md](fat-jar.md#run).
 
 ### The ECF or spike script needs Java 17
 
@@ -165,7 +171,7 @@ Caused by: java.net.BindException: Address already in use
 
 1. Find the process that uses the port.
 
-   macOS or Linux:
+   macOS:
    ```bash
    lsof -nP -iTCP:8080 -sTCP:LISTEN
    ```

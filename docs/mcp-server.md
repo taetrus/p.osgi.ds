@@ -212,16 +212,15 @@ Claude Code or an IDE. It tells that client where the server is:
 No code in this project reads the file. `distribution/pom.xml` copies it into each
 product:
 
-- On Linux and Windows, it goes to `<product>/settings/`.
-- On macOS, it goes to `macosx/cocoa/x86_64/settings/`. This folder is outside
-  `Eclipse.app/Contents/Eclipse`.
+- On Windows, it goes to `win32/win32/x86_64/settings/`.
+- On macOS, it goes to `macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse/settings/`.
 
 ## Try it
 
 1. Start the main product. Refer to [running.md](running.md).
 2. List the tools.
 
-   macOS and Linux:
+   macOS:
 
    ```bash
    curl -s -X POST http://localhost:8080/mcp -H 'Content-Type: application/json' \
@@ -236,7 +235,7 @@ product:
 
 3. Call the tool `echo`.
 
-   macOS and Linux:
+   macOS:
 
    ```bash
    curl -s -X POST http://localhost:8080/mcp -H 'Content-Type: application/json' \

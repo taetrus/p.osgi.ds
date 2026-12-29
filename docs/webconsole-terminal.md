@@ -505,7 +505,8 @@ px). Row 5 passed.
 
 ### Browser runs
 
-These runs used GitHub Actions runners on 2026-12-01, on Java 21, with visible browser windows.
+These runs used GitHub Actions runners on 2026-12-01, on Java 21, with visible browser windows. The project had a Linux product
+until 2026-12-29, so some of the runs are on Linux.
 
 | System | Browser | Rows 1 to 12 and 15 to 22 |
 |--------|---------|---------------------------|
