@@ -144,7 +144,7 @@ Full detail: `docs/testing.md`. To apply the layout to a different project: `doc
   rule on `main` requires the 4 CI jobs (`build`, `docs`, `pde2tycho-windows`, `windows-docs`) to pass before a merge.
   The rule needs no review, blocks force pushes and deletion of `main`, and also applies to admins.
 - CI (`.github/workflows/build.yml`, Temurin 21) runs only for a pull request to `main` and a push to `main`.
-  Jobs: `build` (full build, pde2tycho tests, `run_sh_test.sh`), `docs` (`check-docs.sh`), `pde2tycho-windows`,
+  Jobs: `build` (on macOS: full build, pde2tycho tests, `run_sh_test.sh`), `docs` (on Linux: `check-docs.sh`), `pde2tycho-windows`,
   and `windows-docs` (4 parallel phases run the Windows commands of the docs through `.github/verify-windows/verify.ps1`).
   When you add a Windows check, change `expected` of its phase in the workflow. Details: `docs/build.md` (Continuous integration).
 - A change of the base branch of a pull request does not start CI. Push a commit (for example a merge of `main`).
