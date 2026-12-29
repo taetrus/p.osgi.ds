@@ -3,6 +3,9 @@ package com.kk.pde.ds.chatbot;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
+
+import javax.swing.SwingWorker;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +47,31 @@ public final class ModelFetcher {
 		public String getFailure() {
 			return failure;
 		}
+	}
+
+	/**
+	 * Do {@link #fetchModels} on a background thread, and then give the result to the window on the event
+	 * dispatch thread.
+	 */
+	static void fetchModelsAsync(final ModelEndpoint endpoint, final Consumer<Result> window) {
+		new SwingWorker<Result, Void>() {
+			@Override
+			protected Result doInBackground() {
+				return fetchModels(endpoint);
+			}
+
+			@Override
+			protected void done() {
+				Result result;
+				try {
+					result = get();
+				} catch (Exception e) { // a fault in the code: fetchModels() makes a result from each failed request
+					LOG.error("Cannot fetch the models", e);
+					result = new Result(Collections.<String>emptyList(), "Connection failed: " + e);
+				}
+				window.accept(result);
+			}
+		}.execute();
 	}
 
 	/**

@@ -10,9 +10,7 @@ import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.IOException;
-import java.util.List;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -22,7 +20,6 @@ import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 
 import com.kk.pde.ds.openrouter.ModelEndpoint;
@@ -215,30 +212,14 @@ public class SettingsDialog extends JDialog {
 		showStatus("Testing connection...", DarkTheme.FG_DIM);
 
 		// Test the endpoint that the user would get after a save.
-		final ModelEndpoint endpoint = new ModelEndpoint(fields());
-
-		new SwingWorker<ModelFetcher.Result, Void>() {
-			@Override
-			protected ModelFetcher.Result doInBackground() {
-				return ModelFetcher.fetchModels(endpoint);
+		ModelFetcher.fetchModelsAsync(new ModelEndpoint(fields()), result -> {
+			int models = result.getModels().size();
+			if (models == 0) {
+				showStatus(result.getFailure(), FAILURE_COLOR);
+			} else {
+				showStatus("Connected! Found " + models + " tool-capable models.", DarkTheme.ACCENT_GREEN);
 			}
-
-			@Override
-			protected void done() {
-				try {
-					ModelFetcher.Result result = get();
-					List<String> models = result.getModels();
-					if (models.isEmpty()) {
-						showStatus(result.getFailure(), FAILURE_COLOR);
-					} else {
-						showStatus("Connected! Found " + models.size() + " tool-capable models.", DarkTheme.ACCENT_GREEN);
-					}
-				} catch (Exception e) {
-					showStatus("Error: " + e.getMessage(), FAILURE_COLOR);
-				} finally {
-					testButton.setEnabled(true);
-				}
-			}
-		}.execute();
+			testButton.setEnabled(true);
+		});
 	}
 }

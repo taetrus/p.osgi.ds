@@ -1,7 +1,6 @@
 package com.kk.pde.ds.chatbot;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
@@ -68,7 +67,7 @@ public class ChatFrame extends JFrame {
 		refreshModelsButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				fetchModelsAsync();
+				fetchModels("Fetching tool-capable models from ", "Loaded ");
 			}
 		});
 		topBar.add(refreshModelsButton);
@@ -125,7 +124,7 @@ public class ChatFrame extends JFrame {
 		SwingUtilities.invokeLater(new Runnable() {
 			@Override
 			public void run() {
-				testConnectionAndFetchModels();
+				fetchModels("Testing connection to ", "Connected! Loaded ");
 			}
 		});
 	}
@@ -150,38 +149,27 @@ public class ChatFrame extends JFrame {
 	}
 
 	/**
-	 * Test the API connection at startup. If successful, auto-refresh
-	 * the model list so the user can pick from available models immediately.
+	 * Get the model list, so that the user can select a model. This is also the connection test.
+	 *
+	 * @param start   the text before the base URL, while the request runs
+	 * @param success the text before the number of models
 	 */
-	private void testConnectionAndFetchModels() {
-		chatPanel.addSystemMessage("Testing connection to " + chatService.getConfig().getBaseUrl() + "...");
-
-		new SwingWorker<ModelFetcher.Result, Void>() {
-			@Override
-			protected ModelFetcher.Result doInBackground() {
-				return chatService.fetchModels();
+	private void fetchModels(String start, final String success) {
+		ChatConfig config = chatService.getConfig();
+		refreshModelsButton.setEnabled(false);
+		refreshModelsButton.setText("Loading...");
+		chatPanel.addSystemMessage(start + config.getBaseUrl() + "...");
+		ModelFetcher.fetchModelsAsync(config.getEndpoint(), result -> {
+			List<String> models = result.getModels();
+			if (models.isEmpty()) {
+				chatPanel.addSystemMessage(result.getFailure());
+			} else {
+				chatPanel.addSystemMessage(success + models.size() + " tool-capable models.");
+				modelSelector.setModels(models);
 			}
-
-			@Override
-			protected void done() {
-				try {
-					ModelFetcher.Result result = get();
-					List<String> models = result.getModels();
-					if (models.isEmpty()) {
-						chatPanel.addSystemMessage(result.getFailure());
-					} else {
-						chatPanel.addSystemMessage(
-							"Connected! Loaded " + models.size() + " tool-capable models.");
-						modelSelector.setModels(models);
-					}
-				} catch (Exception e) {
-					LOG.error("Startup connection test failed", e);
-					chatPanel.addSystemMessage(
-						"Connection failed: " + e.getMessage()
-						+ "\nConfigure API key in Settings.");
-				}
-			}
-		}.execute();
+			refreshModelsButton.setEnabled(true);
+			refreshModelsButton.setText("Refresh Models");
+		});
 	}
 
 	private void sendMessageAsync(final String message) {
@@ -209,39 +197,6 @@ public class ChatFrame extends JFrame {
 					inputPanel.setSendEnabled(true);
 					inputPanel.setClearEnabled(true);
 					inputPanel.focusInput();
-				}
-			}
-		}.execute();
-	}
-
-	private void fetchModelsAsync() {
-		refreshModelsButton.setEnabled(false);
-		refreshModelsButton.setText("Loading...");
-		chatPanel.addSystemMessage("Fetching tool-capable models from " + chatService.getConfig().getBaseUrl() + "...");
-
-		new SwingWorker<ModelFetcher.Result, Void>() {
-			@Override
-			protected ModelFetcher.Result doInBackground() {
-				return chatService.fetchModels();
-			}
-
-			@Override
-			protected void done() {
-				try {
-					ModelFetcher.Result result = get();
-					List<String> models = result.getModels();
-					if (models.isEmpty()) {
-						chatPanel.addSystemMessage(result.getFailure());
-					} else {
-						modelSelector.setModels(models);
-						chatPanel.addSystemMessage("Loaded " + models.size() + " tool-capable models.");
-					}
-				} catch (Exception e) {
-					LOG.error("Failed to fetch models", e);
-					chatPanel.addSystemMessage("Error fetching models: " + e.getMessage());
-				} finally {
-					refreshModelsButton.setEnabled(true);
-					refreshModelsButton.setText("Refresh Models");
 				}
 			}
 		}.execute();

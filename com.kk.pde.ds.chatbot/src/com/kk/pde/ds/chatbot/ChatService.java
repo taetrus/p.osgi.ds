@@ -75,12 +75,4 @@ public class ChatService {
 		conversation.clear();
 		LOG.info("Conversation cleared");
 	}
-
-	/**
-	 * Fetch available models from the configured API endpoint.
-	 * Runs synchronously — caller should invoke from a background thread.
-	 */
-	public ModelFetcher.Result fetchModels() {
-		return ModelFetcher.fetchModels(config.getEndpoint());
-	}
 }
