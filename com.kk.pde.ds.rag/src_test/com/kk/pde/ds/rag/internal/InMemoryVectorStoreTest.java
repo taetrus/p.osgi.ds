@@ -1,6 +1,7 @@
 package com.kk.pde.ds.rag.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
@@ -56,5 +57,21 @@ class InMemoryVectorStoreTest {
 			}
 		}
 		assertEquals(1, a);
+	}
+
+	/** A document is stored completely or not at all, also if an embedding client gives too few vectors. */
+	@Test
+	void aMissingVectorIsRefusedAndTheOldDocumentStays() {
+		store.replaceSource("/a", Arrays.asList(chunk("/a", 0)), Arrays.asList(new float[] { 1 }));
+		List<Chunk> two = Arrays.asList(chunk("/a", 0), chunk("/a", 1));
+
+		assertThrows(IllegalArgumentException.class,
+			() -> store.replaceSource("/a", two, Arrays.asList(new float[] { 1 })));
+		assertThrows(IllegalArgumentException.class,
+			() -> store.replaceSource("/a", two, Arrays.asList(new float[] { 1 }, null)));
+		assertThrows(IllegalArgumentException.class,
+			() -> store.replaceSource("/a", two, Arrays.asList(new float[] { 1 }, new float[0])));
+
+		assertEquals(1, store.size());
 	}
 }

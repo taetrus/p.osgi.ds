@@ -23,6 +23,7 @@ import com.kk.pde.ds.rag.api.Chunk;
 import com.kk.pde.ds.rag.api.DocumentIngestionService;
 import com.kk.pde.ds.rag.api.DocumentParser;
 import com.kk.pde.ds.rag.api.EmbeddingClient;
+import com.kk.pde.ds.rag.api.EmbeddingException;
 import com.kk.pde.ds.rag.api.IngestResult;
 import com.kk.pde.ds.rag.api.ScoredChunk;
 import com.kk.pde.ds.rag.api.TextChunker;
@@ -79,7 +80,12 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 				public void run() {
 					LOG.info("Auto-ingesting documents from {}", docsDir);
 					IngestResult result = ingestPath(docsDir);
-					LOG.info("Auto-ingest complete: {}", result);
+					if (result.isFailure() || result.getFilesNotProcessed() > 0) {
+						// No caller gets this result, so the log must also name the files.
+						LOG.warn("Auto-ingest did not complete: {}\n{}", result, result.getDetail());
+					} else {
+						LOG.info("Auto-ingest complete: {}", result);
+					}
 				}
 			}, "rag-startup-ingest");
 			t.setDaemon(true);
@@ -119,12 +125,13 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 			return IngestResult.notStarted("Failed to scan path: " + e.getMessage());
 		}
 		if (files.isEmpty()) {
-			return new IngestResult(0, 0, 0, "No supported documents found under " + root);
+			return new IngestResult(0, 0, 0, 0, "No supported documents found under " + root);
 		}
 
 		int ingested = 0;
 		int failed = 0;
 		int chunksAdded = 0;
+		List<Path> notProcessed = Collections.emptyList();
 		StringBuilder detail = new StringBuilder();
 
 		for (Path file : files) {
@@ -138,6 +145,16 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 				chunksAdded += added;
 				detail.append("  + ").append(sourceOf(file, root)).append(" -> ")
 					.append(added).append(" chunk(s)\n");
+			} catch (EmbeddingException e) {
+				failed++;
+				detail.append("  ! ").append(sourceOf(file, root)).append(" -> ")
+					.append(e.getMessage()).append('\n');
+				LOG.warn("Failed to ingest {}: {}", file, e.getMessage());
+				if (!e.isInputRejected()) {
+					// Each remaining file would be parsed (with OCR) only to fail in the same way.
+					notProcessed = files.subList(ingested + failed, files.size());
+					break;
+				}
 			} catch (Exception e) {
 				failed++;
 				detail.append("  ! ").append(sourceOf(file, root)).append(" -> ")
@@ -146,19 +163,26 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 			}
 		}
 
-		return new IngestResult(ingested, failed, chunksAdded, detail.toString().trim());
+		if (!notProcessed.isEmpty()) {
+			detail.append("  Stopped: the next file would fail in the same way. These files were not processed:\n");
+			for (Path file : notProcessed) {
+				detail.append("  - ").append(sourceOf(file, root)).append('\n');
+			}
+		}
+
+		return new IngestResult(ingested, failed, notProcessed.size(), chunksAdded, detail.toString().trim());
 	}
 
 	/**
 	 * Parse, chunk, embed and store one file. Returns the number of chunks added.
 	 *
-	 * <p>Embeddings are gathered and fully verified <em>before</em> anything is written
+	 * <p>The embedding client gives all vectors or throws, <em>before</em> anything is written
 	 * to the store. Then one {@link VectorStore#replaceSource} call swaps the old chunks of
-	 * this document (same real path) for the new ones. So a partial-embedding failure leaves
+	 * this document (same real path) for the new ones. So a failed embedding request leaves
 	 * the store untouched, and re-ingesting the same document replaces its chunks rather
 	 * than duplicating them.</p>
 	 */
-	private int ingestFile(Path file, Path root) throws IOException {
+	private int ingestFile(Path file, Path root) throws IOException, EmbeddingException {
 		String text = parser.extractText(file);
 		if (text == null || text.trim().isEmpty()) {
 			return 0;
@@ -179,29 +203,9 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 		for (Chunk c : chunks) {
 			texts.add(c.getText());
 		}
-		List<float[]> vectors = embeddingClient.embedPassages(texts);
-
-		// Verify every chunk embedded before touching the store — fail atomically otherwise.
-		for (int i = 0; i < chunks.size(); i++) {
-			if (i >= vectors.size() || vectors.get(i) == null) {
-				throw new IOException("embedded " + countNonNull(vectors) + "/" + chunks.size()
-					+ " chunks (embedding backend unavailable?)");
-			}
-		}
-
 		// Replace any prior version of this document in one step.
-		vectorStore.replaceSource(key, chunks, vectors);
+		vectorStore.replaceSource(key, chunks, embeddingClient.embedPassages(texts));
 		return chunks.size();
-	}
-
-	private static int countNonNull(List<float[]> vectors) {
-		int n = 0;
-		for (float[] v : vectors) {
-			if (v != null) {
-				n++;
-			}
-		}
-		return n;
 	}
 
 	/**
@@ -234,16 +238,11 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 	}
 
 	@Override
-	public List<ScoredChunk> search(String query, int topK) {
+	public List<ScoredChunk> search(String query, int topK) throws EmbeddingException {
 		if (query == null || query.trim().isEmpty()) {
 			return Collections.emptyList();
 		}
-		float[] queryVec = embeddingClient.embedQuery(query.trim());
-		if (queryVec == null) {
-			LOG.warn("Query embedding failed; returning no results");
-			return Collections.emptyList();
-		}
-		return vectorStore.search(queryVec, topK);
+		return vectorStore.search(embeddingClient.embedQuery(query.trim()), topK);
 	}
 
 	@Override
