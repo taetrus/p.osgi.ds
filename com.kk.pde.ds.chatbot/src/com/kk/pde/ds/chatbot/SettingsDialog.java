@@ -126,8 +126,7 @@ public class SettingsDialog extends JDialog {
 		JPanel bottomPanel = new JPanel(new BorderLayout(5, 5));
 		bottomPanel.setBackground(DarkTheme.BG_DARK);
 
-		// A text area and not a label: the cause of a failure needs more than one line, and a
-		// label shows HTML that comes from the endpoint.
+		// A text area and not a label: the cause of a failure needs more than one line.
 		statusArea = new JTextArea(3, 0);
 		statusArea.setEditable(false);
 		statusArea.setLineWrap(true);
