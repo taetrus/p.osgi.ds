@@ -63,7 +63,7 @@ This is the recommended method. You do not need to extract an archive. The scrip
 
 You can also give the API key as a system property: `./distribution/scripts/run.sh -Dopenrouter.api.key=your_key`.
 
-The environment variables `OPENROUTER_MODEL` and `OPENROUTER_BASE_URL` select a different chat model or a local server. A local server needs no API key. Example for macOS: `OPENROUTER_BASE_URL=http://localhost:1234/v1 ./distribution/scripts/run.sh`. For all settings and their sequence, see [llm-and-chatbot.md](llm-and-chatbot.md#configuration).
+The environment variables `OPENROUTER_MODEL` and `OPENROUTER_BASE_URL` select a different chat model or a local server. `OPENROUTER_BASE_URL` also applies to the embedding requests of the document search. A local server needs no API key. Example for macOS: `OPENROUTER_BASE_URL=http://localhost:1234/v1 ./distribution/scripts/run.sh`. For all settings and their sequence, see [llm-and-chatbot.md](llm-and-chatbot.md#configuration).
 
 ### Method 2: Run a script from inside the product
 

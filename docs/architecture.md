@@ -88,6 +88,7 @@ flowchart TB
   LCS -->|OpenRouterAgent| AG
   CS -->|OpenRouterAgent| AG
   AG -.->|"Java call"| ME
+  T2 -.->|"Java call, through the RAG pipeline"| ME
   CS -.->|"Java call"| ME
   MC -.->|"HTTP POST localhost:8080/mcp"| SERV
 ```
@@ -97,7 +98,7 @@ flowchart TB
 - `GreetTool` is the only `mcp.server` tool with a reference. It needs `IGreet`, so `mcp.server` imports `com.kk.pde.ds.api`.
 - `McpServlet` speaks JSON-RPC 2.0 at `/mcp`. It handles `initialize`, `notifications/initialized`, `tools/list` and `tools/call`.
 - `OpenRouterAgent` runs the agent loop for a maximum of 10 turns. It calls each tool by name through the registry, in the same JVM. It does not use `/mcp`.
-- `ModelEndpoint` (in `openrouter`) sends the chat requests of the agent to OpenRouter or a local server. It owns the settings, the HTTP exchange and the failures. It is a plain class and not a DS service: production and tests use the same class with different base URLs. `rag` does not use it.
+- `ModelEndpoint` (in `openrouter`) sends the chat requests of the agent and the embedding requests of `rag` to OpenRouter or a local server. It owns the settings, the HTTP exchange and the failures. It is a plain class and not a DS service: production and tests use the same class with different base URLs.
 - `LlmChatServlet` (`/llm/chat`) calls `OpenRouterAgent.chat()` with a new history for each request. `ChatService` keeps a history list and calls `OpenRouterAgent.chatWithHistory()`.
 - `McpClient` has no DS reference, and its manifest imports no project package. It speaks only HTTP. It waits 3 seconds after activation, then sends these requests to `http://localhost:8080/mcp`:
   1. `initialize`
@@ -128,6 +129,7 @@ flowchart LR
   ING -->|EmbeddingClient| EMB
   ING -->|VectorStore| VS
   PAR -->|OcrEngine| OCR
+  EMB -.->|"Java call"| ME["openrouter ModelEndpoint"]
   REG["mcp.server McpToolRegistry"] -->|IMcpTool| DST
   REG -->|IMcpTool| IDT
 ```
@@ -135,6 +137,7 @@ flowchart LR
 - The `rag` bundle has 8 components. The service interfaces are in the exported package `com.kk.pde.ds.rag.api`.
 - `DocumentIngestionServiceImpl` reads `-Drag.docs.dir` at activation. When the property has a value, the component ingests that folder.
 - The two tools register as `IMcpTool`. Thus the registry, `/mcp` and the LLM agent get them with no change to another bundle.
+- `OpenAiEmbeddingClient` knows the JSON of an embedding request, the embedding model and its prefixes. `ModelEndpoint` does the rest. The client makes a new `ModelEndpoint` for each search and for each file, so a saved setting applies without a restart.
 - `TesseractCliOcrEngine` is the only component that starts an external process (`tesseract`).
 
 ## ECF pair
@@ -233,5 +236,5 @@ When you add or change a component, do these steps:
 - **The LLM agent does not use HTTP to call tools.** `OpenRouterAgent` references `IMcpToolRegistry` and calls each tool through it in the same JVM. The `/mcp` servlet is for external MCP clients.
 - **Two entry points use one agent.** `LlmChatServlet` has no history. `ChatService` keeps a multi-turn history. Both use the one `OpenRouterAgent` component.
 - **Three paths use one registry.** `McpServlet`, `LlmChatServlet` and `ChatService` all reach `IMcpTool.execute()` through `McpToolRegistry.callTool()`. Thus the lookup, the exception handling and the log lines of a tool call are in one place. A new tool service is available on all three paths at the same time.
-- **The chat has one home for the rules of the model endpoint.** `ModelEndpoint` finds the API key, the model and the base URL. It gives each failure a reason. The chat window and `/llm/chat` thus use the same sequence of sources. `ModelFetcher` (model list) and `OpenAiEmbeddingClient` (embeddings) still have their own HTTP code.
+- **The rules of the model endpoint have one home.** `ModelEndpoint` finds the API key, the model and the base URL. It gives each failure a reason. The chat window, `/llm/chat` and the embeddings thus use the same sequence of sources. `ModelFetcher` (model list) still has its own HTTP code.
 - **`mcp.client` has no compile-time link to the server.** It imports no `mcp.api` or `mcp.server` package. Thus it tests the public protocol over HTTP, as an external MCP client does.

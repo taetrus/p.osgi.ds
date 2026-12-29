@@ -37,7 +37,7 @@ This is by design.
 
 | # | Surface | Exposure |
 |---|---------|----------|
-| 1 | `POST /mcp`, `POST /llm/chat` | **No authentication and no `Origin`/CSRF check.** Any client that can connect to port 8080 can call every registered MCP tool and use `/llm/chat`. This includes a malicious web page in a browser on the same machine, through a plain form POST. Each `/llm/chat` call uses your OpenRouter credits. This is also true when the key is only in the settings file of the chat window: `/llm/chat` reads this file since 2026-12-29. |
+| 1 | `POST /mcp`, `POST /llm/chat` | **No authentication and no `Origin`/CSRF check.** Any client that can connect to port 8080 can call every registered MCP tool and use `/llm/chat`. This includes a malicious web page in a browser on the same machine, through a plain form POST. Each `/llm/chat` call uses your OpenRouter credits. This is also true when the key is only in the settings file of the chat window: `/llm/chat` reads this file since 2026-12-29. The embedding requests of `document_search` and `ingest_documents` use the same key. |
 | 2 | `ingest_documents` MCP tool | The tool accepts **any absolute filesystem path**. There is no allowlist root. With #1, a remote caller can ingest any readable file (`/Users/you/Documents`, …). The caller can then read the file contents through `document_search`. This gives an arbitrary-file-read primitive. |
 | 3 | `http_fetch` MCP tool | The tool checks only the URL scheme. It sends requests to **internal and link-local addresses** (`http://169.254.169.254/…`, `http://localhost:8080/system/console`). It does not follow redirects, but a caller can give an internal address directly. This gives an SSRF primitive. An attacker can use it through #1, or through prompt injection of the LLM. |
 | 4 | `settings/chatbot.properties` | The user can type an API key in the Swing **Settings** dialog and save it. The dialog then writes the key to this file in **plaintext**, with default permissions. The dialog shows the saved key again in the password field. Git ignores files with this name. A key from an environment variable or from `-D` does not go into the file: the dialog shows only saved values. The code sends the key to the base URL that is set. Set only a base URL that you trust. |
@@ -81,4 +81,4 @@ The related code is in these bundles:
 - `com.kk.pde.ds.openrouter` (`ModelEndpoint`: key, base URL, requests. `SavedSettings`: the settings file)
 - `com.kk.pde.ds.mcp.llm` (agent + `/llm/chat`)
 - `com.kk.pde.ds.chatbot` (`ChatConfig`, `SettingsDialog`)
-- `com.kk.pde.ds.rag` (ingestion)
+- `com.kk.pde.ds.rag` (ingestion, embedding requests)
