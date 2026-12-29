@@ -39,7 +39,7 @@ For the RAG tools, refer to [`rag-reference.md`](rag-reference.md).
 
 ---
 
-## macOS and Linux (zsh or bash)
+## macOS (zsh or bash)
 
 All commands use `curl`. The flag `-s` stops the progress meter. The pipe to
 `python3 -m json.tool` formats the JSON output.
@@ -526,7 +526,7 @@ Checked against LM Studio 0.4.21 and the LM Studio MCP page
 
 1. In LM Studio, open the **Program** tab in the right sidebar.
 2. Click **Install** → **Edit mcp.json**. The file opens in the LM Studio editor. On
-   macOS and Linux, the file is `~/.lmstudio/mcp.json`.
+   macOS, the file is `~/.lmstudio/mcp.json`.
 3. Add the `osgi-mcp` entry in `mcpServers`:
 
    ```json
@@ -614,7 +614,7 @@ methods:
 1. Set the environment variable `OPENROUTER_API_KEY` before you start the application:
 
    ```bash
-   # macOS / Linux
+   # macOS
    export OPENROUTER_API_KEY=sk-or-v1-your-key-here
    ./distribution/scripts/run.sh
 
@@ -626,7 +626,7 @@ methods:
 2. Or give the key as a system property:
 
    ```bash
-   # macOS / Linux
+   # macOS
    ./distribution/scripts/run.sh -Dopenrouter.api.key=sk-or-v1-your-key-here
 
    # Windows
@@ -651,7 +651,7 @@ The default model is `z-ai/glm-5.3:free`. To use a different model, add
 The request body has the key `message` and the optional key `model`. The response has the
 key `response`. The request body is 1 MB maximum.
 
-macOS and Linux:
+macOS:
 
 ```zsh
 curl -s -X POST http://localhost:8080/llm/chat \

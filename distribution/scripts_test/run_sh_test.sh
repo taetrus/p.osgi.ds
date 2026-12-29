@@ -1,5 +1,6 @@
 #!/bin/bash
-# Tests the console log file of run.sh, and the Java check of the ECF and spike scripts, with a fake java. No build and no product is necessary.
+# Tests the console log file of run.sh, the Java check of the ECF and spike scripts, and the system check of all shell scripts,
+# with a fake java. No build and no product is necessary. The scripts run on macOS only, and so do these tests.
 # Run: bash distribution/scripts_test/run_sh_test.sh
 SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
 RUN_SH="$SCRIPTS/run.sh"
@@ -46,7 +47,7 @@ check() {
 logs() { ls "${1:-$LOGS}" 2>/dev/null | grep -E "$NAME"; }
 count() { logs "$@" | wc -l | tr -d ' '; }
 content() { cat "$LOGS"/console-*.log 2>/dev/null; }
-mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+mode() { /usr/bin/stat -f %Lp "$1"; }
 
 new_case writes_out_and_err; start
 check writes_out_and_err '[ "$(count)" = 1 ] && content | grep -qx OUT && content | grep -qx ERR && grep -qx OUT "$BOX/out" && grep -qx ERR "$BOX/out"'
@@ -109,7 +110,7 @@ exec 8>&-
 wait
 check typed_input '[ $EARLY = 1 ] && grep -q "GOT\[hello\]" "$BOX/out" && content | grep -q "GOT\[hello\]" && [ "$(cat "$BOX/code")" = 7 ]'
 
-# "sh run.sh" with a sh that is not bash, for example on Debian and Ubuntu.
+# "sh run.sh" with a sh that is not bash. macOS has dash as /bin/dash.
 if command -v dash > /dev/null; then
     new_case other_shell
     PATH="$BOX/bin:$PATH" dash "$PRODUCT/run.sh" "-Da=b c" > "$BOX/out" 2> "$BOX/err" < /dev/null
@@ -171,5 +172,24 @@ for n in ecf-host ecf-consumer spike-master spike-detail; do
         esac
     done
 done
+
+# The products are for macOS and Windows. A false uname shows a different system.
+# Each shell script must stop before it starts Java, in a product folder and in the source tree.
+new_case other_system
+mkdir -p "$BOX/distribution/scripts"
+printf '#!/bin/bash\necho Linux\n' > "$BOX/bin/uname"; chmod +x "$BOX/bin/uname"
+for n in run run-ecf-host run-ecf-consumer run-spike-master run-spike-detail; do
+    cp "$SCRIPTS/$n.sh" "$PRODUCT"
+    cp "$SCRIPTS/$n.sh" "$BOX/distribution/scripts"
+    for place in "$PRODUCT" "$BOX/distribution/scripts"; do
+        PATH="$BOX/bin:$PATH" bash "$place/$n.sh" > "$BOX/out" 2> "$BOX/err" < /dev/null
+        CODE=$?
+        check "other_system_${n}_${place##*/}" '[ $CODE = 1 ] && [ "$(cat "$BOX/out")" = "ERROR: Unsupported OS (Linux). This script runs on macOS only. On Windows, use $n.bat instead." ]'
+    done
+done
+mkdir -p "$BOX/fatjar/target"; : > "$BOX/fatjar/target/osgi-fatjar.jar"; cp "$SCRIPTS/../../fatjar/run.sh" "$BOX/fatjar"
+PATH="$BOX/bin:$PATH" bash "$BOX/fatjar/run.sh" > "$BOX/out" 2> "$BOX/err" < /dev/null
+CODE=$?
+check other_system_fatjar '[ $CODE = 1 ] && [ "$(cat "$BOX/out")" = "ERROR: Unsupported OS (Linux). This script runs on macOS only. On Windows, start the JAR with java -jar instead." ]'
 
 exit $FAILED

@@ -78,7 +78,7 @@ GitHub Actions runs the workflow on each push to `main` and on each pull request
 1. Set up JDK 21 (Temurin) with `actions/setup-java@v6` and `cache: maven`. This step restores two caches: the Maven repository (`~/.m2/repository`) and the Maven distribution of the wrapper (`~/.m2/wrapper/dists`). The other jobs use the same step.
 2. Run `./mvnw --batch-mode --no-transfer-progress clean verify`.
 3. Run `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`. This step tests the PDE-to-Tycho migration tool, which is outside the Tycho reactor.
-4. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh` and the Java check of the ECF and spike scripts.
+4. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh` and the Java check of the ECF and spike scripts. It also tests that each shell script stops on a system that is not macOS.
 5. Set up Node 22 with `actions/setup-node@v7`. Then run `node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js`. This step tests the [line editor and the settings rules of the Terminal page](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings). The Maven build does not run these tests.
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
@@ -130,7 +130,6 @@ A branch protection rule on `main` makes 4 of the 5 jobs required. A pull reques
 | Output | Location |
 |--------|----------|
 | **p2 repository** | `distribution/target/repository/` |
-| **Linux archive** | `distribution/target/products/com.kk.pde.ds.product-linux.gtk.x86_64.tar.gz` |
 | **Windows archive** | `distribution/target/products/com.kk.pde.ds.product-win32.win32.x86_64.zip` |
 | **macOS archive** | `distribution/target/products/com.kk.pde.ds.product-macosx.cocoa.x86_64.tar.gz` |
 
@@ -142,7 +141,7 @@ java -jar plugins/org.eclipse.osgi_*.jar -configuration configuration -console -
 
 On macOS, the product is in an `.app` bundle. Run the command from `Eclipse.app/Contents/Eclipse`.
 
-The `run.sh` scripts in the two `.tar.gz` archives have mode 755. You do not have to make them executable.
+The `run.sh` script in the macOS archive has mode 755. You do not have to make it executable.
 
 Only the main product has archives. The ECF and spike products stay as materialized directories under `distribution/target/products/`. Their run scripts start them from there. For the run procedures, see [running.md](running.md).
 
@@ -183,15 +182,12 @@ The `maven-antrun-plugin` step runs in the `package` phase, after the products e
 2. It copies `settings/mcp.json`, `logback.xml`, the health check `*.config` files and `run.sh`/`run.bat` into the main product. On macOS, `settings/` is in `Eclipse.app/Contents/Eclipse`, next to `run.sh`. The Windows product also gets `console-charset.bat` and `console-tee.ps1`.
 3. It copies `logback.xml` and the related run scripts into the ECF and spike products. Their Windows products also get `console-charset.bat`. One Ant `macrodef` (`product-files`) does these copies for all 5 products.
 4. It sets mode 755 on the `.sh` scripts.
-5. It makes the three main product archives again, with the changed `config.ini`. The `.tar.gz` archives keep mode 755 on `run.sh`.
+5. It makes the two main product archives, with the changed `config.ini`. The macOS archive keeps mode 755 on `run.sh`.
 
 ### Build environments
 
 ```xml
 <environments>
-    <environment>
-        <os>linux</os><ws>gtk</ws><arch>x86_64</arch>
-    </environment>
     <environment>
         <os>win32</os><ws>win32</ws><arch>x86_64</arch>
     </environment>
@@ -361,7 +357,7 @@ The `distribution/` module also has four more product files: `com.kk.pde.ds.ecf.
 | **Type** | bundles |
 | **Include Launchers** | false (the product uses the Equinox launcher) |
 | **Auto Include Requirements** | true |
-| **config.ini** | `configuration/config.ini` for Linux, macOS and Windows |
+| **config.ini** | `configuration/config.ini` for macOS and Windows |
 
 ### Launcher arguments
 
@@ -635,11 +631,11 @@ The tables below give the purpose of the important files. The tree in [Project s
 
 | File | Purpose |
 |------|---------|
-| `distribution/scripts/run.sh` | Linux/macOS launcher for the main product |
+| `distribution/scripts/run.sh` | macOS launcher for the main product |
 | `distribution/scripts/run.bat` | Windows launcher for the main product |
 | `distribution/scripts/console-tee.ps1` | Writes the console log file for `run.bat` |
 | `distribution/scripts/console-charset.bat` | Finds the code page of the Windows console for the `.bat` launchers. The build copies it into each Windows product. |
-| `distribution/scripts_test/` | Tests of the console log file, of the console charset and of the Java check: `run_sh_test.sh` and `run_bat_test.ps1` |
+| `distribution/scripts_test/` | Tests of the console log file, of the console charset, of the Java check and of the system check of the shell scripts: `run_sh_test.sh` and `run_bat_test.ps1` |
 | `distribution/scripts/run-ecf-{host,consumer}.{sh,bat}` | ECF host and consumer launchers |
 | `distribution/scripts/run-spike-{master,detail}.{sh,bat}` | Spike master and detail launchers |
 
@@ -683,6 +679,6 @@ The tables below give the purpose of the important files. The tree in [Project s
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |
 | Health checks | 7 (1 custom and 6 file-based) |
 | Launcher scripts | 10 (`run`, `run-ecf-host/consumer`, `run-spike-master/detail`, each as `.sh` and `.bat`) |
-| Products | 5 (main, ecf.host, ecf.consumer, spike.master, spike.detail), each for Linux, Windows and macOS |
+| Products | 5 (main, ecf.host, ecf.consumer, spike.master, spike.detail), each for Windows and macOS |
 | Start levels | 5 (0 to 4) |
 | Target dependencies | 49 Maven coordinates in the `.target` file |

@@ -132,7 +132,7 @@ Output: `fatjar/target/osgi-fatjar.jar`
 
 ## Run
 
-macOS and Linux:
+macOS:
 
 ```bash
 # Basic
@@ -188,18 +188,17 @@ For remote access, start the JAR with `-Dosgi.console.port=5555`. Then connect t
 
 ## Platform notes
 
-The same fat JAR runs on macOS, Linux and Windows with Java 8 or newer. `Main` and the project bundles use Java 8 bytecode.
+The same fat JAR runs on macOS and Windows with Java 8 or newer. `Main` and the project bundles use Java 8 bytecode.
 
-The `fatjar/pom.xml` file has OS profiles. Each profile finds the `plugins/` directory of the built product for the current operating system:
+The `fatjar/pom.xml` file takes the `plugins/` directory of the built product for macOS. On Windows, a profile selects the Windows product:
 
 | Build OS | `plugins/` directory |
 |----------|----------------------|
 | macOS (default, no profile) | `distribution/target/products/com.kk.pde.ds.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse/plugins` |
-| Linux (profile `linux`) | `distribution/target/products/com.kk.pde.ds.product/linux/gtk/x86_64/plugins` |
 | Windows (profile `windows`) | `distribution/target/products/com.kk.pde.ds.product/win32/win32/x86_64/plugins` |
 
 ---
 
 ## Known gaps
 
-- `fatjar/run.sh` is a bash script. There is no Windows version. On Windows, build with `mvnw.cmd -f fatjar clean package` and start the JAR with `java -jar`.
+- `fatjar/run.sh` is a bash script for macOS. On a different system it stops with an error. There is no Windows version. On Windows, build with `mvnw.cmd -f fatjar clean package` and start the JAR with `java -jar`.
