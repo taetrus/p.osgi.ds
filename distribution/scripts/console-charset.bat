@@ -1,5 +1,5 @@
 @echo off
-rem The run scripts call this file. It sets CHARSET_FLAGS, the Java properties for the code page of the
+rem run.bat and launch-product.bat call this file. It sets CHARSET_FLAGS, the Java properties for the code page of the
 rem console. The caller needs the variable, so there is no setlocal here. The caller has
 rem enabledelayedexpansion.
 

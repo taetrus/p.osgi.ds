@@ -208,6 +208,28 @@ spike-master|com.kk.pde.ds.spike.master.product|spike MASTER (App-1)|17|16
 spike-detail|com.kk.pde.ds.spike.detail.product|spike DETAIL (App-2)|17|16
 END
 
+# The Java check of launch-product.sh, with a script that is not one of the four.
+new_product_case java_check
+for java in 8 17; do
+    printf '%s\n' 'PRODUCT_UID="test.product"' 'PRODUCT_LABEL="TEST"' "MIN_JAVA=$java" '. "$(dirname "$0")/launch-product.sh"' > "$PRODUCT/run-test-$java.sh"
+done
+while read -r java result specs; do
+    for v in $specs; do
+        [ "$v" = none ] && v=''
+        start_on "$v" "$PRODUCT/run-test-$java.sh"
+        if [ "$result" = stops ]; then
+            check "java_check_${java}_stops_$v" '[ $CODE = 1 ] && [ "$(cat "$BOX/out")" = "ERROR: This product needs Java $java or newer. The java on your PATH is Java $v." ]'
+        else
+            check "java_check_${java}_starts_${v:-unknown}" '[ $CODE = 7 ] && [ "$(cat "$BOX/out")" = "$(started TEST "$PRODUCT")" ] && [ ! -s "$BOX/err" ]'
+        fi
+    done
+done <<'END'
+17 stops 1.8 9 11 16
+17 starts 17 21 100 none
+8 stops 1.7
+8 starts 1.8 9 17
+END
+
 # Each argument reaches Java unchanged. This is also so with a sh that is not bash.
 new_product_case product_arguments
 ARGS=("-Da=b c" '-Dq="x  y"' '-Dc=x^y' '-Ds=*' '-Dd=$HOME\' "-Di='" '-De=' '')
