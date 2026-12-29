@@ -548,10 +548,11 @@ The code logs these items at `INFO`, the default level:
 
 - each chatbot message, and each full answer or failure (`ChatService`)
 - each `/llm/chat` message (`LlmChatServlet`)
-- each tool call with its arguments, and each tool result (`OpenRouterAgent`)
+- each tool call with its arguments (`McpToolRegistry`)
 
-A tool result can contain document text from `document_search`. At `DEBUG`, the agent
-also logs the JSON of each answer. The code does not log the API key.
+`McpToolRegistry` logs the text of a tool result at `DEBUG`, and the text of a failed tool call at `WARN`. A tool result
+can contain document text from `document_search`. At `DEBUG`, `OpenRouterAgent` also logs the JSON of each answer. The
+code does not log the API key.
 
 Refer to [`../SECURITY.md`](../SECURITY.md), items 4 and 5.
 
