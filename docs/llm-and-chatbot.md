@@ -2,7 +2,7 @@
 
 This document describes the model endpoint module (`com.kk.pde.ds.openrouter`), the LLM
 bridge (`com.kk.pde.ds.mcp.llm`) and the Swing chatbot (`com.kk.pde.ds.chatbot`). It gives
-the configuration, the agent loop, the `/llm/chat` endpoint and the user interface.
+the configuration, the turns and the steps, the `/llm/chat` endpoint and the user interface.
 
 - [Overview](#overview)
 - [Service wiring](#service-wiring)
@@ -10,13 +10,13 @@ the configuration, the agent loop, the `/llm/chat` endpoint and the user interfa
 - [Configuration](#configuration)
 - [The default model](#the-default-model)
 - [Requests to the model endpoint](#requests-to-the-model-endpoint)
-- [Agent loop](#agent-loop)
+- [Turns and steps](#turns-and-steps)
 - [References footer](#references-footer)
 - [HTTP endpoint /llm/chat](#http-endpoint-llmchat)
 - [Chatbot window](#chatbot-window)
 - [Settings dialog](#settings-dialog)
 - [Markdown in answers](#markdown-in-answers)
-- [Conversation history](#conversation-history)
+- [Conversation](#conversation)
 - [Logging and privacy](#logging-and-privacy)
 - [Troubleshooting](#troubleshooting)
 - [Related documents](#related-documents)
@@ -24,17 +24,19 @@ the configuration, the agent loop, the `/llm/chat` endpoint and the user interfa
 ## Overview
 
 The LLM bridge connects the MCP tool registry to a model endpoint. A model endpoint is a server
-with an OpenAI-compatible HTTP interface, for example OpenRouter or LM Studio. An agent loop lets the model call the registered MCP
-tools during a conversation. The tools run in the same JVM. The bridge does not call
+with an OpenAI-compatible HTTP interface, for example OpenRouter or LM Studio. The model can call the registered MCP
+tools during a turn of a conversation. The tools run in the same JVM. The bridge does not call
 the `/mcp` servlet.
 
 | Bundle | Class | Role |
 |--------|-------|------|
 | `com.kk.pde.ds.openrouter` | `ModelEndpoint` | Plain class, not a DS service. It owns the settings, the HTTP exchange and the failures. |
 | `com.kk.pde.ds.openrouter` | `SavedSettings` | Reads and writes `settings/chatbot.properties`. |
-| `com.kk.pde.ds.mcp.llm` | `OpenRouterAgent` | DS service. It runs the agent loop and calls the tools through `IMcpToolRegistry`. |
-| `com.kk.pde.ds.mcp.llm` | `LlmChatServlet` | HTTP Whiteboard servlet at `/llm/chat`. It gives the agent to HTTP clients. |
-| `com.kk.pde.ds.chatbot` | `ChatService` | DS service. It keeps the conversation history and the settings. |
+| `com.kk.pde.ds.mcp.llm` | `OpenRouterAgent` | DS service. It makes conversations. It runs the steps of a turn and calls the tools through `IMcpToolRegistry`. |
+| `com.kk.pde.ds.mcp.llm` | `Conversation` | Plain class. It owns the messages of one conversation and runs one turn at a time. |
+| `com.kk.pde.ds.mcp.llm` | `TurnResult` | What a turn gives back: an answer with its sources, or a failure with its cause. |
+| `com.kk.pde.ds.mcp.llm` | `LlmChatServlet` | HTTP Whiteboard servlet at `/llm/chat`. It gives a conversation of one turn to HTTP clients. |
+| `com.kk.pde.ds.chatbot` | `ChatService` | DS service. It has the conversation of the window and the settings. |
 | `com.kk.pde.ds.chatbot` | `ChatConfig` | Holds the values that the user can edit and save in the window. |
 | `com.kk.pde.ds.chatbot` | `ModelFetcher` | Gets the list of models that support tools. |
 | `com.kk.pde.ds.chatbot` | `ChatFrame`, `ChatPanel`, `InputPanel`, `SettingsDialog` | The Swing window and its parts. |
@@ -62,7 +64,7 @@ App (com.kk.pde.ds.app) → creates ChatFrame on the EDT
 5. `App.stop()` closes the two windows when the component stops.
 
 `ChatService` and `LlmChatServlet` use the same `OpenRouterAgent` instance. The chatbot gives
-its `ModelEndpoint` as an argument to each call. For `/llm/chat`, the agent makes a new
+its `ModelEndpoint` as an argument to each turn. For `/llm/chat`, the agent makes a new
 `ModelEndpoint` from the settings file for each request.
 
 ## Run the chatbot
@@ -236,27 +238,28 @@ text, the code shows `***` instead. For a key with less than 8 characters, the c
 If the server closes the connection with no answer, Java sends the `POST` a second time. This is the
 default of `HttpURLConnection`.
 
-## Agent loop
+## Turns and steps
 
-`OpenRouterAgent.chatWithHistory()` runs the loop. Each turn sends one request to
-`{base}/chat/completions`.
+A **turn** is one user message and all that follows it, until its answer or its failure. A **step** is
+one request to `{base}/chat/completions` in a turn. A turn has one step or more, because the model can
+call tools before it answers. `Conversation.send()` runs a turn, and `OpenRouterAgent` runs its steps.
 
-1. The agent gets a `ModelEndpoint`. All requests of one call use it.
+1. The agent gets a `ModelEndpoint`. All steps of the turn use it.
 2. The agent makes the tool list from the registry. Each tool becomes
    `{"type":"function","function":{"name","description","parameters"}}`. The input
    schema of the tool is the value of `parameters`.
 3. The agent sends `model`, `messages`, `tools` and `"tool_choice":"auto"`.
 4. The agent reads `choices[0].message.tool_calls` and `choices[0].finish_reason`:
-   - The message has tool calls: the agent continues with step 5, whatever the
+   - The message has tool calls: the agent continues with item 5, whatever the
      `finish_reason`. Some providers send tool calls with `finish_reason` `stop`.
-   - `stop`, or no value: the agent adds the answer to the history. It returns the
-     answer with the [References footer](#references-footer).
+   - `stop`, or no value: the turn gives the text as the answer, with the
+     [References footer](#references-footer).
    - Another value, for example `length` (no tokens left) or `content_filter`: the agent
-     logs a warning. It returns the text that it has, and adds the line
-     `(The model stopped early: finish_reason=length)`. With no text, it returns
-     `Error: the model stopped (finish_reason=...) with no answer`.
+     logs a warning. The text that came is the answer, with the note
+     `(The model stopped early: finish_reason=length)`.
+   - There is no text: the turn fails, whatever the `finish_reason`.
 5. The agent adds one assistant message that contains **all** the tool calls of the
-   turn. Strict providers reject a history that echoes only the first call.
+   step. Strict providers reject messages that echo only the first call.
 6. For each tool call, the agent does these steps:
    1. It reads the arguments. A model can send them as a JSON string or as a JSON
       object. The agent accepts the two forms.
@@ -265,12 +268,11 @@ default of `HttpURLConnection`.
       result is a [tool result](mcp-server.md#tool-results).
    4. It adds one message `{"role":"tool","tool_call_id":...,"content":...}` with the
       text of the tool result. It keeps the sources for the footer.
-7. The agent sends the next request with the longer history (step 3).
+7. The agent does the next step with the longer list of messages (item 3).
 
-The loop has a limit of 10 turns (`MAX_TURNS`). At the limit, the agent returns
-`Error: maximum turns (10) reached without a final answer`.
+A turn has a maximum of 10 steps (`MAX_STEPS`). After the last step, the turn fails.
 
-A failed tool call does not stop the loop. The model gets the text, so that it can correct the
+A failed tool call does not stop the turn. The model gets the text, so that it can correct the
 arguments and try again:
 
 | Condition | Text for the model |
@@ -279,17 +281,25 @@ arguments and try again:
 | The tool threw an exception | `Error: <message>` |
 | No tool has that name | `Error: unknown tool '<name>'` |
 
-Other errors stop the loop and return a text:
+The result of a turn is a `TurnResult`. `isFailure()` tells an answer from a failure. A failure has a
+cause (`getCause()`) and a text:
 
-| Condition | Returned text |
-|-----------|---------------|
-| The request failed | `Error: <text of the failure>` (see [Requests to the model endpoint](#requests-to-the-model-endpoint)) |
-| The response is JSON with no `choices` | `Error: unexpected response format from the model endpoint` |
-| `tool_calls` is empty | `Error: tool_calls array is empty` |
+| Condition | Cause | Text |
+|-----------|-------|------|
+| The model endpoint is OpenRouter, and there is no API key | `NO_KEY` | `no API key. ...` |
+| A request failed for a different reason | `ENDPOINT` | The text of the failure (see [Requests to the model endpoint](#requests-to-the-model-endpoint)) |
+| The response is JSON with no `choices` | `NO_ANSWER` | `unexpected response format from the model endpoint` |
+| `finish_reason` is `tool_calls`, but there is no tool call | `NO_ANSWER` | `tool_calls array is empty` |
+| The model stopped early with no text | `NO_ANSWER` | `the model stopped (finish_reason=...) with no answer` |
+| The model stopped with no text | `NO_ANSWER` | `the model gave an answer with no text` |
+| The model called tools in each of the 10 steps | `STEP_LIMIT` | `maximum steps (10) reached without a final answer` |
+
+The text of a failure has no `Error:` before it. The chat window shows it below `Failed:`, and `/llm/chat` puts
+`Error: ` before it. An exception from a fault in the code is not a failure of the turn: it goes to the caller.
 
 ## References footer
 
-The agent adds a **References** footer to each final answer:
+The agent adds a **References** footer to each answer:
 
 ```
 ---
@@ -312,12 +322,13 @@ time, in the sequence of the first passage.
 The agent does not search the text of a tool for sources. Thus a line in a document that looks
 like a citation, for example `[3] Smith, J. A study of caching.`, does not become a source.
 
-The agent adds the footer only to the returned text. The history does not contain it.
+The agent adds the footer only to the text of the answer. The conversation does not contain it.
+`TurnResult.getSources()` gives the same documents as a list.
 
 ## HTTP endpoint /llm/chat
 
-`POST /llm/chat` gives the agent to HTTP clients. Each request is one new conversation
-with no history.
+`POST /llm/chat` lets HTTP clients use the model with the tools. Each request is a new conversation
+of one turn.
 
 Request:
 
@@ -336,8 +347,8 @@ Response (HTTP 200):
 {"response": "I have these tools: ...\n\n---\n**References:** none"}
 ```
 
-An agent error, for example a missing API key, also gives HTTP 200. The text of
-`response` then starts with `Error`.
+A failed turn, for example because of a missing API key, also gives HTTP 200. The text of
+`response` is then `Error: ` and the text of the failure (see [Turns and steps](#turns-and-steps)).
 
 | Condition | HTTP status |
 |-----------|-------------|
@@ -373,7 +384,7 @@ The window "OSGi Chatbot" has three areas.
 | Area | Controls |
 |------|----------|
 | Top bar | **Model** list (editable), **Refresh Models**, **Set Default**, **Settings** |
-| Center | The conversation. `You:` messages are blue, `Assistant:` messages use Markdown, and status messages are gray. |
+| Center | The messages. `You:` messages are blue, `Assistant:` messages use Markdown, `Failed:` messages are red, and status messages are gray. |
 | Bottom | A text area with more than one line, **Clear** and **Send** |
 
 ### Startup
@@ -406,9 +417,10 @@ model that is not in the list, enter it in the **Settings** dialog.
 
 1. Type the message.
 2. Push **Enter** or click **Send**. To start a new line, push **Shift+Enter**.
-3. The window shows `Thinking...`. The window disables **Send** and **Clear** until the answer
-   comes.
-4. The answer shows below `Assistant:`.
+3. The window shows `Thinking...`. The window disables **Send** and **Clear** until the end of the
+   turn.
+4. The answer shows below `Assistant:`. If the turn fails, the cause shows in red below `Failed:`. Your message
+   stays visible above it, but it is not in the [conversation](#conversation). You can send it again.
 
 The LLM call runs in a `SwingWorker`. Thus the window continues to respond during the
 call.
@@ -464,23 +476,38 @@ logs a warning. This fallback is not tested: no test makes the parse fail.
 `DarkTheme` sets the colors of the window and the `UIManager` defaults. `App` applies it
 before it makes the first component.
 
-## Conversation history
+## Conversation
 
-- `ChatService` keeps the history in memory, as a list of JSON messages.
-- The history contains the user messages, the assistant tool-call messages, the tool
-  results, and the final answers.
-- The history does not contain the References footer.
-- The agent sends the full history in each request. The history has no size limit.
-- **Clear** deletes the history and the text in the window. The window then shows
-  `Conversation cleared.`
-- The history is lost when the product stops.
-- `/llm/chat` does not use this history.
+A conversation is the messages that the model gets, in sequence. `Conversation` in `com.kk.pde.ds.mcp.llm`
+owns them. `OpenRouterAgent.newConversation()` makes a new one.
+
+| Member | Purpose |
+|--------|---------|
+| `send(userMessage, modelOverride, endpoint)` | Runs one turn and gives its `TurnResult`. An empty `modelOverride` uses the model of the endpoint. |
+| `clear()` | Deletes all messages. |
+
+- After an answer, the conversation also contains the user message, the assistant tool-call messages, the tool
+  results and the answer.
+- After a failure, the conversation has the same messages as before the turn. The user message and the tool messages of
+  that turn are gone. This is also true after an exception. Thus the next request never has two user
+  messages in sequence.
+- For an answer, the conversation contains only the words of the model. The References footer and the note of an answer that the
+  model cut short are texts of this application, so they are not in it.
+- During a turn, `send()` and `clear()` throw an `IllegalStateException`. The window disables its buttons, so
+  a user does not see this.
+- Each request contains all messages of the conversation. The conversation has no size limit.
+
+The chat window has one conversation (`ChatService`). **Clear** deletes its messages and the text in the
+window. The window then shows `Conversation cleared.` The conversation is only in memory, so it is lost when the
+product stops. `/llm/chat` does not use it: each request has its own conversation.
+
+`ConversationTest` in `com.kk.pde.ds.mcp.llm/src_test/` checks these rules.
 
 ## Logging and privacy
 
 The code logs these items at `INFO`, the default level:
 
-- each chatbot message and each full answer (`ChatService`)
+- each chatbot message, and each full answer or failure (`ChatService`)
 - each `/llm/chat` message (`LlmChatServlet`)
 - each tool call with its arguments, and each tool result (`OpenRouterAgent`)
 
@@ -491,17 +518,21 @@ Refer to [`../SECURITY.md`](../SECURITY.md), items 4 and 5.
 
 ## Troubleshooting
 
+For a failed turn, the table shows the text of the failure. The chat window shows it below `Failed:`. `/llm/chat`
+puts `Error: ` before it.
+
 | Symptom | Cause | Correction |
 |---------|-------|------------|
-| `Error: no API key. ...` | No key in the file, in `-D`, or in the environment, and the base URL is OpenRouter. | Set `OPENROUTER_API_KEY`, or use the **Settings** dialog. For a local server, set the base URL. |
-| `Error: the model endpoint gave HTTP ...: No endpoints found for <model>.` | OpenRouter does not supply that model now. | Select a different model. Refer to [The default model](#the-default-model). |
+| `no API key. ...` | No key in the file, in `-D`, or in the environment, and the base URL is OpenRouter. | Set `OPENROUTER_API_KEY`, or use the **Settings** dialog. For a local server, set the base URL. |
+| `the model endpoint gave HTTP ...: No endpoints found for <model>.` | OpenRouter does not supply that model now. | Select a different model. Refer to [The default model](#the-default-model). |
 | `Connection failed — no models returned.` | The key or the base URL is incorrect, or the endpoint is not available. | Examine the values in **Settings**. Click **Test Connection**. |
 | The chat ignores `-Dopenrouter.model` or `OPENROUTER_MODEL`. | `settings/chatbot.properties` has a `model` value. | Delete the value from the file. |
-| `Error: maximum turns (10) reached without a final answer` | The model called tools 10 times. | Ask a more specific question, or use a different model. |
+| `maximum steps (10) reached without a final answer` | The model called tools in each of the 10 steps. | Ask a more specific question, or use a different model. |
+| `the model gave an answer with no text` | The model stopped with no text. | Send the message again, or use a different model. |
 | `(The model stopped early: finish_reason=length)` after the answer | The model used all its output tokens. | Ask for a shorter answer, or use a model with a larger output limit. |
-| `Error: the model endpoint gave HTTP ...: Provider returned error (... rate-limited upstream ...)` | The shared limit of a free model is full. | Wait one minute and try again, or select a different model. |
-| `Error: no answer from the model endpoint (...)` | No network connection, an incorrect base URL, or a timeout. The text in parentheses shows the cause. | Examine the base URL and the network. |
-| `Error: the request is not possible. ...` | The key or the base URL contains a character that is not permitted, for example a line break in the key. | Set the key and the base URL again. |
+| `the model endpoint gave HTTP ...: Provider returned error (... rate-limited upstream ...)` | The shared limit of a free model is full. | Wait one minute and try again, or select a different model. |
+| `no answer from the model endpoint (...)` | No network connection, an incorrect base URL, or a timeout. The text in parentheses shows the cause. | Examine the base URL and the network. |
+| `the request is not possible. ...` | The key or the base URL contains a character that is not permitted, for example a line break in the key. | Set the key and the base URL again. |
 
 ## Related documents
 
