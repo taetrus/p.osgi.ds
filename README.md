@@ -157,6 +157,8 @@ All documentation is in [`docs/`](docs/). It follows ASD-STE100 Simplified Techn
 | [`docs/pde-to-tycho-migration.md`](docs/pde-to-tycho-migration.md) | How to move an Eclipse PDE workspace to Tycho with `tools/pde2tycho` |
 | [`docs/claude-automation-recommendations.md`](docs/claude-automation-recommendations.md) | Recommended Claude Code automations for this repository |
 | [`docs/agents/`](docs/agents/) | Instructions for the agent skills: issue tracker, triage labels, domain docs |
+| [`GLOSSARY.md`](GLOSSARY.md) | The words of this project for the tools, the chat and the settings of the chat |
+| [`docs/adr/`](docs/adr/) | Architecture decision records: each decision and its reason |
 | [`docs/superpowers/`](docs/superpowers/) | Design specs and implementation plans, with a status banner on each |
 
 ---

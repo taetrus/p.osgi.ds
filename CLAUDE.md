@@ -58,6 +58,8 @@ apply to them. Before you commit a doc change, run
 | `docs/pde-to-tycho-migration.md` | How to migrate an Eclipse PDE workspace to Tycho with `tools/pde2tycho` (or by hand). Troubleshooting by error message. |
 | `docs/claude-automation-recommendations.md` | Recommended Claude Code automations (hooks, subagents, skills, MCP servers) for this repository |
 | `docs/agents/` | Instructions for the agent skills: issue tracker, triage labels, domain docs (see Agent skills) |
+| `GLOSSARY.md` | The words of this project for the tools, the chat and the settings of the chat. Use them in code, issues and documents |
+| `docs/adr/` | Architecture decision records: each decision and its reason |
 | `docs/superpowers/specs/` | Design specs written before implementation. Each has a status banner. Topics: ECF remote services, spike multi-frame grid, Mockito in the test suites, two-tier test layout migration, pde2tycho, WebConsole terminal, terminal export, console log file |
 | `docs/superpowers/plans/` | Implementation plans. Each has a status banner. Topics: Swing chatbot bundle, fat JAR, pde2tycho, Tycho 5 upgrade, WebConsole terminal, terminal export, console log file |
 | `.claude/skills/pde2tycho/` | Project skill: migrate a PDE workspace to Tycho with `tools/pde2tycho` |
