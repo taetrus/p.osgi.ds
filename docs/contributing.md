@@ -59,7 +59,8 @@ build fails (see [troubleshooting.md](troubleshooting.md#maven-310-cannot-build-
 
 ## Documentation rules
 
-- All documentation is in `docs/`. Only `README.md`, `CLAUDE.md`, `SECURITY.md`, `LICENSE` and `THIRD-PARTY.md` are in the root.
+- All documentation is in `docs/`. Only `README.md`, `CLAUDE.md`, `SECURITY.md`, `LICENSE`, `THIRD-PARTY.md`,
+  `GLOSSARY.md` and `.out-of-scope/` are in the root. The `mattpocock-skills` plugin makes the last two when it needs them.
 - Write in ASD-STE100 Simplified Technical English. The design records in `docs/superpowers/` keep their original text, so
   this rule does not apply to them.
 - Update the documentation in the same pull request as the change. Search `README.md`, `CLAUDE.md`, `SECURITY.md`,

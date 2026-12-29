@@ -110,7 +110,7 @@ A new push to a pull request cancels the older run of the same pull request (`co
 
 The `docs` job runs on `ubuntu-latest`. It runs [tools/doccheck/check-docs.sh](../tools/doccheck/check-docs.sh). The script does two checks:
 
-1. It runs `ste-lint.py` on `README.md`, `CLAUDE.md`, `SECURITY.md` and `docs/*.md`. A hard ASD-STE100 violation fails the job. An advisory finding, such as passive voice, does not fail it.
+1. It runs `ste-lint.py` on `README.md`, `CLAUDE.md`, `SECURITY.md`, `docs/*.md` and `docs/agents/*.md`. It also reads `GLOSSARY*.md`, `docs/adr/*.md` and `.out-of-scope/*.md` when they exist. A hard ASD-STE100 violation fails the job. An advisory finding, such as passive voice, does not fail it.
 2. It runs `check_links.py` on the same files and on `docs/superpowers/`. A relative link to a missing file or to a missing heading anchor fails the job.
 
 `ste-lint.py` is a copy of the linter of the `asd-ste100` skill, under the MIT license (`tools/doccheck/LICENSE-ste-lint`). Run the script locally before you push a doc change.
