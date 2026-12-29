@@ -503,7 +503,8 @@ key. Then the test shows `Connected!`.
 
 - Type in the **Model** field to filter the list. The filter finds the text in any part
   of the model ID. Case is not important. The text is only a filter: when the field loses the focus, or when a
-  message goes out, the field shows the model in use again.
+  message goes out, the field shows the model in use again. `ModelSelectorTest` checks this without a window. Not tested:
+  a real change of the focus on the screen.
 - Select a model in the list to use it in this run only. It is the [session model](#session-model-and-saved-model).
 - Click **Set Default** to save the model in use. It goes into `settings/chatbot.properties`, and the
   other settings in the file stay.

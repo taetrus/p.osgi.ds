@@ -407,5 +407,14 @@ the RAG bundle. The OCR engine came later, in commit `27e7bfa` on 2026-07-08.
   - A key that was written to the settings file while the product ran was in the next search request.
   - With no key and the default address, the ingest failed with the text for the missing key.
   - Not tested: a real model endpoint, LM Studio, and Windows.
+- **2026-12-30 (issue #82, corrections of the review):** the macOS product with Java 21, headless, and a mock model
+  endpoint:
+  - A folder with one empty file and one good file, and HTTP 503 from the endpoint: `ingest_documents` gave
+    `isError: true`, with `0 file(s), 1 failed, 1 with no text`. With no fault, it stored the good file.
+  - The mock then gave longer vectors. `document_search` gave `isError: true`, and named the passages from a
+    different embedding model. After the ingest of a new file, it gave the new passage and the number that it left out.
+  - A stored file that was empty at the next ingest had no passages in the store after it.
+  - `top_k` `abc` gave `isError: true`.
+  - Not tested on the product: an interrupted ingest, a real model endpoint, and Windows.
 - **Not verified at runtime:** the current count of 8 DS components. That count comes
   from the `OSGI-INF/*.xml` descriptors in the source, not from a runtime check.
