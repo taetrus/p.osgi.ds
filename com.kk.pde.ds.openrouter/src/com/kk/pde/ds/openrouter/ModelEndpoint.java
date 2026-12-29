@@ -155,6 +155,9 @@ public final class ModelEndpoint {
 				}
 			}
 			status = conn.getResponseCode();
+			if (status < 0) { // the JDK gives no exception for an answer that is not HTTP
+				throw failure(Reason.NO_CONNECTION, 0, "no answer from the model endpoint (the server does not use HTTP)");
+			}
 			text = isSuccess(status) ? read(conn.getInputStream()) : readError(conn.getErrorStream());
 		} catch (IOException e) {
 			throw failure(Reason.NO_CONNECTION, 0, "no answer from the model endpoint (" + e + ")");

@@ -174,6 +174,13 @@ class ModelEndpointTest {
 		assertTrue(failure.getMessage().startsWith("no answer from the model endpoint (java."), failure.getMessage());
 	}
 
+	/** For example the port of an SSH server. The JDK then gives the status -1 and no exception. */
+	@Test
+	void aServerThatDoesNotUseHttpGivesNoAnswer() {
+		assertFailure(Reason.NO_CONNECTION, 0, "no answer from the model endpoint (the server does not use HTTP)",
+			failureOf("SSH-2.0-OpenSSH_9.9\r\n"));
+	}
+
 	@Test
 	void noConnectionIsAFailure() throws IOException {
 		server.stop();
