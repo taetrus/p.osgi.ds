@@ -418,25 +418,25 @@ class TerminalPluginTest {
         }
     }
 
-    /** terminal.js finds the controls by these ids and option values. */
+    /**
+     * terminal.js finds the controls by these ids. The page script is the only owner of the themes,
+     * the fonts and the font size, so the page has the two lists and the size with no content. The
+     * labels are here, so a screen reader has a name for each list.
+     */
     @Test
-    void pageContainsExportThemeAndFontControls() throws Exception {
+    void pageContainsExportAndEmptyThemeAndFontControls() throws Exception {
         StringWriter page = new StringWriter();
         when(res.getWriter()).thenReturn(new PrintWriter(page));
         plugin().renderContent(req, res);
         String html = page.toString();
         // A button, so it looks the same as the other toolbar buttons in each browser.
         assertTrue(html.contains("<button type=\"button\" id=\"terminal-export\""), html);
+        assertTrue(html.contains("<label>Theme <select id=\"terminal-theme\"></select></label>"), html);
+        assertTrue(html.contains("<label>Font <select id=\"terminal-font\"></select></label>"), html);
+        assertTrue(html.contains("id=\"terminal-font-smaller\" title=\"Smaller font\""), html);
+        assertTrue(html.contains("id=\"terminal-font-larger\" title=\"Larger font\""), html);
         // A screen reader announces the new size.
-        assertTrue(html.contains("<span id=\"terminal-font-size\" aria-live=\"polite\">"), html);
-        for (String id : new String[] { "terminal-theme", "terminal-font", "terminal-font-smaller",
-                "terminal-font-size", "terminal-font-larger" }) {
-            assertTrue(html.contains("id=\"" + id + "\""), id);
-        }
-        for (String value : new String[] { "dark", "light", "contrast", "solarized",
-                "default", "menlo", "consolas", "dejavu", "courier" }) {
-            assertTrue(html.contains("<option value=\"" + value + "\">"), value);
-        }
+        assertTrue(html.contains("<span id=\"terminal-font-size\" aria-live=\"polite\"></span>"), html);
     }
 
     /**

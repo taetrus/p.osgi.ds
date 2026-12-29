@@ -19,7 +19,7 @@ the export, the themes and the font settings is in
 - [Limits](#limits)
 - [Security](#security)
 - [Use the plugin in a different application](#use-the-plugin-in-a-different-application)
-- [Tests of the line editor](#tests-of-the-line-editor)
+- [Tests of the line editor and the settings](#tests-of-the-line-editor-and-the-settings)
 - [Manual test procedure](#manual-test-procedure)
 - [Check the terminal on Windows](#check-the-terminal-on-windows)
 - [Related documents](#related-documents)
@@ -77,7 +77,7 @@ gives the default value for that setting.
 
 A font family shows only when the computer of the viewer has the font. Otherwise the browser uses
 its `monospace` font. Each theme other than Dark sets all 16 ANSI colors, so a red error line stays
-readable on its background.
+readable on its background. To add a theme or a font, refer to [Add a theme or a font](#add-a-theme-or-a-font).
 
 Paste:
 
@@ -138,8 +138,8 @@ Example:
 | `Shell` | One Gogo `CommandSession`. One worker thread runs the commands one at a time, in the order of arrival. |
 | `TextSanitizer` | Strips dangerous control characters from the output. `plain` also strips the color sequences, for the export. |
 | `TerminalPlugin` | The WebConsole plugin. Label `terminal`, title `Terminal`. It renders the page, serves the static files, and handles `stream`, `export` and `exec`. |
-| `terminal-logic.js` | The line editor: text, cursor, line wrap, history and paste. It does not use the DOM. Keys and pasted text go in. Screen text and commands go out. |
-| `terminal.js` | The page script. It connects the line editor to xterm.js, the event stream and the requests. It also has the toolbar, the themes and the font settings. |
+| `terminal-logic.js` | The line editor: text, cursor, line wrap, history and paste. Keys and pasted text go in. Screen text and commands go out. This file also has the themes, the fonts, the default font size and the rules for the stored settings. It does not use the DOM. |
+| `terminal.js` | The page script. It connects the line editor to xterm.js, the event stream and the requests. It also handles the toolbar, fills the lists of themes and fonts, and applies the selected settings. |
 
 URLs and answers:
 
@@ -196,6 +196,19 @@ Get the file with `curl`:
 ```bash
 curl -s -u admin:admin -o terminal.log http://localhost:8080/system/console/terminal/export
 ```
+
+### Add a theme or a font
+
+The file `res/terminal-logic.js` is the only owner of the themes, the fonts and the default font size. The page of
+`TerminalPlugin` has two empty lists with their labels, and `terminal.js` fills them.
+
+1. For a theme, add one entry to `THEMES`: `name`, `label` and `colors`. Give all 16 ANSI colors.
+2. For a font, add one entry to `FONTS`: `name`, `label` and `family`. End `family` with `monospace`.
+3. Run the [tests](#tests-of-the-line-editor-and-the-settings). One test fails if the red of an error line has a contrast below 4.5:1 in the new theme.
+4. Do rows 15 and 18 to 20 of the [manual test procedure](#manual-test-procedure).
+
+Keep each entry, and do not change its `name`. The browsers of the users have these names in `terminal.settings`.
+The first entry of each list is the default.
 
 ### Start order
 
@@ -383,9 +396,9 @@ Firefox on Linux and Safari on macOS. The results were the same in each browser:
 
 WebConsole 5 (`jakarta.servlet`) is not supported.
 
-## Tests of the line editor
+## Tests of the line editor and the settings
 
-The file `res_test/terminal-logic.test.js` of the bundle has 34 tests of `res/terminal-logic.js`. They use the test
+The file `res_test/terminal-logic.test.js` of the bundle has 44 tests of `res/terminal-logic.js`. They use the test
 runner of Node and no packages. [ADR 1](adr/0001-test-the-terminal-page-with-the-node-test-runner.md) gives the reason.
 
 Run them from the root of the repository. They need no build and no started product:
@@ -399,6 +412,10 @@ node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
 - For a paste, they cover one line, more lines, a tab and the cancel.
 - They also cover the order of the commands, output above the input line, and a read-only page.
 - The screen of the tests is the `xterm.js` of the page, without a window. Thus the line wrap is real.
+- For the settings, they cover the stored values: each name that a user can have, each bad value alone, a text that is not
+  readable, and a browser with no storage.
+- They also cover the limits of the font size, and that each change goes into the storage.
+- One test calculates the contrast of the red of an error line. It must be at least 4.5:1 in each theme except Dark.
 - CI runs them in the `build` job, on Node 22. The tests also passed on Node 22.23.3 on macOS. A run on Windows is not tested.
 - The Maven build does not run them. The bundle does not contain them, because `build.properties` does not list `res_test/`.
 - Give the name of the file to `node --test`. With a pattern that matches no file, Node 22 runs no test and gives the exit code 0.
@@ -408,7 +425,7 @@ The tests do not cover `terminal.js`, the layout or the toolbar. Use the manual 
 ## Manual test procedure
 
 Use this procedure in a browser for the parts that the
-[tests of the line editor](#tests-of-the-line-editor) do not cover. After a change of the page, repeat the rows that the
+[tests of the line editor and the settings](#tests-of-the-line-editor-and-the-settings) do not cover. After a change of the page, repeat the rows that the
 change can affect. The first test ran
 in headless Google Chrome 158, driven over the DevTools protocol, on 2026-11-25. 14 rows passed.
 After two fixes, rows 1, 5 and 10 ran again and passed.
@@ -557,6 +574,34 @@ The same run passed five more checks:
 The product of before the move passed the same rows and checks with the same results.
 
 Not tested after the move: a visible browser window, other browsers, Windows, and Java 8.
+
+### Run after the move of the themes and the fonts
+
+On 2026-12-29 the themes, the fonts and the default font size moved to `terminal-logic.js`. Before, `TerminalPlugin` and
+`terminal.js` each had a list. All 24 rows ran after the move and passed:
+
+- Headless Google Chrome 159.0.8154.113 on macOS 27.3.1, driven over the DevTools protocol with a temporary profile.
+- The product of the macOS archive, started with `run.sh` on Java 21.0.13. The product ran with `java.awt.headless=true`.
+- Rows 23 and 24 ran with `curl`. Row 13 gave the first result, `[the page is old, load it again]`.
+- In rows 9 and 10, the test sent paste events to the page and recorded the copied text. It did not use the clipboard of the system.
+- In row 15, the agent that did the run also looked at a screenshot of each theme. The red error line was readable in each one.
+  In Dark, the red is darker than in the other themes. Dark keeps the default of xterm.js.
+- In row 18, Courier New changed the text, and its columns were aligned in the screenshot. Menlo, Consolas and
+  DejaVu Sans Mono gave the same text picture as Default. This computer does not have Consolas and DejaVu Sans Mono,
+  so the browser used its `monospace` font.
+
+The same run compared the page with the product of before the move, in the same browser profile:
+
+| Check | Result |
+|-------|--------|
+| In the old product, select Solarized Dark, Menlo and 17 px. Then start the new product. | The new page showed the same theme, font and size. The stored text did not change. |
+| Clear the stored settings. | Dark, Default and 15 px, the same as in the old product. |
+| Compare the names that a screen reader gets for the 11 toolbar controls. | Equal. The two lists have the names `Theme` and `Font`. |
+| Compare the names and the texts of the two lists. | Equal. |
+| Select a theme with the keyboard. | The theme changed, and the focus moved to the terminal. |
+| Open the page at a width of 1200, 620 and 420 px. | The toolbar used more rows, and the terminal filled the rest of the window. |
+
+Not tested after the move: a visible browser window, a real screen reader, other browsers, Windows, and Java 8.
 
 ## Check the terminal on Windows
 
