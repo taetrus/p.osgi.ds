@@ -312,7 +312,7 @@ The chatbot and `/llm/chat` read the model in this order: `settings/chatbot.prop
 
 **Cause:** the write to `settings/chatbot.properties` failed, or the dialog cannot read the file. The cause contains the full path of the file.
 
-- `Cannot write the settings file ...: java.nio.file.AccessDeniedException: ...`: the file is read-only, or you do not have the permission to make a file in its folder. A save makes a new file and then replaces the old one.
+- `Cannot write the settings file ...: java.nio.file.AccessDeniedException: ...`: the file is read-only, or you do not have the permission to make a file in its folder. A save makes a new file and then replaces the old one. For a read-only file, the text ends with `the file is read-only`.
 - `Cannot read the settings file ...: Malformed \uxxxx encoding.`: a line of the file has `\u` with no 4 hexadecimal digits after it. An example is a Windows path such as `C:\users`. The chatbot does not replace such a file, because your other lines would be gone.
 
 **Fix:** change the permissions of the file and of its folder, or change the line in the file. Write `/` or `\\` in a Windows path. Then save again. To use a different model with no write, select it in the list: it applies to this run only.

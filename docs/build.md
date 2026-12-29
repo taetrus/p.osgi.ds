@@ -102,7 +102,7 @@ The job is a matrix of the four phases of `verify.ps1`. Each phase has its own W
 |-------|--------|---------|
 | `ps-build` | 4 | The full build in two shells, the fat JAR with the tests of its launcher, the build without tests |
 | `tests` | 7 | The single-test commands |
-| `runtime` | 10 | The product start, the MCP call, the terminal commands, the console log file, the pde2tycho scan |
+| `runtime` | 11 | The product start, the MCP call, the terminal commands, the console log file, the pde2tycho scan |
 | `resume` | 2 | The install and the build that continues from `distribution` |
 
 The `runtime` phase first builds the product with the quick build, `clean package -DskipTests`. No phase uses files of a different phase. When you add a check to a phase, also change the number `expected` of that phase in the workflow. Each phase uploads its logs as the artifact `windows-docs-logs-<phase>`.
@@ -562,7 +562,7 @@ p.osgi.ds/
 ├── com.kk.pde.ds.rag/                # Document Q&A (RAG) bundle
 │   ├── OSGI-INF/
 │   ├── src/com/kk/pde/ds/rag/
-│   │   ├── api/                      # DocumentParser, TextChunker, EmbeddingClient, VectorStore, OcrEngine, ...
+│   │   ├── api/                      # DocumentParser, TextChunker, EmbeddingClient, VectorStore, SearchResult, OcrEngine, ...
 │   │   ├── internal/                 # Implementations (PDFBox parser, chunker, embeddings, OCR, ...)
 │   │   └── tool/                     # DocumentSearchTool, IngestDocumentsTool
 │   └── src_test/                     # 8 *Test classes, Fakes and LocalModelEndpoint (a small server)
