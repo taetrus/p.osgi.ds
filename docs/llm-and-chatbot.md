@@ -8,6 +8,7 @@ the configuration, the turns and the steps, the `/llm/chat` endpoint and the use
 - [Service wiring](#service-wiring)
 - [Run the chatbot](#run-the-chatbot)
 - [Configuration](#configuration)
+- [Session model and saved model](#session-model-and-saved-model)
 - [The default model](#the-default-model)
 - [Requests to the model endpoint](#requests-to-the-model-endpoint)
 - [Turns and steps](#turns-and-steps)
@@ -37,7 +38,8 @@ the `/mcp` servlet.
 | `com.kk.pde.ds.mcp.llm` | `TurnResult` | What a turn gives back: an answer with its sources, or a failure with its cause. |
 | `com.kk.pde.ds.mcp.llm` | `LlmChatServlet` | HTTP Whiteboard servlet at `/llm/chat`. It gives a conversation of one turn to HTTP clients. |
 | `com.kk.pde.ds.chatbot` | `ChatService` | DS service. It has the conversation of the window and the settings. |
-| `com.kk.pde.ds.chatbot` | `ChatConfig` | Holds the values that the user can edit and save in the window. |
+| `com.kk.pde.ds.chatbot` | `ChatConfig` | Holds the session model and the saved settings of the window. It applies and stores an edit in one operation. |
+| `com.kk.pde.ds.chatbot` | `ModelSelector` | The list of models in the window. It shows the model that the next turn uses. |
 | `com.kk.pde.ds.chatbot` | `ModelFetcher` | Gets the list of models that support tools through `ModelEndpoint`, or the cause of a failure. |
 | `com.kk.pde.ds.chatbot` | `ChatFrame`, `ChatPanel`, `InputPanel`, `SettingsDialog` | The Swing window and its parts. |
 | `com.kk.pde.ds.chatbot` | `MarkdownStyler`, `DarkTheme` | Markdown text and colors. |
@@ -137,11 +139,12 @@ For each setting, the chat window and `/llm/chat` use the first non-empty value 
 3. The environment variable
 4. The default
 
-The `model` field of a `/llm/chat` request has precedence over all of them.
+The `model` field of a `/llm/chat` request has precedence over all of them. In the chat window, the
+[session model](#session-model-and-saved-model) has precedence over all of them.
 
 `/llm/chat` reads the file for each request. Thus a setting that you save in the chat window
-applies to the next request, and you do not have to start the product again. A model that you
-only select in the list of the window does not change `/llm/chat`.
+applies to the next request, and you do not have to start the product again. A session model does
+not change `/llm/chat`.
 
 Before 2026-12-29, `/llm/chat` did not read the file. The environment variables for the model and
 the base URL had an effect only in the fat JAR.
@@ -166,10 +169,41 @@ If the file does not exist, `ChatConfig` makes it with three empty keys. An empt
 does not hide the `-D` property, the environment variable or the default. Only a value that
 you write has precedence. A save keeps the other lines of the file, but not the comments.
 
-If the file is not readable, the log shows a warning, and the code uses the other sources.
+The chat window reads the file when the product starts, and each time you open the **Settings** dialog. Thus it
+also finds a value that you wrote into the file by hand.
+
+If the file is not readable, the log shows a warning, and the code uses the other sources. A save then
+fails and does not change the file, because it cannot keep the other lines.
 
 **Caution:** A value in the file has precedence over `-D` on each later start. To use
 `-D` again, delete the value from the file.
+
+## Session model and saved model
+
+The chat window has two different values for the model:
+
+| Value | How you set it | Where it is | When it ends |
+|-------|----------------|-------------|--------------|
+| **Session model** | Select a model in the list. | In memory only. It never goes into the file. | When you save, or when the window closes. |
+| **Saved model** | Click **Set Default**, or click **Save** in the **Settings** dialog. | `settings/chatbot.properties` | When you save a different model, or an empty field. |
+
+- The next turn uses the session model, if there is one. If there is none, the [precedence](#precedence) applies.
+- A save applies immediately. The saved model replaces the session model, and the list shows it.
+- Each **Save** in the dialog ends the session model, also if you changed only the API key or the base URL.
+- An empty **Model** field in the dialog deletes the saved model and the session model. Then `-D`, the environment
+  variable or the default applies.
+- A turn that runs during a save continues with the earlier settings. The next turn uses the new settings.
+
+If the write to the file fails, nothing changes: the session model and the earlier saved settings stay in use. The
+window shows the cause: `Not saved, and the earlier settings stay in use: <cause>`. After a failed **Save**, the dialog
+stays open with your values. Not tested: a disk with no free space.
+
+A save writes the file before the window continues. The window does not start a second save during that time.
+
+Before 2026-12-30, the two values were one. Thus a **Save** in the dialog wrote the model that you selected in the list. A
+failed write was only in the log.
+
+`ChatConfigTest` and `ModelSelectorTest` in `com.kk.pde.ds.chatbot/src_test/` check these rules without a window.
 
 ## The default model
 
@@ -444,13 +478,13 @@ message then fails.
 
 - Type in the **Model** field to filter the list. The filter finds the text in any part
   of the model ID. Case is not important.
-- Select a model in the list to use it in this session. The selection does not go into
-  the file.
-- Click **Set Default** to write the selected model to `settings/chatbot.properties`.
+- Select a model in the list to use it in this run only. It is the [session model](#session-model-and-saved-model).
+- Click **Set Default** to save the model that the field shows. It goes into `settings/chatbot.properties`, and the
+  other settings in the file stay.
 - Click **Refresh Models** to get the list again.
 
 **Note:** The **Model** field applies only a model that is in the list from `ModelFetcher`. To use a
-model that is not in the list, enter it in the **Settings** dialog.
+model that is not in the list, save it: use the **Settings** dialog or **Set Default**.
 
 ### Send a message
 
@@ -468,8 +502,8 @@ call.
 
 Click **Settings** to open the modal dialog.
 
-Each field shows only the value saved in `settings/chatbot.properties`. An empty field means
-"no saved value". A grey hint under each field shows the value that the chatbot uses instead.
+Each field shows only the value that is in `settings/chatbot.properties` when the dialog opens. The dialog
+does not show a session model. An empty field means "no saved value". A grey hint under each field shows the value that the chatbot uses instead.
 
 | Field | Contents |
 |-------|----------|
@@ -481,7 +515,7 @@ Each field shows only the value saved in `settings/chatbot.properties`. An empty
 |--------|--------|
 | **Test Connection** | Gets the model list with the values in the fields. For an empty field, `ModelEndpoint` uses the next source, as after a save. The dialog shows the number of tool-capable models, or the cause of the failure (refer to [Model list](#model-list)). It does not save. |
 | **Cancel** | Closes the dialog. It does not save. |
-| **Save** | Writes the three fields to `settings/chatbot.properties` exactly as shown, on a background thread. Then it closes the dialog. |
+| **Save** | Writes the three fields to `settings/chatbot.properties` exactly as shown, and applies them immediately. Then it closes the dialog. If the write fails, the dialog stays open and shows the cause. |
 
 To delete a saved value, clear the field and click **Save**. The setting then uses `-D`, the
 environment variable or the default again.
@@ -567,7 +601,8 @@ sends it in the field `error`, with HTTP 503 for a missing API key and HTTP 502 
 | `the model endpoint gave HTTP ...: No endpoints found for <model>.` | OpenRouter does not supply that model now. | Select a different model. Refer to [The default model](#the-default-model). |
 | `Connection failed: ...` | The text after the colon shows the cause, for example `HTTP 401` or `no answer from the model endpoint`. | Correct the key or the base URL in **Settings**. Click **Test Connection**. |
 | `Connected, but the model endpoint has no models that support tools.` | The base URL and the key are not the problem. The endpoint has no model that the chat can use. | Add a model that supports tools to the endpoint, or set a different base URL. |
-| The chat ignores `-Dopenrouter.model` or `OPENROUTER_MODEL`. | `settings/chatbot.properties` has a `model` value. | Delete the value from the file. |
+| The chat ignores `-Dopenrouter.model` or `OPENROUTER_MODEL`. | `settings/chatbot.properties` has a `model` value, or you selected a model in the list. | Clear the **Model** field in **Settings** and click **Save**. |
+| `Not saved, and the earlier settings stay in use: ...` | The code cannot write or read `settings/chatbot.properties`. The text after the colon shows the cause. | Refer to [troubleshooting.md](troubleshooting.md#not-saved-and-the-earlier-settings-stay-in-use). |
 | `maximum steps (10) reached without a final answer` | The model called tools in each of the 10 steps. | Ask a more specific question, or use a different model. |
 | `the model gave an answer with no text` | The model stopped with no text. | Send the message again, or use a different model. |
 | `(The model stopped early: finish_reason=length)` after the answer | The model used all its output tokens. | Ask for a shorter answer, or use a model with a larger output limit. |

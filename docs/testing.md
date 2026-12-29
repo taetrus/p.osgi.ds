@@ -571,7 +571,7 @@ The project contains forty-three tier 1 classes and four tier 2 classes. The tot
 | `com.kk.pde.ds.mcp.server` | `SimpleToolsTest` | 1 | 3 | The argument checks of `echo` and `date_time`. |
 | `com.kk.pde.ds.openrouter` | `ModelEndpointTest` | 1 | 22 | The real HTTP code against a small local server (`LocalModelEndpoint`). The request headers. The reason and the text of each failure: an error status, no body, an incomplete answer, no connection. A regression test: the error text of Java contained the API key. The test also reads the log lines. |
 | `com.kk.pde.ds.openrouter` | `ModelEndpointSettingsTest` | 1 | 9 | A value with four sources, and the sequence of them. Java cannot set an environment variable of its own process, so a package-private constructor takes the variables as a map. A false proxy makes sure that no request goes to OpenRouter. |
-| `com.kk.pde.ds.openrouter` | `SavedSettingsTest` | 1 | 6 | A settings file in a `@TempDir`: missing, not readable, with other lines. Two threads: a read during a write must see a complete file. |
+| `com.kk.pde.ds.openrouter` | `SavedSettingsTest` | 1 | 7 | A settings file in a `@TempDir`: missing, not readable, with other lines. A write must not replace a file that it cannot read. Two threads: a read during a write must see a complete file. |
 | `com.kk.pde.ds.mcp.llm` | `OpenRouterAgentTest` | 1 | 17 | A loop that calls a remote model, with no network. A small local server gives the scripted answers, and a settings file in a `@TempDir` gives its address. So the real HTTP code runs. Tool calls, failed tool calls, sources, early stops, failures of the endpoint and the step limit. The model of the request, a saved setting that changes between two requests, and a chat with no key. A regression test: a line in a document that looks like a citation became a source. |
 | `com.kk.pde.ds.mcp.llm` | `ConversationTest` | 1 | 12 | Examine the state of an object that does not show it: the next request to the local server contains all messages. A regression test: after a failed turn, the next request had two user messages in sequence. An exception and an `Error` in a turn. Two threads and two latches: a second turn and a clear during a turn. |
 | `com.kk.pde.ds.mcp.llm` | `LlmChatServletTest` | 1 | 12 | The status and the full body of each response of `/llm/chat`. The responses are for an answer, a failed turn, an incorrect request and a fault in the code. Only the request and the response of the servlet are mocks. The mock response encodes the text as the container does, so a wrong charset shows. The agent and the HTTP code are real. |
@@ -586,7 +586,8 @@ The project contains forty-three tier 1 classes and four tier 2 classes. The tot
 | `com.kk.pde.ds.chatbot` | `MarkdownStylerTest` | 1 | 3 | Swing text attributes with no screen: the parse returns plain segments. A regression test for an image that showed `[null]`. |
 | `com.kk.pde.ds.mcp.server` | `HttpFetchToolTest` | 1 | 6 | A test server on a loopback `ServerSocket`. A regression test for a security change: the tool must not follow a redirect. An HTTP 404 is a result, but no answer is a failure. |
 | `com.kk.pde.ds.chatbot` | `ChatPanelTest` | 1 | 3 | A Swing component with no window and no screen: read the text and the color from its document, on the EDT. A failed turn looks different from an answer, and the message of the user stays visible. |
-| `com.kk.pde.ds.chatbot` | `ChatConfigTest` | 1 | 8 | Settings with several sources (file, `-D`, environment, default). The difference between the saved value and the effective value. A regression test for a real bug: the Settings dialog saved a key from the environment. `@TempDir`, and how to restore system properties after a test. |
+| `com.kk.pde.ds.chatbot` | `ChatConfigTest` | 1 | 16 | Settings with several sources (file, `-D`, environment, default). The difference between the saved value and the effective value, and between the session model and the saved model. Regression tests for two real bugs in the Settings dialog. It saved a key from the environment, and it saved a model that the user only selected in the list. A write that fails, a file that is not readable, and saves on two threads. `@TempDir`, and how to restore system properties after a test. |
+| `com.kk.pde.ds.chatbot` | `ModelSelectorTest` | 1 | 5 | A combo box with no window and no screen: the text in it must be the model that the next turn uses. Real settings in a `@TempDir`. A new list from the endpoint is not a selection of the user. |
 | `com.kk.pde.ds.chatbot` | `ModelFetcherTest` | 1 | 5 | The text of a window without a window: the result has the text, and the window only shows it. A local server that gives one answer. A regression test: a refused key, no connection and an empty list had the same text. |
 | `com.kk.pde.ds.spike.master` | `CatalogServiceImplTest` | 1 | 10 | The state of a DS component. The test calls the `@Activate` method directly from `@BeforeEach`. |
 | `com.kk.pde.ds.imp` | `GreetHealthCheckTest` | 1 | 6 | **Mockito, part 1.** Why a test needs a test double. A hand-written double and `mock()`. `doThrow(...).when(mock).greet()` for a `void` method. `verify`, `times(1)` and `verifyNoMoreInteractions`. `@ExtendWith(MockitoExtension.class)`, `@Mock`, and `@InjectMocks` into a private `@Reference` field. |
@@ -613,7 +614,7 @@ The project contains forty-three tier 1 classes and four tier 2 classes. The tot
 contains only an API and registers no service, so a framework start can show nothing. `openrouter`
 contains plain classes and registers no service. The `mcp.server`
 tools, the agent loop and the RAG stages are plain classes with a test seam, a fake or a local server. The
-`chatbot` component needs the LLM bundle and a screen, and `ChatConfigTest` and `ModelFetcherTest` already test its logic.
+`chatbot` component needs the LLM bundle and a screen, and `ChatConfigTest`, `ModelSelectorTest` and `ModelFetcherTest` already test its logic.
 The `app` and `spike.detail` components open windows, and their tests replace the windows or run with no frames.
 
 Read the classes in this sequence:
@@ -622,7 +623,7 @@ Read the classes in this sequence:
 2. `JsonTest`, `DockLayoutTest`, `SpikeValueObjectsTest`, `CatalogServiceImplTest`, `ChatConfigTest`, `CalculatorToolTest`, `HttpFetchToolTest` and `MarkdownStylerTest`
 3. `McpToolRegistryTest` and `McpServletTest`: a test seam in production code
 4. `DocumentIngestionServiceImplTest`, `IngestDocumentsToolTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes. Then `ModelFetcherTest`, `ModelEndpointTest`, `OpenRouterAgentTest`, `ConversationTest`, `LlmChatServletTest`, `OpenAiEmbeddingClientTest` and `EmbeddingFailureTest`: a local server
-5. `ChatPanelTest`, `AppTest`, `DetailAppTest` and `McpClientTest`: the lifecycle across the SCR thread and the EDT
+5. `ChatPanelTest`, `ModelSelectorTest`, `AppTest`, `DetailAppTest` and `McpClientTest`: the lifecycle across the SCR thread and the EDT
 6. `GreetHealthCheckTest`
 7. `MasterAppTest`
 8. `GreetServiceIT`
