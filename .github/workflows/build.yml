@@ -34,6 +34,14 @@ jobs:
       - name: Test the console log file of run.sh
         run: bash distribution/scripts_test/run_sh_test.sh
 
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Test the line editor of the terminal page (Node test runner, no packages)
+        run: node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
+
   docs:
     # Documentation check: ASD-STE100 style (0 hard violations) and relative links.
     # Runs next to the build job. Run it locally with tools/doccheck/check-docs.sh.
