@@ -57,7 +57,8 @@ public class TerminalPlugin extends AbstractWebConsolePlugin {
     private static final String EXPORT_PATH = "/" + LABEL + "/export";
     private static final String RES_PREFIX = "/" + LABEL + "/res/";
     private static final Set<String> FILES = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
-            "xterm.js", "xterm.css", "addon-search.js", "addon-fit.js", "terminal.js", "terminal.css")));
+            "xterm.js", "xterm.css", "addon-search.js", "addon-fit.js", "terminal-logic.js", "terminal.js",
+            "terminal.css")));
 
     /** Reads a configuration property. */
     interface Config {
@@ -188,6 +189,7 @@ public class TerminalPlugin extends AbstractWebConsolePlugin {
         pw.println("<script src=\"" + base + "xterm.js\"></script>");
         pw.println("<script src=\"" + base + "addon-search.js\"></script>");
         pw.println("<script src=\"" + base + "addon-fit.js\"></script>");
+        pw.println("<script src=\"" + base + "terminal-logic.js\"></script>");
         pw.println("<script src=\"" + base + "terminal.js\"></script>");
     }
 

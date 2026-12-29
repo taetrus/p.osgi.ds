@@ -478,7 +478,23 @@ CI runs these two commands in this sequence:
 1. `./mvnw --batch-mode --no-transfer-progress clean verify`
 2. `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`
 
-### C.7 Read the results
+### C.7 Do the tests of the Terminal page script
+
+The line editor of the Terminal page is JavaScript. Its tests are not a part of the Maven build. They are not in tier 1 or
+tier 2. They need Node and no packages. CI uses Node 22.
+
+1. Enter this command:
+
+   ```bash
+   node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
+   ```
+
+2. Make sure that the exit code is 0 and that the result shows `fail 0`.
+
+CI does the same command in the `build` job. For the contents of the tests, refer to
+[webconsole-terminal.md](webconsole-terminal.md#tests-of-the-line-editor).
+
+### C.8 Read the results
 
 The console shows one line for each class and one line for each tier:
 
@@ -513,7 +529,7 @@ Three tests in `GreetHealthCheckTest` cause the error `Greet Service Health Chec
 on purpose. The file `com.kk.pde.ds.imp/src_test/logback-test.xml` stops this error in the
 log. The file is in `src_test/`, thus it is not in the bundle jar.
 
-### C.8 Fault isolation
+### C.9 Fault isolation
 
 | Symptom | Cause | Correction |
 |---------|-------|------------|
@@ -573,7 +589,7 @@ The project contains thirty-five tier 1 classes and four tier 2 classes. The tot
 | `com.kk.pde.ds.webconsole.terminal` | `TokenTest` | 1 | 4 | The random request token and its check. |
 | `com.kk.pde.ds.webconsole.terminal` | `ShellTest` | 1 | 12 | The Gogo worker with a mock `CommandSession`: order of commands, echo, the filter on the echo, errors, a result that ends with a line break. |
 | `com.kk.pde.ds.webconsole.terminal` | `ActivatorTest` | 1 | 2 | The warning when the bundle starts after the Gogo runtime. |
-| `com.kk.pde.ds.webconsole.terminal` | `TerminalPluginTest` | 1 | 24 | The HTTP contract with a mock request and response: the status codes of `exec`, the stream, the export and the static files. `InOrder` shows that the export sets the charset before `getWriter()`. A control character gives 400, and a tab gives 202. A page with no processor is read-only. |
+| `com.kk.pde.ds.webconsole.terminal` | `TerminalPluginTest` | 1 | 25 | The HTTP contract with a mock request and response: the status codes of `exec`, the stream, the export and the static files. `InOrder` shows that the export sets the charset before `getWriter()`. A control character gives 400, and a tab gives 202. A page with no processor is read-only. |
 | `com.kk.pde.ds.webconsole.terminal` | `NoGogoTest` | 1 | 1 | An optional import in practice: a child-first class loader refuses the Gogo package, and the plugin still loads, activates, renders the page and answers 503. The page is read-only. |
 | `com.kk.pde.ds.webconsole.terminal` | `ShellIT` | 2 | 5 | A real Gogo command in a running framework. The result arrives in the hub. A command that closes the shell or unbinds the processor is not interrupted. A command that blocks after the close is interrupted after the limit. A close from outside ends a waiting close at once. |
 | `com.kk.pde.ds.webconsole.terminal` | `TerminalPluginIT` | 2 | 2 | The plugin registers as a servlet service. A `System.out.println` of a different bundle arrives in the hub. The bundle must start before Gogo. |
