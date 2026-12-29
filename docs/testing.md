@@ -584,6 +584,7 @@ The project contains thirty-nine tier 1 classes and four tier 2 classes. The tot
 | `com.kk.pde.ds.chatbot` | `MarkdownStylerTest` | 1 | 3 | Swing text attributes with no screen: the parse returns plain segments. A regression test for an image that showed `[null]`. |
 | `com.kk.pde.ds.mcp.server` | `HttpFetchToolTest` | 1 | 6 | A test server on a loopback `ServerSocket`. A regression test for a security change: the tool must not follow a redirect. An HTTP 404 is a result, but no answer is a failure. |
 | `com.kk.pde.ds.chatbot` | `ChatConfigTest` | 1 | 8 | Settings with several sources (file, `-D`, environment, default). The difference between the saved value and the effective value. A regression test for a real bug: the Settings dialog saved a key from the environment. `@TempDir`, and how to restore system properties after a test. |
+| `com.kk.pde.ds.chatbot` | `ModelFetcherTest` | 1 | 5 | The text of a window without a window: the result has the text, and the window only shows it. A local server that gives one answer. A regression test: a refused key, no connection and an empty list had the same text. |
 | `com.kk.pde.ds.spike.master` | `CatalogServiceImplTest` | 1 | 10 | The state of a DS component. The test calls the `@Activate` method directly from `@BeforeEach`. |
 | `com.kk.pde.ds.imp` | `GreetHealthCheckTest` | 1 | 6 | **Mockito, part 1.** Why a test needs a test double. A hand-written double and `mock()`. `doThrow(...).when(mock).greet()` for a `void` method. `verify`, `times(1)` and `verifyNoMoreInteractions`. `@ExtendWith(MockitoExtension.class)`, `@Mock`, and `@InjectMocks` into a private `@Reference` field. |
 | `com.kk.pde.ds.spike.master` | `MasterAppTest` | 1 | 7 | **Mockito, part 2.** `when(...).thenReturn(...)`, `ArgumentCaptor`, `InOrder`, `spy()` and its two problems. Swing code without a screen, with `SwingUtilities.invokeAndWait`. |
@@ -609,7 +610,7 @@ The project contains thirty-nine tier 1 classes and four tier 2 classes. The tot
 contains only an API and registers no service, so a framework start can show nothing. `openrouter`
 contains plain classes and registers no service. The `mcp.server`
 tools, the agent loop and the RAG stages are plain classes with a test seam, a fake or a local server. The
-`chatbot` component needs the LLM bundle and a screen, and `ChatConfigTest` already tests its logic.
+`chatbot` component needs the LLM bundle and a screen, and `ChatConfigTest` and `ModelFetcherTest` already test its logic.
 The `app` and `spike.detail` components open windows, and their tests replace the windows or run with no frames.
 
 Read the classes in this sequence:
@@ -617,7 +618,7 @@ Read the classes in this sequence:
 1. `GreetTest`
 2. `JsonTest`, `DockLayoutTest`, `SpikeValueObjectsTest`, `CatalogServiceImplTest`, `ChatConfigTest`, `CalculatorToolTest`, `HttpFetchToolTest` and `MarkdownStylerTest`
 3. `McpToolRegistryTest` and `McpServletTest`: a test seam in production code
-4. `DocumentIngestionServiceImplTest`, `IngestDocumentsToolTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes. Then `ModelEndpointTest`, `OpenRouterAgentTest`, `OpenAiEmbeddingClientTest` and `EmbeddingFailureTest`: a local server
+4. `DocumentIngestionServiceImplTest`, `IngestDocumentsToolTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes. Then `ModelFetcherTest`, `ModelEndpointTest`, `OpenRouterAgentTest`, `OpenAiEmbeddingClientTest` and `EmbeddingFailureTest`: a local server
 5. `AppTest`, `DetailAppTest` and `McpClientTest`: the lifecycle across the SCR thread and the EDT
 6. `GreetHealthCheckTest`
 7. `MasterAppTest`
