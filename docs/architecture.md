@@ -70,6 +70,7 @@ flowchart TB
   end
   subgraph llm["com.kk.pde.ds.mcp.llm"]
     AG["OpenRouterAgent<br/>provides OpenRouterAgent"]
+    CONV["Conversation, TurnResult<br/>(plain classes)"]
     LCS["LlmChatServlet<br/>provides Servlet /llm/chat"]
   end
   subgraph cb["com.kk.pde.ds.chatbot"]
@@ -87,6 +88,8 @@ flowchart TB
   AG -->|IMcpToolRegistry| REG
   LCS -->|OpenRouterAgent| AG
   CS -->|OpenRouterAgent| AG
+  AG -.->|"makes"| CONV
+  CS -.->|"Java call"| CONV
   AG -.->|"Java call"| ME
   T2 -.->|"Java call, through the RAG pipeline"| ME
   CS -.->|"Java call"| ME
@@ -97,9 +100,10 @@ flowchart TB
 - `McpToolRegistry` has one reference with cardinality `0..n` and policy `dynamic`. SCR calls `addTool()` and `removeTool()` when an `IMcpTool` service comes or goes. The registry collects 9 tools: 7 from `mcp.server` and 2 from `rag`. Its callers get descriptions of the tools and tool results, but no tool object.
 - `GreetTool` is the only `mcp.server` tool with a reference. It needs `IGreet`, so `mcp.server` imports `com.kk.pde.ds.api`.
 - `McpServlet` speaks JSON-RPC 2.0 at `/mcp`. It handles `initialize`, `notifications/initialized`, `tools/list` and `tools/call`.
-- `OpenRouterAgent` runs the agent loop for a maximum of 10 turns. It calls each tool by name through the registry, in the same JVM. It does not use `/mcp`.
+- `OpenRouterAgent` makes conversations and runs the steps of each turn, with a maximum of 10 steps. A step is one request to the model endpoint. The agent calls each tool by name through the registry, in the same JVM. It does not use `/mcp`.
 - `ModelEndpoint` (in `openrouter`) sends the chat requests of the agent, the model list requests of `chatbot` and the embedding requests of `rag`. They go to OpenRouter or a local server. It owns the settings, the HTTP exchange and the failures. It is a plain class and not a DS service: production and tests use the same class with different base URLs.
-- `LlmChatServlet` (`/llm/chat`) calls `OpenRouterAgent.chat()` with a new history for each request. `ChatService` keeps a history list and calls `OpenRouterAgent.chatWithHistory()`.
+- `Conversation` (in `mcp.llm`) owns its messages and runs one turn at a time. It is a plain class and not a DS service. A turn gives a `TurnResult`: an answer with its sources, or a failure with its cause. After a failure, the conversation has the same messages as before the turn.
+- `LlmChatServlet` (`/llm/chat`) calls `OpenRouterAgent.chat()`, which runs a new conversation of one turn for each request. `ChatService` has the one conversation of the chat window.
 - `McpClient` has no DS reference, and its manifest imports no project package. It speaks only HTTP. It waits 3 seconds after activation, then sends these requests to `http://localhost:8080/mcp`:
   1. `initialize`
   2. `notifications/initialized`
@@ -200,7 +204,7 @@ flowchart LR
 | `com.kk.pde.ds.mcp.server` | Main | `McpToolRegistry`, `McpServlet`, 7 tools | `IMcpToolRegistry`, `Servlet` at `/mcp`, 7 × `IMcpTool` | `IMcpTool` (0..n dynamic), `IMcpToolRegistry`, `IGreet` (`GreetTool`) |
 | `com.kk.pde.ds.mcp.client` | Main | `McpClient` | none | none (HTTP only) |
 | `com.kk.pde.ds.openrouter` | Main | none | exports `ModelEndpoint`, `ModelEndpointException`, `SavedSettings` | none |
-| `com.kk.pde.ds.mcp.llm` | Main | `OpenRouterAgent`, `LlmChatServlet` | `OpenRouterAgent`, `Servlet` at `/llm/chat` | `IMcpToolRegistry`, `OpenRouterAgent` |
+| `com.kk.pde.ds.mcp.llm` | Main | `OpenRouterAgent`, `LlmChatServlet` | `OpenRouterAgent`, `Servlet` at `/llm/chat`, exports `Conversation`, `TurnResult` | `IMcpToolRegistry`, `OpenRouterAgent` |
 | `com.kk.pde.ds.chatbot` | Main | `ChatService` | `ChatService` | `OpenRouterAgent` |
 | `com.kk.pde.ds.rag` | Main | 8 components (see the RAG diagram) | 6 pipeline services, 2 × `IMcpTool` | internal services only |
 | `com.kk.pde.ds.ecf.api` | ECF pair | none | exports `IRemoteGreet` | none |
@@ -234,7 +238,7 @@ When you add or change a component, do these steps:
 
 - **Contract and runtime are separate.** `mcp.api` holds the contracts and the `Json` helper. `McpToolRegistry` collects tools through a `0..n` dynamic reference. A new bundle that registers an `IMcpTool` service appears in `tools/list` with no change to `mcp.server`.
 - **The LLM agent does not use HTTP to call tools.** `OpenRouterAgent` references `IMcpToolRegistry` and calls each tool through it in the same JVM. The `/mcp` servlet is for external MCP clients.
-- **Two entry points use one agent.** `LlmChatServlet` has no history. `ChatService` keeps a multi-turn history. Both use the one `OpenRouterAgent` component.
+- **Two entry points use one agent.** `LlmChatServlet` runs a conversation of one turn for each request. `ChatService` has one conversation with many turns. Both get their conversations from the one `OpenRouterAgent` component. The rules for the messages are thus only in `Conversation`, and the chat bundle knows no message format.
 - **Three paths use one registry.** `McpServlet`, `LlmChatServlet` and `ChatService` all reach `IMcpTool.execute()` through `McpToolRegistry.callTool()`. Thus the lookup, the exception handling and the log lines of a tool call are in one place. A new tool service is available on all three paths at the same time.
 - **The rules of the model endpoint have one home.** `ModelEndpoint` finds the API key, the model and the base URL. It gives each failure a reason. The chat window, its model list, `/llm/chat` and the embeddings thus use the same sequence of sources.
 - **`mcp.client` has no compile-time link to the server.** It imports no `mcp.api` or `mcp.server` package. Thus it tests the public protocol over HTTP, as an external MCP client does.

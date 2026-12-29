@@ -137,7 +137,7 @@ node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
 - Expected log noise: a Mockito "self-attaching" warning, and one `The digest algorithms (sha-1) ...`
   warning for each target bundle. `McpToolRegistryTest` and `IngestDocumentsToolTest` also write 5 stack traces on purpose.
   Trust the `Tests run:` totals.
-- Bundles whose components open windows (`app`, `spike.master`, `spike.detail`) run their tests with
+- Bundles with Swing components (`app`, `chatbot`, `spike.master`, `spike.detail`) run their tests with
   `-Djava.awt.headless=true`.
 - Test libraries (JUnit, Mockito, ByteBuddy) are test-scope dependencies in the pom. They are not
   target-platform entries. They must never be in `distribution/target/products/**` or in a bundle jar.
@@ -181,8 +181,8 @@ com.kk.pde.ds.mcp.api  → MCP tool contract (IMcpTool, ToolResult, IMcpToolRegi
 com.kk.pde.ds.mcp.server → MCP server (HTTP servlet + tool registry + 7 built-in tools)
 com.kk.pde.ds.mcp.client → MCP client (one-shot daemon thread, stops with the bundle: calls echo, greet, system_info via HTTP/JSON-RPC)
 com.kk.pde.ds.openrouter → Model endpoint module (plain classes): settings, HTTP exchange, failures, default chat model
-com.kk.pde.ds.mcp.llm  → OpenRouter LLM bridge (agent loop with tool calls)
-com.kk.pde.ds.chatbot  → Swing chatbot UI (model selection, chat history, LLM integration)
+com.kk.pde.ds.mcp.llm  → OpenRouter LLM bridge (conversations, turns with tool calls)
+com.kk.pde.ds.chatbot  → Swing chatbot UI (model selection, one conversation, Markdown)
 com.kk.pde.ds.rag      → Document Q&A (RAG): parse/chunk/embed/store + 2 tools
 com.kk.pde.ds.ecf.api      → IRemoteGreet contract (ECF remote service interface)
 com.kk.pde.ds.ecf.host     → RemoteGreetImpl exported as a remote service (ECF RSA)

@@ -1,7 +1,5 @@
 package com.kk.pde.ds.chatbot;
 
-import java.util.Collections;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.osgi.service.component.annotations.Activate;
@@ -10,12 +8,12 @@ import org.osgi.service.component.annotations.Reference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.kk.pde.ds.mcp.api.Json;
+import com.kk.pde.ds.mcp.llm.Conversation;
 import com.kk.pde.ds.mcp.llm.OpenRouterAgent;
+import com.kk.pde.ds.mcp.llm.TurnResult;
 
 /**
- * DS component that manages chat conversations with an LLM.
- * Maintains message history and delegates to OpenRouterAgent for completions.
+ * DS component of the chat window. It has the one {@link Conversation} of the window and its settings.
  * Settings are loaded from and persisted to {@code settings/chatbot.properties}
  * via {@link ChatConfig}.
  *
@@ -27,12 +25,13 @@ public class ChatService {
 	private static final Logger LOG = LoggerFactory.getLogger(ChatService.class);
 
 	private OpenRouterAgent agent;
-	private final List<String> history = Collections.synchronizedList(new ArrayList<String>());
+	private Conversation conversation;
 	private ChatConfig config;
 
 	@Activate
 	public void activate() {
 		config = new ChatConfig();
+		conversation = agent.newConversation();
 		LOG.info("ChatService activated (config loaded)");
 	}
 
@@ -48,35 +47,26 @@ public class ChatService {
 	}
 
 	/**
-	 * Send a user message and get the LLM's response.
-	 * The message and response are added to conversation history.
+	 * Run one turn of the conversation, and wait for its result. Do not call it on the event dispatch thread.
 	 *
-	 * @param userMessage the user's text input
-	 * @return the LLM's response text
+	 * @param userMessage the text of the user, not empty
+	 * @return the answer of the model, or a failure. After a failure, the message is not in the conversation
 	 */
-	public String send(String userMessage) {
-		if (userMessage == null || userMessage.trim().isEmpty()) {
-			return "(empty message)";
-		}
-
-		history.add("{\"role\":\"user\",\"content\":\""
-			+ Json.escape(userMessage) + "\"}");
-
-		LOG.info("Sending chat message (history size={}): {}",
-			history.size(), userMessage);
+	public TurnResult send(String userMessage) {
+		LOG.info("Sending chat message: {}", userMessage);
 
 		// Give the endpoint with each call. /llm/chat uses the same agent, but it reads the settings
 		// file, so a model that the user only picked in the window does not change its requests.
-		String response = agent.chatWithHistory(history, getModel(), config.getEndpoint());
+		TurnResult result = conversation.send(userMessage, getModel(), config.getEndpoint());
 
-		LOG.info("Chat response: {}", response);
-		return response;
+		LOG.info("Chat {}: {}", result.isFailure() ? "failure" : "answer", result.getText());
+		return result;
 	}
 
-	/** Clear all conversation history. */
-	public void clearHistory() {
-		history.clear();
-		LOG.info("Chat history cleared");
+	/** Remove all messages of the conversation. Not possible during a turn. */
+	public void clearConversation() {
+		conversation.clear();
+		LOG.info("Conversation cleared");
 	}
 
 	/** Set the model ID and persist to config. */

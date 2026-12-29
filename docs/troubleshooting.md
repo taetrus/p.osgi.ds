@@ -275,7 +275,7 @@ See [webconsole-terminal.md](webconsole-terminal.md).
 
 ### `No endpoints found for <model>`
 
-**Symptom:** the chatbot or `/llm/chat` shows `Error: the model endpoint gave HTTP ...: No endpoints found for <model>.`
+**Symptom:** the chatbot or `/llm/chat` shows `the model endpoint gave HTTP ...: No endpoints found for <model>.`
 
 **Cause:** OpenRouter does not supply that model now. The earlier defaults `google/gemini-flash-1.5` and `minimax/minimax-m3.1-flash:free` are gone. For the default model of today, see [llm-and-chatbot.md](llm-and-chatbot.md#the-default-model).
 
@@ -289,13 +289,13 @@ The chatbot and `/llm/chat` read the model in this order: `settings/chatbot.prop
 
 ### `Provider returned error`
 
-**Symptom:** the chatbot or `/llm/chat` shows `Error: the model endpoint gave HTTP ...: Provider returned error (...)`.
+**Symptom:** the chatbot or `/llm/chat` shows `the model endpoint gave HTTP ...: Provider returned error (...)`.
 
 **Cause:** the provider of the model refused the request. The text in parentheses comes from the provider. Example: `<model> is temporarily rate-limited upstream`. All users of a free model share one limit.
 
 **Fix:** wait one minute and send the request again. On 2026-12-16, the same request passed one minute after three such errors. If the error continues, select a different model (see [`No endpoints found for <model>`](#no-endpoints-found-for-model)).
 
-For other `Error: the model endpoint gave HTTP ...` messages, examine the API key, the model name and your OpenRouter credit balance. For all texts and their causes, see [llm-and-chatbot.md](llm-and-chatbot.md#requests-to-the-model-endpoint).
+For other `the model endpoint gave HTTP ...` messages, examine the API key, the model name and your OpenRouter credit balance. For all texts and their causes, see [llm-and-chatbot.md](llm-and-chatbot.md#requests-to-the-model-endpoint).
 
 ## Problems in other documents
 
