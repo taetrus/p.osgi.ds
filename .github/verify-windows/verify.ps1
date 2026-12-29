@@ -7,7 +7,7 @@ $ok = 'BUILD SUCCESS'
 switch ($Phase) {
     'ps-build' {
         Invoke-Doc -Id 'V01-ps51-clean-verify' -Literal '.\mvnw.cmd clean verify' -Shell powershell -Expect $ok -TimeoutSec 3600 -Note 'README.md, build.md: .\mvnw.cmd in PowerShell' | Out-Null
-        Invoke-Doc -Id 'V02-ps51-fatjar' -Literal '.\mvnw.cmd -f fatjar clean package' -Shell powershell -Expect $ok -TimeoutSec 1800 -Note 'fat-jar.md: mvnw.cmd -f fatjar clean package' | Out-Null
+        Invoke-Doc -Id 'V02-ps51-fatjar' -Literal '.\mvnw.cmd -f fatjar clean package' -Shell powershell -Expect "(?s)Running com.kk.pde.ds.fatjar.MainTest.*$ok" -TimeoutSec 1800 -Note 'fat-jar.md: mvnw.cmd -f fatjar clean package, with the tests of the launcher' | Out-Null
         Invoke-Doc -Id 'V03-pwsh-skiptests' -Literal '.\mvnw.cmd clean package -DskipTests' -Shell pwsh -Expect $ok -TimeoutSec 1800 -Note 'build.md: quick build in pwsh' | Out-Null
         Invoke-Doc -Id 'V04-cmd-readme-build' -File 'README.md' -Anchor 'mvnw.cmd clean verify' -Shell cmd -Expect $ok -TimeoutSec 3600 | Out-Null
     }
