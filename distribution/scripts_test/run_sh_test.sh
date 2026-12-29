@@ -150,40 +150,93 @@ start
 exec 9>&-
 check keeps_open_file '[ -f "$LOGS/console-20200101-000000.log" ] && [ ! -e "$LOGS/console-20200102-000000.log" ]'
 
-# The ECF and spike products need Java 17. FAKE_SPEC is the version that the fake java shows.
-new_case java17
-for n in ecf-host ecf-consumer spike-master spike-detail; do cp "$SCRIPTS/run-$n.sh" "$PRODUCT"; done
-cat > "$BOX/bin/java" <<'JAVA'
+# The scripts of the ECF and spike products. FAKE_SPEC is the version that the fake java shows.
+JAR='plugins/org.eclipse.osgi_1.jar'
+TREE='macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse'
+
+# A sandbox with a fake java that shows its version, its working directory and its arguments.
+# The scripts are in a product folder (with spaces and a caret in its name) and in a source tree.
+new_product_case() {
+    new_case "$1"
+    mv "$PRODUCT" "$BOX/my ^ product"
+    PRODUCT="$BOX/my ^ product"
+    SOURCE="$BOX/my ^ source/distribution"
+    mkdir -p "$SOURCE/scripts"
+    cp "$SCRIPTS"/*.sh "$PRODUCT"
+    cp "$SCRIPTS"/*.sh "$SOURCE/scripts"
+    cat > "$BOX/bin/java" <<'JAVA'
 #!/bin/bash
 if [ "$1" = "-XshowSettings:properties" ]; then
     [ -n "$FAKE_SPEC" ] && printf 'Property settings:\n    java.specification.version = %s\n    java.vm.specification.version = 99\n' "$FAKE_SPEC" >&2
     exit 0
 fi
+echo "DIR[$PWD]"
 for a in "$@"; do echo "ARG[$a]"; done
 exit 7
 JAVA
-for n in ecf-host ecf-consumer spike-master spike-detail; do
-    for v in 1.8 9 11 16 17 21 100 ''; do
-        FAKE_SPEC="$v" PATH="$BOX/bin:$PATH" bash "$PRODUCT/run-$n.sh" "-Da=b c" > "$BOX/out" 2> "$BOX/err" < /dev/null
-        CODE=$?
-        case "$v" in
-            1.8|9|11|16) check "${n}_java_$v" '[ $CODE = 1 ] && grep -qxF "ERROR: This product needs Java 17 or newer. The java on your PATH is Java $v." "$BOX/out" && ! grep -q "^ARG" "$BOX/out"' ;;
-            *) check "${n}_java_${v:-unknown}" '[ $CODE = 7 ] && grep -qxF "ARG[-Da=b c]" "$BOX/out" && grep -qx "ARG\[-jar\]" "$BOX/out" && ! grep -q ERROR "$BOX/out"' ;;
-        esac
-    done
-done
+}
+
+# Runs the script $2 on Java $1. Sets CODE, and the files $BOX/out and $BOX/err.
+start_on() {
+    local spec="$1" script="$2"; shift 2
+    FAKE_SPEC="$spec" PATH="$BOX/bin:$PATH" bash "$script" "$@" > "$BOX/out" 2> "$BOX/err" < /dev/null
+    CODE=$?
+}
+
+# The full output of a start: the label $1, the product folder $2 and the arguments of the caller.
+started() {
+    local label="$1" dir="$2"; shift 2
+    printf '%s\n' "Starting $label: $dir/$JAR" "DIR[$dir]"
+    printf 'ARG[%s]\n' "$@" -jar "$dir/$JAR" -configuration configuration -console -consoleLog
+}
+
+# Each script starts its own product with its own label, and has its own minimum Java version.
+new_product_case named_scripts
+while IFS='|' read -r n uid label java too_old; do
+    BUILT="$SOURCE/target/products/$uid/$TREE"
+    mkdir -p "$BUILT/plugins"; : > "$BUILT/$JAR"
+    start_on "$java" "$PRODUCT/run-$n.sh" "-Da=b c"
+    check "${n}_product_folder" '[ $CODE = 7 ] && [ "$(cat "$BOX/out")" = "$(started "$label" "$PRODUCT" "-Da=b c")" ] && [ ! -s "$BOX/err" ]'
+    start_on "$java" "$SOURCE/scripts/run-$n.sh" "-Da=b c"
+    check "${n}_source_tree" '[ $CODE = 7 ] && [ "$(cat "$BOX/out")" = "$(started "$label" "$BUILT" "-Da=b c")" ] && [ ! -s "$BOX/err" ]'
+    start_on "$too_old" "$PRODUCT/run-$n.sh"
+    check "${n}_java_$too_old" '[ $CODE = 1 ] && [ "$(cat "$BOX/out")" = "ERROR: This product needs Java $java or newer. The java on your PATH is Java $too_old." ]'
+done <<'END'
+ecf-host|com.kk.pde.ds.ecf.host.product|ECF HOST|17|16
+ecf-consumer|com.kk.pde.ds.ecf.consumer.product|ECF CONSUMER|17|16
+spike-master|com.kk.pde.ds.spike.master.product|spike MASTER (App-1)|17|16
+spike-detail|com.kk.pde.ds.spike.detail.product|spike DETAIL (App-2)|17|16
+END
+
+# Each argument reaches Java unchanged. This is also so with a sh that is not bash.
+new_product_case product_arguments
+ARGS=("-Da=b c" '-Dq="x  y"' '-Dc=x^y' '-Ds=*' '-Dd=$HOME\' "-Di='" '-De=' '')
+start_on 21 "$PRODUCT/run-ecf-host.sh" "${ARGS[@]}"
+check product_arguments '[ $CODE = 7 ] && [ "$(cat "$BOX/out")" = "$(started "ECF HOST" "$PRODUCT" "${ARGS[@]}")" ]'
+if command -v dash > /dev/null; then
+    FAKE_SPEC=21 PATH="$BOX/bin:$PATH" dash "$PRODUCT/run-ecf-host.sh" "${ARGS[@]}" > "$BOX/out" 2> "$BOX/err" < /dev/null
+    CODE=$?
+    check product_other_shell '[ $CODE = 7 ] && [ "$(cat "$BOX/out")" = "$(started "ECF HOST" "$PRODUCT" "${ARGS[@]}")" ] && [ ! -s "$BOX/err" ]'
+fi
+
+# Without the framework, the script tells the folder and the build command.
+new_product_case no_framework
+rm "$PRODUCT/$JAR"
+HINT="Hint: run './mvnw clean verify' from the project root first."
+start_on 21 "$PRODUCT/run-ecf-host.sh"
+check no_framework_product_folder '[ $CODE = 1 ] && [ "$(cat "$BOX/out")" = "ERROR: Could not find org.eclipse.osgi jar in: $PRODUCT/plugins/
+$HINT" ]'
+start_on 21 "$SOURCE/scripts/run-ecf-host.sh"
+check no_framework_source_tree '[ $CODE = 1 ] && [ "$(cat "$BOX/out")" = "ERROR: Could not find org.eclipse.osgi jar in: $SOURCE/target/products/com.kk.pde.ds.ecf.host.product/$TREE/plugins/
+$HINT" ]'
 
 # The products are for macOS and Windows. A false uname shows a different system.
 # Each shell script must stop before it starts Java, in a product folder and in the source tree.
-new_case other_system
-mkdir -p "$BOX/distribution/scripts"
+new_product_case other_system
 printf '#!/bin/bash\necho Linux\n' > "$BOX/bin/uname"; chmod +x "$BOX/bin/uname"
 for n in run run-ecf-host run-ecf-consumer run-spike-master run-spike-detail; do
-    cp "$SCRIPTS/$n.sh" "$PRODUCT"
-    cp "$SCRIPTS/$n.sh" "$BOX/distribution/scripts"
-    for place in "$PRODUCT" "$BOX/distribution/scripts"; do
-        PATH="$BOX/bin:$PATH" bash "$place/$n.sh" > "$BOX/out" 2> "$BOX/err" < /dev/null
-        CODE=$?
+    for place in "$PRODUCT" "$SOURCE/scripts"; do
+        start_on 21 "$place/$n.sh"
         check "other_system_${n}_${place##*/}" '[ $CODE = 1 ] && [ "$(cat "$BOX/out")" = "ERROR: Unsupported OS (Linux). This script runs on macOS only. On Windows, use $n.bat instead." ]'
     done
 done
