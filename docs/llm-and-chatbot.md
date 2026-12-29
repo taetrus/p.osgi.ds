@@ -491,14 +491,15 @@ key is incorrect. If it does not refuse it, the connection test shows `Connected
 message then fails.
 
 - Type in the **Model** field to filter the list. The filter finds the text in any part
-  of the model ID. Case is not important.
+  of the model ID. Case is not important. The text is only a filter: when the field loses the focus, or when a
+  message goes out, the field shows the model in use again.
 - Select a model in the list to use it in this run only. It is the [session model](#session-model-and-saved-model).
-- Click **Set Default** to save the model that the field shows. It goes into `settings/chatbot.properties`, and the
+- Click **Set Default** to save the model in use. It goes into `settings/chatbot.properties`, and the
   other settings in the file stay.
 - Click **Refresh Models** to get the list again.
 
 **Note:** The **Model** field applies only a model that is in the list from `ModelFetcher`. To use a
-model that is not in the list, save it: use the **Settings** dialog or **Set Default**.
+model that is not in the list, save it in the **Settings** dialog.
 
 ### Send a message
 

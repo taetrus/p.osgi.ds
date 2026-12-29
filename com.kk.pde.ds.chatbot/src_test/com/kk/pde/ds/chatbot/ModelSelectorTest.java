@@ -2,9 +2,15 @@ package com.kk.pde.ds.chatbot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.awt.Component;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
+import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import javax.swing.SwingUtilities;
@@ -63,6 +69,27 @@ class ModelSelectorTest {
 		SwingUtilities.invokeAndWait(() -> selector.setSelectedItem(model));
 	}
 
+	/** Type this text into the field. With no window, no component has the focus, so the test calls the listeners. */
+	private void type(String text) throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			JTextComponent field = (JTextComponent) selector.getEditor().getEditorComponent();
+			field.setText(text);
+			for (KeyListener listener : field.getKeyListeners()) {
+				listener.keyReleased(new KeyEvent(field, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_Z, 'z'));
+			}
+		});
+	}
+
+	/** @param temporary true if a different window gets the focus, and the field gets it back later */
+	private void loseTheFocus(boolean temporary) throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			Component field = selector.getEditor().getEditorComponent();
+			for (FocusListener listener : field.getFocusListeners()) {
+				listener.focusLost(new FocusEvent(field, FocusEvent.FOCUS_LOST, temporary));
+			}
+		});
+	}
+
 	@Test
 	void anItemThatTheUserSelectsIsTheSessionModel() throws Exception {
 		assertEquals("vendor/a", shownText());
@@ -111,6 +138,32 @@ class ModelSelectorTest {
 
 		assertEquals("vendor/b", config.getModel());
 		assertEquals("vendor/b", shownText());
+	}
+
+	/** Before the change, the text stayed in the field, but the next turn used a different model. */
+	@Test
+	void aTypedTextIsOnlyAFilterAndGoesAwayWithTheFocus() throws Exception {
+		setModels("vendor/a", "vendor/b");
+		type("zzz");
+		assertEquals("zzz", shownText());
+		assertEquals(Collections.emptyList(), items(), "the filter finds nothing");
+
+		loseTheFocus(false);
+
+		assertEquals("vendor/a", config.getModel());
+		assertEquals("vendor/a", shownText());
+		assertEquals(Arrays.asList("vendor/a", "vendor/b"), items());
+	}
+
+	/** For example, the user gets the name of the model from the browser. */
+	@Test
+	void theFilterStaysWhileTheUserIsInADifferentWindow() throws Exception {
+		setModels("vendor/a", "vendor/b");
+		type("zzz");
+
+		loseTheFocus(true);
+
+		assertEquals("zzz", shownText());
 	}
 
 	@Test

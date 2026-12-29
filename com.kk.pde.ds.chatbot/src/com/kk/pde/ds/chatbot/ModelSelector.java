@@ -3,6 +3,8 @@ package com.kk.pde.ds.chatbot;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
@@ -15,7 +17,8 @@ import javax.swing.JTextField;
 
 /**
  * The list of models in the window, with a field to filter it. A model that the user selects becomes the
- * session model of {@link ChatConfig}. Use this class on the event dispatch thread only.
+ * session model of {@link ChatConfig}. A typed text is only a filter: when the field loses the focus, it shows
+ * the model in use again. Use this class on the event dispatch thread only.
  */
 final class ModelSelector extends JComboBox<String> {
 
@@ -70,7 +73,7 @@ final class ModelSelector extends JComboBox<String> {
 		}
 	}
 
-	/** Show the model that the next turn uses. Call this after a change of the settings. */
+	/** Show the model that the next turn uses, and no filter. Call this after a change of the settings. */
 	void showModelInUse() {
 		String model = config.getModel();
 		changingItems = true;
@@ -93,6 +96,14 @@ final class ModelSelector extends JComboBox<String> {
 	 */
 	private void setupAutocomplete() {
 		final JTextField editorField = (JTextField) getEditor().getEditorComponent();
+		editorField.addFocusListener(new FocusAdapter() {
+			@Override
+			public void focusLost(FocusEvent e) {
+				if (!e.isTemporary()) { // temporary: the user is in a different window and comes back
+					showModelInUse();
+				}
+			}
+		});
 		editorField.addKeyListener(new KeyAdapter() {
 			@Override
 			public void keyReleased(KeyEvent e) {

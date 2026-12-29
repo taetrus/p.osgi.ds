@@ -77,7 +77,7 @@ public class ChatFrame extends JFrame {
 		setDefaultButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				saveSelectedAsDefault();
+				saveModelInUse();
 			}
 		});
 		topBar.add(setDefaultButton);
@@ -137,18 +137,16 @@ public class ChatFrame extends JFrame {
 		super.dispose();
 	}
 
-	/** Save the currently selected model as the default in config. */
-	private void saveSelectedAsDefault() {
-		String selected = (String) modelSelector.getSelectedItem();
-		if (selected != null && !selected.trim().isEmpty()) {
-			try {
-				chatService.getConfig().saveModel(selected);
-				chatPanel.addSystemMessage("Default model set to: " + selected.trim());
-			} catch (IOException e) {
-				chatPanel.addSystemMessage(e.getMessage());
-			}
-			modelSelector.showModelInUse();
+	/** Make the model in use the saved model. It is the session model, if the user selected one. */
+	private void saveModelInUse() {
+		String model = chatService.getConfig().getModel();
+		try {
+			chatService.getConfig().saveModel(model);
+			chatPanel.addSystemMessage("Saved model: " + model);
+		} catch (IOException e) {
+			chatPanel.addSystemMessage(e.getMessage());
 		}
+		modelSelector.showModelInUse();
 	}
 
 	/**
@@ -187,6 +185,7 @@ public class ChatFrame extends JFrame {
 	}
 
 	private void sendMessageAsync(final String message) {
+		modelSelector.showModelInUse(); // the turn does not use a text that the user typed into the list
 		chatPanel.addUserMessage(message);
 		inputPanel.setSendEnabled(false);
 		// Disable Clear too: the conversation refuses a clear during a turn.
