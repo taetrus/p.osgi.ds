@@ -505,6 +505,9 @@ These lines in the log are normal:
 - `Mockito is currently self-attaching`. Mockito attaches a Java agent.
 - `The digest algorithms (sha-1) ... have severely compromised security`. Tycho 5 prints
   this warning one time for each target bundle.
+- Five stack traces that two tests cause on purpose. `McpToolRegistryTest` calls a tool that
+  throws an exception (`disk full` and `UnsupportedOperationException`). `IngestDocumentsToolTest`
+  ingests files that the fake parser cannot read (`the file is damaged`).
 
 Three tests in `GreetHealthCheckTest` cause the error `Greet Service Health Check failed`
 on purpose. The file `com.kk.pde.ds.imp/src_test/logback-test.xml` stops this error in the

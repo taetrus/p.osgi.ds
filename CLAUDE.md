@@ -128,7 +128,8 @@ The list of test classes is in `docs/testing.md` (D.1).
   OpenJDK when `JAVA_HOME` is not set. To get the CI JDK, run
   `JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw clean verify`. This JDK difference is why the parent pom pins ByteBuddy.
 - Expected log noise: a Mockito "self-attaching" warning, and one `The digest algorithms (sha-1) ...`
-  warning for each target bundle. Trust the `Tests run:` totals.
+  warning for each target bundle. `McpToolRegistryTest` and `IngestDocumentsToolTest` also write 5 stack traces on purpose.
+  Trust the `Tests run:` totals.
 - Bundles whose components open windows (`app`, `spike.master`, `spike.detail`) run their tests with
   `-Djava.awt.headless=true`.
 - Test libraries (JUnit, Mockito, ByteBuddy) are test-scope dependencies in the pom. They are not
