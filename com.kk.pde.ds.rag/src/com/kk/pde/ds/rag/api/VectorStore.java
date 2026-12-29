@@ -19,6 +19,8 @@ public interface VectorStore {
 	 * {@code embeddings} must be the same length and are paired by index. Adding a
 	 * document's chunks in a single call keeps the store consistent (no half-ingested
 	 * document is ever visible) and avoids the per-element copies a naive store pays.
+	 *
+	 * @throws IllegalArgumentException if a chunk has no vector. The store is then unchanged.
 	 */
 	void addAll(List<Chunk> chunks, List<float[]> embeddings);
 
@@ -27,6 +29,7 @@ public interface VectorStore {
 	 * {@link #search} sees either the old chunks or the new ones, never a missing document.
 	 *
 	 * @param documentKey the {@link Chunk#getDocumentKey()} of the document
+	 * @throws IllegalArgumentException if a chunk has no vector. The old chunks then stay.
 	 */
 	void replaceSource(String documentKey, List<Chunk> chunks, List<float[]> embeddings);
 

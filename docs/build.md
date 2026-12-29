@@ -673,7 +673,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 |--------|-------|
 | Maven modules | 20 in the root pom. The reactor has 21 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
 | Application bundles | 17 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 252 in 39 classes across 11 bundles: 239 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Tests | 270 in 40 classes across 11 bundles: 257 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
 | Tests of the terminal page script | 44 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |

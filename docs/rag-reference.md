@@ -80,7 +80,11 @@ Thus the embeddings endpoint uses the same base URL and API key.
 - Two files with the same relative name in different folders, for example two `README.md`
   files, are two documents. The citation shows only the relative name, for example
   `README.md (chunk 1)`.
+- The ingestion stores a file completely or not at all. If a file fails, the old chunks of that
+  file stay in the store.
 - When the bundle stops, the `-Drag.docs.dir` ingest stops after the current file.
+- When the model endpoint fails, the ingest stops. Refer to
+  [Failures of the model endpoint](#failures-of-the-model-endpoint).
 - The parser has these limits against a hostile or broken file:
 
   | Limit | Value |
@@ -160,6 +164,9 @@ For server runs, set `-Djava.awt.headless=true`. PDFBox and ImageIO use AWT.
    DocumentIngestionService - Auto-ingesting documents from /path/to/your/documents
    DocumentIngestionService - Auto-ingest complete: Ingested N file(s), 0 failed, M chunk(s) added.
    ```
+   If the path does not exist, if each file failed, or if the model endpoint stopped the ingest, the
+   log shows a warning. The warning starts with `Auto-ingest did not complete:` and gives the full
+   result with the names of the files.
 5. In the chatbot, ask a question about your documents. The model calls
    `document_search`. The answer includes citations such as `report.pdf (chunk 3)`.
 6. Make sure that the answer ends with a **References** footer that lists the source
@@ -205,16 +212,58 @@ An `ingest_documents` call fails (`isError: true`) in these cases:
 
 - The `path` argument is missing.
 - The path does not exist.
-- Each file failed.
+- Each file that the ingest tried failed.
 
-If only some files failed, the call is not a failure. The text names each failed file and the
-cause. If the path contains no supported document, the call is also not a failure.
+If the ingest stored some files, the call is not a failure. The text names each failed file and
+the cause. If the path contains no supported document, the call is also not a failure.
 
-A `document_search` call fails if the `query` argument is missing. An empty document store and a
-search with no hits are not failures. The tool result also has the names of the source documents.
-The chat shows them in the [References footer](llm-and-chatbot.md#references-footer).
+A `document_search` call fails in these cases:
+
+- The `query` argument is missing.
+- The embedding request for the query failed. The text gives the cause, for example
+  `Error: the document search failed: the model endpoint gave HTTP 401: ...`.
+
+An empty document store and a search with no hits are not failures. The tool result also has the
+names of the source documents. The chat shows them in the
+[References footer](llm-and-chatbot.md#references-footer).
 
 For the general MCP test procedure, see [mcp-server-testing.md](mcp-server-testing.md).
+
+## Failures of the model endpoint
+
+The embeddings client reports each failed request with its cause:
+
+| Cause | Text of the failure |
+|-------|---------------------|
+| There is no API key. | `no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key` |
+| There is no connection, or the answer is not complete. | `no answer from the model endpoint (...)`, with the Java exception |
+| The status is not 2xx. | `the model endpoint gave HTTP <status>: ...`, with the text of the endpoint (a maximum of 1000 characters), or `with no text` |
+| The status is 2xx, but the body is empty. | `the model endpoint gave HTTP <status> with no text` |
+| The status is 2xx, but the body does not have one vector for each input. | `the model endpoint gave no usable answer: ...` |
+| Java refuses the API key or the address, for example a key with a line break. | `the request is not possible. Examine the API key and openrouter.base.url` |
+
+An ingest stops at the first of these failures, because the next file would fail in the same way.
+The files that are already stored stay in the store. The result names the files that the ingest did
+not process:
+
+```
+Ingested 1 file(s), 1 failed, 2 not processed, 1 chunk(s) added.
++ a.txt -> 1 chunk(s)
+  ! b.txt -> the model endpoint gave HTTP 503: overloaded
+  Stopped: the next file would fail in the same way. These files were not processed:
+  - c.txt
+  - d.txt
+Knowledge base now holds 1 chunk(s).
+```
+
+HTTP 400 and HTTP 413 are different. The endpoint then refuses the text of one file, for example
+because it is too long. Only that file fails, and the ingest continues with the next file.
+
+> **Note:** The client cannot see why the endpoint gives HTTP 400. If the cause is not the text of
+> the file, for example an unknown model, then each file fails and the ingest does not stop.
+
+The client sends a maximum of 16 chunks in one request. After a failed request, it sends no more
+requests for that file.
 
 ## Network access
 
@@ -305,5 +354,13 @@ the RAG bundle. The OCR engine came later, in commit `27e7bfa` on 2026-07-08.
   - `top_k` `50` returned the passages with no error.
   - A bundle stop during a `-Drag.docs.dir` ingest of 3000 files ended the ingest after 469 files.
   - Not tested on the product: the size and pixel limits, the OCR changes (no Tesseract run).
+- **2026-12-29 (issue #87):** the failures of the model endpoint, on the macOS product with Java 21
+  and a mock embeddings server:
+  - `document_search` gave `isError: true` with the cause for HTTP 401, for a closed connection and
+    for a refused connection.
+  - `ingest_documents` stopped at HTTP 503 and named the files that it did not process. It
+    continued after HTTP 413.
+  - A `-Drag.docs.dir` ingest wrote `Auto-ingest did not complete` for HTTP 503 and for a missing key.
+  - Not tested: a real model endpoint, and the product on Windows.
 - **Not verified at runtime:** the current count of 8 DS components. That count comes
   from the `OSGI-INF/*.xml` descriptors in the source, not from a runtime check.

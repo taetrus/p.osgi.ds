@@ -59,7 +59,7 @@ class DocumentIngestionServiceImplTest {
 	}
 
 	@Test
-	void ingestThenSearchFindsTheRightFile() throws IOException {
+	void ingestThenSearchFindsTheRightFile() throws Exception {
 		write(tmp, "cats.txt", "Cats purr and sleep in the sun.");
 		write(tmp, "rockets.md", "Rockets burn fuel to reach orbit.");
 
@@ -86,7 +86,7 @@ class DocumentIngestionServiceImplTest {
 	 * second ingest removed the chunks of the first {@code README.md}.
 	 */
 	@Test
-	void sameFileNameInTwoFoldersKeepsBothDocuments() throws IOException {
+	void sameFileNameInTwoFoldersKeepsBothDocuments() throws Exception {
 		write(tmp.resolve("one"), "README.md", "Penguins live in Antarctica.");
 		write(tmp.resolve("two"), "README.md", "Camels live in the desert.");
 

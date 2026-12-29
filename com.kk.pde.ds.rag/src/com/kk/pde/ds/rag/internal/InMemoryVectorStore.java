@@ -72,18 +72,11 @@ public class InMemoryVectorStore implements VectorStore {
 
 	@Override
 	public void addAll(List<Chunk> chunks, List<float[]> embeddings) {
-		if (chunks == null || embeddings == null) {
-			return;
-		}
-		int n = Math.min(chunks.size(), embeddings.size());
+		requireVectors(chunks, embeddings);
 		lock.writeLock().lock();
 		try {
-			for (int i = 0; i < n; i++) {
-				Chunk chunk = chunks.get(i);
-				float[] vec = embeddings.get(i);
-				if (chunk != null && vec != null && vec.length != 0) {
-					entries.add(new Entry(chunk, vec));
-				}
+			for (int i = 0; i < chunks.size(); i++) {
+				entries.add(new Entry(chunks.get(i), embeddings.get(i)));
 			}
 		} finally {
 			lock.writeLock().unlock();
@@ -95,6 +88,7 @@ public class InMemoryVectorStore implements VectorStore {
 		if (documentKey == null) {
 			return;
 		}
+		requireVectors(chunks, embeddings); // before the old chunks go away
 		// One write lock for the remove and the add, so a search never sees the document missing.
 		lock.writeLock().lock();
 		try {
@@ -166,6 +160,18 @@ public class InMemoryVectorStore implements VectorStore {
 			entries.clear();
 		} finally {
 			lock.writeLock().unlock();
+		}
+	}
+
+	/** Refuse a batch with a missing vector: the document would be stored only in part. */
+	private static void requireVectors(List<Chunk> chunks, List<float[]> embeddings) {
+		if (chunks.size() != embeddings.size()) {
+			throw new IllegalArgumentException(embeddings.size() + " vectors for " + chunks.size() + " chunks");
+		}
+		for (int i = 0; i < embeddings.size(); i++) {
+			if (embeddings.get(i) == null || embeddings.get(i).length == 0) {
+				throw new IllegalArgumentException("no vector for " + chunks.get(i).getLocation());
+			}
 		}
 	}
 
