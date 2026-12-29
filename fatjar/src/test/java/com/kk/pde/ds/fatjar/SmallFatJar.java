@@ -7,7 +7,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -35,21 +34,23 @@ import javax.tools.ToolProvider;
 final class SmallFatJar {
 
     /** The configuration has the form that the build writes to {@code configuration/config.ini}. */
-    private static final String CONFIG_INI = String.join("\n",
-            "eclipse.ignoreApp=true",
-            "felix.fileinstall.dir=configuration/configs",
-            "felix.webconsole.username=admin",
-            "logback.configurationFile=configuration/logback.xml",
-            "osgi.noShutdown=true",
-            "osgi.bundles=" + String.join(",",
-                    "reference\\:file\\:../plugins/a.last_1.0.0.jar@4\\:start",
-                    "reference\\:file\\:../plugins/library_1.0.0.jar@4",
-                    "reference\\:file\\:../plugins/probe_1.0.0.jar@3\\:start",
-                    "reference\\:file\\:../plugins/z.first_1.0.0.jar@1\\:start"),
-            "osgi.bundles.defaultStartLevel=4",
-            "osgi.framework=file\\:plugins/org.eclipse.osgi_3.23.0.jar",
-            "osgi.framework.extensions=",
-            "");
+    private static String configIni(Path framework) {
+        return String.join("\n",
+                "eclipse.ignoreApp=true",
+                "felix.fileinstall.dir=configuration/configs",
+                "felix.webconsole.username=admin",
+                "logback.configurationFile=configuration/logback.xml",
+                "osgi.noShutdown=true",
+                "osgi.bundles=" + String.join(",",
+                        "reference\\:file\\:../plugins/a.last_1.0.0.jar@4\\:start",
+                        "reference\\:file\\:../plugins/library_1.0.0.jar@4",
+                        "reference\\:file\\:../plugins/probe_1.0.0.jar@3\\:start",
+                        "reference\\:file\\:../plugins/z.first_1.0.0.jar@1\\:start"),
+                "osgi.bundles.defaultStartLevel=4",
+                "osgi.framework=file\\:plugins/" + framework.getFileName(),
+                "osgi.framework.extensions=",
+                "");
+    }
 
     private final Path box;
     private final Path jar;
@@ -78,7 +79,7 @@ final class SmallFatJar {
         for (String name : Arrays.asList("a.last", "library", "probe", "z.first")) {
             entries.put("product/plugins/" + name + "_1.0.0.jar", bundle(name, probe));
         }
-        add("product/configuration/config.ini", CONFIG_INI);
+        add("product/configuration/config.ini", configIni(framework));
         add("product/configuration/logback.xml", "<configuration/>");
         add("product/configuration/configs/check.config", "name=check");
     }
