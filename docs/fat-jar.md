@@ -77,15 +77,14 @@ The settings file of the chatbot (`settings/chatbot.properties`) is not a part o
 
 A `-D` option has priority over `config.ini`, as in the product. Example: `-Dorg.osgi.service.http.port=9090`. Before 2026-12-29, the launcher had its own values, and this option had no effect.
 
-The launcher sets only these properties itself. A `-D` option has priority over the XML and the OpenRouter properties:
+The launcher sets only these properties itself. A `-D` option has priority over the XML properties:
 
 | Property | Value |
 |----------|-------|
 | `osgi.console` | The value of `-Dosgi.console.port`. If it is not set, the console uses stdin and stdout. |
 | `javax.xml.accessExternalDTD`, `javax.xml.accessExternalSchema`, `javax.xml.accessExternalStylesheet` | Empty, as in the run script. The XML parsers do not load external files. |
-| `openrouter.model`, `openrouter.base.url` | The environment variables `OPENROUTER_MODEL` and `OPENROUTER_BASE_URL`. The chat reads these variables itself, but the embeddings client reads the base URL only from the system property. |
 
-The bundles read `OPENROUTER_API_KEY` themselves. The launcher does not make a system property from it. For the sequence of the sources, see [llm-and-chatbot.md](llm-and-chatbot.md#precedence).
+The launcher does not read the environment variables `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` and `OPENROUTER_BASE_URL`, and it does not make system properties from them. The bundles read these variables themselves, as in the product. For the sequence of the sources, see [llm-and-chatbot.md](llm-and-chatbot.md#precedence).
 
 ### Contents of the JAR
 
@@ -146,12 +145,12 @@ The version of Equinox in the JAR is the version of the product. The target plat
 
 ## Tests
 
-The class `MainTest` in `fatjar/src/test/java` has 17 tests. Each test makes a small product directory, packs it into a JAR and starts this JAR with `java -jar` from a different working directory. The product has the framework of the built product and four empty bundles. Thus the tests open no port and no window. The class `SmallFatJar` makes the product, and `Probe.java` is the code of its bundles.
+The class `MainTest` in `fatjar/src/test/java` has 15 tests. Each test makes a small product directory, packs it into a JAR and starts this JAR with `java -jar` from a different working directory. The product has the framework of the built product and four empty bundles. Thus the tests open no port and no window. The class `SmallFatJar` makes the product, and `Probe.java` is the code of its bundles.
 
 The tests examine:
 
 - The start sequence, the start levels, and a bundle without automatic start.
-- The relative paths, the `-D` options, `-Dosgi.console.port` and the environment variables.
+- The relative paths, the `-D` options, and `-Dosgi.console.port`. The environment variables that do not become system properties.
 - The temporary directory: two starts at the same time, a normal stop and an interrupted start.
 - An entry of the JAR with a path outside of the temporary directory.
 
@@ -160,6 +159,7 @@ Windows ends the process without the shutdown hook when a test interrupts the st
 If the main product is not built, the tests stop with `Build the main product first`. The step `-f fatjar clean package` of CI runs them on macOS (`build` job) and on Windows (`ps-build` phase). See [build.md](build.md#continuous-integration). The tests do not start the full JAR. That was a manual test:
 
 - On 2026-12-29 on macOS, the full JAR started on Java 21. The REST endpoint, the WebConsole, the chat window and the clock window were available. On Java 8, it started without windows, and the REST endpoint and the WebConsole were available.
+- On 2026-12-29 on macOS, the full JAR ran without windows on Java 21, with a small local test server as the model endpoint. The requests of the chat and of the document search used the values of the three `OPENROUTER_*` variables above.
 - Not tested: this version of the full JAR on Windows.
 
 ---

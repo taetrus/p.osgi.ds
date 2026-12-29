@@ -122,9 +122,9 @@ A chat with no key was tested on 2026-12-29 with a small local test server, not 
 The agent sends chat requests to `{base.url}/chat/completions`. `ModelFetcher` gets the model list
 from `{base.url}/models`. Both use `ModelEndpoint`. The code accepts a trailing `/` on the base URL.
 
-The RAG embeddings client reads `openrouter.api.key`, `OPENROUTER_API_KEY` and
-`openrouter.base.url`. It does not read `OPENROUTER_BASE_URL` or `chatbot.properties`. Refer to
-[rag-reference.md](rag-reference.md).
+The API key and the base URL also apply to the embedding requests of the document search. The client sends them
+to `{base.url}/embeddings`. The model does not apply to them: the embedding model has its own setting. Refer to
+[rag-reference.md](rag-reference.md#configuration).
 
 ### Precedence
 
@@ -201,7 +201,7 @@ If the default model stops, use one of these methods to change the model:
 
 ## Requests to the model endpoint
 
-`ModelEndpoint` sends the requests of the chat and gets the model list. It is a plain class. An object of it has the settings of
+`ModelEndpoint` sends the requests of the chat, the model list and the document search. It is a plain class. An object of it has the settings of
 the moment when a caller made it, and it does not change.
 
 | Member | Purpose |
@@ -211,7 +211,7 @@ the moment when a caller made it, and it does not change.
 | `getModel()`, `getBaseUrl()`, `getApiKeySource()` | The settings in use. No method gives the API key. |
 
 A `POST` has the headers `HTTP-Referer: http://localhost:8080` and `X-Title`. The title of the
-chat is `OSGi MCP Bridge`. The connect timeout is 10 s. The read timeout is 60 s for a `POST` and
+chat is `OSGi MCP Bridge`, and the title of the document search is `OSGi RAG`. The connect timeout is 10 s. The read timeout is 60 s for a `POST` and
 30 s for a `GET`.
 
 A failure has a reason, an HTTP status and a text. The log shows each failure at `WARN`:

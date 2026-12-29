@@ -43,15 +43,29 @@ Set each value as a JVM system property (`-D<property>=<value>`). Some values al
 accept an environment variable. A system property has priority over the environment
 variable.
 
-The embeddings client uses the same `openrouter.*` properties as the chat client.
-Thus the embeddings endpoint uses the same base URL and API key. But the chat has two more
-sources: the saved settings of the chat window and `OPENROUTER_BASE_URL`. Refer to
-[llm-and-chatbot.md](llm-and-chatbot.md#precedence).
+The embeddings client sends its requests through the
+[model endpoint module](llm-and-chatbot.md#requests-to-the-model-endpoint), as the chat does. Thus the
+API key and the base URL are the same as for the chat, and they come from the same sources in the same
+sequence: the saved setting of the chat window, the system property, the environment variable, the
+default. Refer to [llm-and-chatbot.md](llm-and-chatbot.md#precedence).
+
+- The client reads the saved settings again for each search and for each file of an ingest. Thus a
+  setting that you save applies to the next search, and you do not have to start the product again. All
+  requests of one file use the same endpoint.
+- The embeddings and the chat cannot use two different base URLs. If you select a local server for the chat,
+  this server must also have the embedding model. Set `openrouter.embeddings.model` to its name.
+- The model of the chat (`openrouter.model`, `OPENROUTER_MODEL` and the saved model) does not change the
+  embedding model.
+- After a change of the base URL, the store keeps the vectors of the earlier endpoint. If the new endpoint
+  gives different vectors for the same text, ingest the documents again.
+
+Before 2026-12-29, the client did not use the saved settings and `OPENROUTER_BASE_URL`, and it always
+needed a key.
 
 | Property | Env var | Default | Purpose |
 |----------|---------|---------|---------|
-| `openrouter.api.key` | `OPENROUTER_API_KEY` | none | API key. Required. |
-| `openrouter.base.url` | none | `https://openrouter.ai/api/v1` | The client sends embeddings requests to `{base}/embeddings`. |
+| `openrouter.api.key` | `OPENROUTER_API_KEY` | none | API key. Only OpenRouter needs a key. |
+| `openrouter.base.url` | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | The client sends embeddings requests to `{base}/embeddings`. |
 | `openrouter.embeddings.model` | `OPENROUTER_EMBEDDINGS_MODEL` | `intfloat/multilingual-e5-large` | Embedding model. |
 | `rag.docs.dir` | none | none | Folder to ingest at startup. The ingestion includes subfolders. |
 | `rag.embedding.query.prefix` | none | `query: ` | E5 query role prefix. Set it to an empty value for a model that is not E5. |
@@ -145,7 +159,7 @@ For server runs, set `-Djava.awt.headless=true`. PDFBox and ImageIO use AWT.
    ```bash
    ./mvnw clean verify
    ```
-2. Set the API key:
+2. Set the API key. A local server does not need a key:
    ```bash
    export OPENROUTER_API_KEY=your_key
    ```
@@ -233,16 +247,11 @@ For the general MCP test procedure, see [mcp-server-testing.md](mcp-server-testi
 
 ## Failures of the model endpoint
 
-The embeddings client reports each failed request with its cause:
-
-| Cause | Text of the failure |
-|-------|---------------------|
-| There is no API key. | `no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key` |
-| There is no connection, or the answer is not complete. | `no answer from the model endpoint (...)`, with the Java exception |
-| The status is not 2xx. | `the model endpoint gave HTTP <status>: ...`, with the text of the endpoint (a maximum of 1000 characters), or `with no text` |
-| The status is 2xx, but the body is empty. | `the model endpoint gave HTTP <status> with no text` |
-| The status is 2xx, but the body does not have one vector for each input. | `the model endpoint gave no usable answer: ...` |
-| Java refuses the API key or the address, for example a key with a line break. | `the request is not possible. Examine the API key and openrouter.base.url` |
+The embeddings client reports each failed request with its cause. The model endpoint module gives
+the text. For all texts and their causes, refer to
+[llm-and-chatbot.md](llm-and-chatbot.md#requests-to-the-model-endpoint). The client adds one text of its own:
+`the model endpoint gave no usable answer: ...`. It shows that the answer is correct JSON, but does not have
+one vector for each input.
 
 An ingest stops at the first of these failures, because the next file would fail in the same way.
 The files that are already stored stay in the store. The result names the files that the ingest did
@@ -259,7 +268,8 @@ Knowledge base now holds 1 chunk(s).
 ```
 
 HTTP 400 and HTTP 413 are different. The endpoint then refuses the text of one file, for example
-because it is too long. Only that file fails, and the ingest continues with the next file.
+because it is too long. Only that file fails, and the ingest continues with the next file. This rule uses
+only the HTTP status. An answer with HTTP 200 and an `error` field stops the ingest.
 
 > **Note:** The client cannot see why the endpoint gives HTTP 400. If the cause is not the text of
 > the file, for example an unknown model, then each file fails and the ingest does not stop.
@@ -274,7 +284,8 @@ configured embeddings endpoint.
 
 The default `openrouter.base.url` is `https://openrouter.ai/api/v1`, a public internet
 address. For an airgapped installation, set `openrouter.base.url` to an internal
-endpoint. Then the RAG components do not connect to the public internet.
+endpoint. Make sure that the saved settings of the chat window do not have a different base URL, because a
+saved setting has priority. Then the RAG components do not connect to the public internet.
 
 Other bundles can also connect to the network. For example, the `http_fetch` MCP tool
 in `com.kk.pde.ds.mcp.server` can send HTTP requests to URLs. For the known exposures, see
@@ -364,5 +375,12 @@ the RAG bundle. The OCR engine came later, in commit `27e7bfa` on 2026-07-08.
     continued after HTTP 413.
   - A `-Drag.docs.dir` ingest wrote `Auto-ingest did not complete` for HTTP 503 and for a missing key.
   - Not tested: a real model endpoint, and the product on Windows.
+- **2026-12-29 (issue #91):** embeddings through the model endpoint module, on the macOS product and on the
+  fat JAR, with Java 21 and a mock model endpoint:
+  - With `OPENROUTER_BASE_URL` and no key, `ingest_documents` stored one file, and `document_search` found it.
+    The requests had no `Authorization` header.
+  - A key that was written to the settings file while the product ran was in the next search request.
+  - With no key and the default address, the ingest failed with the text for the missing key.
+  - Not tested: a real model endpoint, LM Studio, and Windows.
 - **Not verified at runtime:** the current count of 8 DS components. That count comes
   from the `OSGI-INF/*.xml` descriptors in the source, not from a runtime check.

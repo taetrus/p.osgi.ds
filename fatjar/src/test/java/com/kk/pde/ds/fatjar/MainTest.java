@@ -90,33 +90,19 @@ class MainTest {
         assertEquals("5555", jar.start().property("osgi.console"));
     }
 
+    /** The bundles read the variables themselves. A copy here would be a second home for the rules. */
     @Test
-    void environmentGivesTheModelAndTheBaseUrl() throws Exception {
+    void environmentVariablesDoNotBecomeSystemProperties() throws Exception {
         SmallFatJar jar = new SmallFatJar(box);
+        jar.environment.put("OPENROUTER_API_KEY", "false-key");
         jar.environment.put("OPENROUTER_MODEL", "vendor/from-environment");
         jar.environment.put("OPENROUTER_BASE_URL", "http://127.0.0.1:1/v1");
 
         SmallFatJar.Run run = jar.start();
 
-        assertEquals("vendor/from-environment", run.property("openrouter.model"));
-        assertEquals("http://127.0.0.1:1/v1", run.property("openrouter.base.url"));
-    }
-
-    @Test
-    void systemPropertyHasPriorityOverTheEnvironment() throws Exception {
-        SmallFatJar jar = new SmallFatJar(box);
-        jar.environment.put("OPENROUTER_MODEL", "vendor/from-environment");
-        jar.options.add("-Dopenrouter.model=vendor/from-property");
-
-        assertEquals("vendor/from-property", jar.start().property("openrouter.model"));
-    }
-
-    @Test
-    void emptyVariableHasNoEffect() throws Exception {
-        SmallFatJar jar = new SmallFatJar(box);
-        jar.environment.put("OPENROUTER_MODEL", "");
-
-        assertNull(jar.start().property("openrouter.model"));
+        assertNull(run.property("openrouter.api.key"));
+        assertNull(run.property("openrouter.model"));
+        assertNull(run.property("openrouter.base.url"));
     }
 
     /** As {@code run.sh}: a parser of the document search must not load an external DTD, schema or stylesheet. */
