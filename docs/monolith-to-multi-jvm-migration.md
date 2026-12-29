@@ -139,7 +139,7 @@ The showcase uses a **static EDEF file** for one endpoint. This does **not** sca
 
 ## What this repository already gives
 
-The `com.kk.pde.ds.ecf.api`, `com.kk.pde.ds.ecf.host` and `com.kk.pde.ds.ecf.consumer` bundles, the two ECF products and the `run-ecf-*.sh` and `run-ecf-*.bat` scripts are the **reference template**. They show a contract, an app in its own JVM, and a consumer that binds the remote service. Each moved group uses that same shape. DS dynamic `@Reference` rebinding is the mechanism for automatic recovery when an app restarts.
+The `com.kk.pde.ds.ecf.api`, `com.kk.pde.ds.ecf.host` and `com.kk.pde.ds.ecf.consumer` bundles, the two ECF products and the `run-ecf-*.sh` and `run-ecf-*.bat` scripts are the **reference template**. They show a contract, an app in its own JVM, and a consumer that binds the remote service. Each moved group uses that same shape. DS dynamic `@Reference` rebinding is the mechanism for automatic recovery when an app restarts. A run script gives only the product, its label and its minimum Java version to a [launcher](running.md#scripts-of-the-ecf-and-spike-products).
 
 ## Risks and trade-offs
 
