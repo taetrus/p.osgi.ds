@@ -9,38 +9,25 @@
     <includeBaseDirectory>false</includeBaseDirectory>
 
     <fileSets>
-        <!-- Include compiled classes (Main.java) -->
+        <!-- The launcher -->
         <fileSet>
             <directory>${project.build.outputDirectory}</directory>
             <outputDirectory>/</outputDirectory>
         </fileSet>
 
-        <!-- Include all bundle JARs from the built product -->
+        <!-- The built product. Main.java unpacks the folder product/ and starts it. -->
         <fileSet>
-            <directory>${product.plugins.dir}</directory>
-            <outputDirectory>/bundles</outputDirectory>
+            <directory>${product.dir}</directory>
+            <outputDirectory>/product</outputDirectory>
             <includes>
-                <include>*.jar</include>
-            </includes>
-        </fileSet>
-
-        <!-- Include configuration resources from src/main/resources -->
-        <fileSet>
-            <directory>${project.basedir}/src/main/resources</directory>
-            <outputDirectory>/</outputDirectory>
-            <includes>
+                <include>plugins/**</include>
                 <include>configuration/**</include>
             </includes>
-        </fileSet>
-
-        <!-- Include health check configs from distribution -->
-        <fileSet>
-            <directory>${project.basedir}/../distribution/configuration/configs</directory>
-            <outputDirectory>/configuration/configs</outputDirectory>
-            <includes>
-                <include>*.cfg</include>
-                <include>*.config</include>
-            </includes>
+            <excludes>
+                <!-- The framework writes these files when somebody starts the product before this build. -->
+                <exclude>configuration/org.eclipse.osgi/**</exclude>
+                <exclude>configuration/*.log</exclude>
+            </excludes>
         </fileSet>
     </fileSets>
 </assembly>

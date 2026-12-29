@@ -13,18 +13,19 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.source>1.8</maven.compiler.source>
         <maven.compiler.target>1.8</maven.compiler.target>
-        <!-- Path to the built product plugins directory (macOS default) -->
-        <product.plugins.dir>${project.basedir}/../distribution/target/products/com.kk.pde.ds.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse/plugins</product.plugins.dir>
+        <junit.version>5.14.5</junit.version>
+        <!-- The built product that the JAR carries (macOS default). The plugins and the configuration
+             are the same in the products for macOS and Windows, so the JAR runs on both systems. -->
+        <product.dir>${project.basedir}/../distribution/target/products/com.kk.pde.ds.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse</product.dir>
     </properties>
 
     <dependencies>
-        <!-- Equinox OSGi framework — NOT on classpath at runtime;
-             loaded via URLClassLoader in Main to avoid polluting the app classpath -->
+        <!-- No dependency on Equinox: the launcher and its tests use the framework of the built product. -->
         <dependency>
-            <groupId>org.eclipse.platform</groupId>
-            <artifactId>org.eclipse.osgi</artifactId>
-            <version>3.23.0</version>
-            <scope>provided</scope>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 
@@ -41,7 +42,19 @@
                 </configuration>
             </plugin>
 
-            <!-- Build the fat JAR with embedded bundles -->
+            <!-- The tests start a small product. They take only the framework from the built product. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.7.0</version>
+                <configuration>
+                    <systemPropertyVariables>
+                        <product.dir>${product.dir}</product.dir>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+
+            <!-- Build the fat JAR with the plugins and the configuration of the product -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-assembly-plugin</artifactId>
@@ -79,7 +92,7 @@
                 <os><family>windows</family></os>
             </activation>
             <properties>
-                <product.plugins.dir>${project.basedir}/../distribution/target/products/com.kk.pde.ds.product/win32/win32/x86_64/plugins</product.plugins.dir>
+                <product.dir>${project.basedir}/../distribution/target/products/com.kk.pde.ds.product/win32/win32/x86_64</product.dir>
             </properties>
         </profile>
     </profiles>
