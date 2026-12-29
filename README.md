@@ -24,7 +24,7 @@ This repository is a **showcase**. It is a Java 8 OSGi application built with **
 
 | Feature | What it shows | Read more |
 |---------|---------------|-----------|
-| **Tycho CI/CD build** | A Maven Tycho build that makes a p2 repository and runnable products for Linux, Windows and macOS. GitHub Actions runs it on pushes and pull requests to `main` | [`docs/build.md`](docs/build.md) |
+| **Tycho CI/CD build** | A Maven Tycho build that makes a p2 repository and runnable products for Linux, Windows and macOS. GitHub Actions runs it on macOS and Windows, for pushes and pull requests to `main` | [`docs/build.md`](docs/build.md) |
 | **Declarative Services** | API, implementation and consumer in separate bundles, with `@Component`, `@Reference`, `@Activate` and `@Deactivate` (Felix SCR) | [`docs/declarative-services.md`](docs/declarative-services.md), [`docs/architecture.md`](docs/architecture.md) |
 | **HTTP Whiteboard (REST API)** | REST endpoints for an OSGi service through the HTTP Whiteboard servlet pattern | [`docs/rest-api.md`](docs/rest-api.md) |
 | **Felix WebConsole and Health Checks** | Web administration with the DS plugin, plus custom and file-configured health checks | [`docs/webconsole-and-health-checks.md`](docs/webconsole-and-health-checks.md) |
