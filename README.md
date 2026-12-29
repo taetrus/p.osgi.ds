@@ -156,6 +156,7 @@ All documentation is in [`docs/`](docs/). It follows ASD-STE100 Simplified Techn
 | [`docs/adding-tests-to-a-tycho-project.md`](docs/adding-tests-to-a-tycho-project.md) | How to apply the two-tier test layout to a different Tycho or PDE project |
 | [`docs/pde-to-tycho-migration.md`](docs/pde-to-tycho-migration.md) | How to move an Eclipse PDE workspace to Tycho with `tools/pde2tycho` |
 | [`docs/claude-automation-recommendations.md`](docs/claude-automation-recommendations.md) | Recommended Claude Code automations for this repository |
+| [`docs/agents/`](docs/agents/) | Instructions for the agent skills: issue tracker, triage labels, domain docs |
 | [`docs/superpowers/`](docs/superpowers/) | Design specs and implementation plans, with a status banner on each |
 
 ---

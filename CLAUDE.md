@@ -13,7 +13,9 @@ build makes a p2 repository and a product archive for each platform.
 ## Documentation Map
 
 **Rule:** All documentation goes in `docs/`. Only `README.md`, `CLAUDE.md`, `SECURITY.md`, `LICENSE`
-(MIT) and `THIRD-PARTY.md` stay in the root. All documentation follows ASD-STE100 Simplified Technical English. Use the
+(MIT), `THIRD-PARTY.md`, `GLOSSARY.md` and `.out-of-scope/` stay in the root. The `mattpocock-skills` plugin makes the
+last two when it needs them: the project terms and the rejected requests.
+All documentation follows ASD-STE100 Simplified Technical English. Use the
 `asd-ste100` skill. The design records in `docs/superpowers/` keep their original text, so this style rule does not
 apply to them. Before you commit a doc change, run
 `tools/doccheck/check-docs.sh` (STE lint and links). CI runs the same script.
@@ -55,6 +57,7 @@ apply to them. Before you commit a doc change, run
 | `docs/adding-tests-to-a-tycho-project.md` | How to apply the two-tier test layout to a different Tycho/PDE project (parent pom XML, steps for each bundle, troubleshooting by error message) |
 | `docs/pde-to-tycho-migration.md` | How to migrate an Eclipse PDE workspace to Tycho with `tools/pde2tycho` (or by hand). Troubleshooting by error message. |
 | `docs/claude-automation-recommendations.md` | Recommended Claude Code automations (hooks, subagents, skills, MCP servers) for this repository |
+| `docs/agents/` | Instructions for the agent skills: issue tracker, triage labels, domain docs (see Agent skills) |
 | `docs/superpowers/specs/` | Design specs written before implementation. Each has a status banner. Topics: ECF remote services, spike multi-frame grid, Mockito in the test suites, two-tier test layout migration, pde2tycho, WebConsole terminal, terminal export, console log file |
 | `docs/superpowers/plans/` | Implementation plans. Each has a status banner. Topics: Swing chatbot bundle, fat JAR, pde2tycho, Tycho 5 upgrade, WebConsole terminal, terminal export, console log file |
 | `.claude/skills/pde2tycho/` | Project skill: migrate a PDE workspace to Tycho with `tools/pde2tycho` |
@@ -225,3 +228,19 @@ WebConsole: http://localhost:8080/system/console (`admin` / `admin`). REST: `cur
 | ECF remote services (ports 3288, 3289), EDEF, the pitfalls | `docs/ecf-remote-services.md` |
 | Spike (multi-frame / multi-JVM UI) | `docs/spike-isolation-results.md` |
 | Fat JAR | `docs/fat-jar.md` |
+
+## Agent skills
+
+These settings are for the `mattpocock-skills` plugin.
+
+### Issue tracker
+
+Issues and specs are GitHub issues in `taetrus/p.osgi.ds`, which is public. Use the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default roles. Each label is equal to its role name. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
