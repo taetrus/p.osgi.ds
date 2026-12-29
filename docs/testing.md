@@ -532,7 +532,7 @@ log. The file is in `src_test/`, thus it is not in the bundle jar.
 
 ### D.1 Test classes
 
-The project contains thirty-one tier 1 classes and four tier 2 classes. The total test count is in
+The project contains thirty-five tier 1 classes and four tier 2 classes. The total test count is in
 [build.md, Statistics](build.md#statistics). The table gives the count of each class. The Javadoc of each class is a short lesson about one test idea.
 
 | Bundle | Class | Tier | Tests | What the class teaches |
@@ -541,17 +541,20 @@ The project contains thirty-one tier 1 classes and four tier 2 classes. The tota
 | `com.kk.pde.ds.mcp.api` | `JsonTest` | 1 | 17 | The hand-written `Json` parser: round trips, numeric and string IDs, control characters, `\uXXXX` escapes, incorrect input, and protection against JSON-RPC injection. A depth limit against a stack overflow, and integers larger than a `long`. `toStringMap` for tool arguments. |
 | `com.kk.pde.ds.spike.master` | `DockLayoutTest` | 1 | 8 | The grid calculation that the two spike JVMs share. The usual input first, then the limits. |
 | `com.kk.pde.ds.spike.master` | `SpikeValueObjectsTest` | 1 | 4 | The two contracts of a value object that goes through ECF: `equals`/`hashCode`, and a `Serializable` round trip. |
-| `com.kk.pde.ds.mcp.server` | `McpServletTest` | 1 | 7 | A package-private seam: `handle(String)` takes the body and returns the reply, so the JSON-RPC rules need no HTTP server. `ping`, notifications with no reply, error codes, and the type of the `id`. |
-| `com.kk.pde.ds.mcp.server` | `CalculatorToolTest` | 1 | 4 | The output format of a number, and a regression test: `(long) 1e20` is `Long.MAX_VALUE`. |
-| `com.kk.pde.ds.mcp.llm` | `OpenRouterAgentTest` | 1 | 8 | A loop that calls a remote model, with no network: a subclass replaces the package-private `post` with a queue of canned answers. Tool calls, references, early stops, provider errors and the turn limit. |
+| `com.kk.pde.ds.mcp.server` | `McpServletTest` | 1 | 10 | A package-private seam: `handle(String)` takes the body and returns the reply, so the JSON-RPC rules need no HTTP server. `ping`, notifications with no reply, error codes, and the type of the `id`. `isError` of a failed tool call, and the protocol error for an unknown tool. |
+| `com.kk.pde.ds.mcp.server` | `McpToolRegistryTest` | 1 | 8 | Call a tool by name, the one operation that all callers use. Each tool is a small lambda. Lookup, a failure, an exception, sources, and a tool that returns `null`. |
+| `com.kk.pde.ds.mcp.server` | `CalculatorToolTest` | 1 | 5 | The output format of a number, and a regression test: `(long) 1e20` is `Long.MAX_VALUE`. Division by zero and an invalid argument are failures. |
+| `com.kk.pde.ds.mcp.server` | `SimpleToolsTest` | 1 | 3 | The argument checks of `echo` and `date_time`. |
+| `com.kk.pde.ds.mcp.llm` | `OpenRouterAgentTest` | 1 | 11 | A loop that calls a remote model, with no network: a subclass replaces the package-private `post` with a queue of canned answers. Tool calls, failed tool calls, sources, early stops, provider errors and the turn limit. A regression test: a line in a document that looks like a citation became a source. |
 | `com.kk.pde.ds.rag` | `SlidingWindowChunkerTest` | 1 | 5 | A component that reads system properties in `@Activate`: call `activate()` with no property set to get the defaults. A regression test: a long paragraph was repeated in full as overlap. |
 | `com.kk.pde.ds.rag` | `InMemoryVectorStoreTest` | 1 | 3 | A plain class behind a service interface: cosine ranking, `topK`, other vector sizes, and `replaceSource` for one document only. |
 | `com.kk.pde.ds.rag` | `DocumentIngestionServiceImplTest` | 1 | 6 | Wire a DS component by hand: real stages and fakes (`Fakes`: word-count embeddings, a text parser). `@TempDir` folders. Regression tests: two `README.md` files in two folders, and `@Deactivate` that must stop the startup thread. |
 | `com.kk.pde.ds.rag` | `MultiFormatDocumentParserTest` | 1 | 10 | Test files that the test makes itself: HTML, a `.docx` and `.pptx` zip, and PDFs made from COS objects. The bundle imports no font package, and Tycho applies the import rules to tests too. A fake OCR engine. Regression tests for an emoji entity, short page text, the size limits, the pixel limit and a form that lists itself. |
 | `com.kk.pde.ds.rag` | `OpenAiEmbeddingClientTest` | 1 | 4 | The JSON contract of a remote API with no network: package-private request and parse methods. Vectors go to their `index`, an `error` object gives its message, and a missing index fails the batch. |
-| `com.kk.pde.ds.rag` | `DocumentSearchToolTest` | 1 | 4 | An `IMcpTool` through `execute(Map)`. `top_k` above 20, and the score in a German locale (`0,873`). |
+| `com.kk.pde.ds.rag` | `DocumentSearchToolTest` | 1 | 7 | An `IMcpTool` through `execute(Map)`. `top_k` above 20, the score in a German locale (`0,873`), and the sources. "Nothing found" is not a failure. |
+| `com.kk.pde.ds.rag` | `IngestDocumentsToolTest` | 1 | 6 | A tool on the real ingestion service, with a fake parser that cannot read some files. Which ingests are failures. |
 | `com.kk.pde.ds.chatbot` | `MarkdownStylerTest` | 1 | 3 | Swing text attributes with no screen: the parse returns plain segments. A regression test for an image that showed `[null]`. |
-| `com.kk.pde.ds.mcp.server` | `HttpFetchToolTest` | 1 | 3 | A test server on a loopback `ServerSocket`. A regression test for a security change: the tool must not follow a redirect. |
+| `com.kk.pde.ds.mcp.server` | `HttpFetchToolTest` | 1 | 6 | A test server on a loopback `ServerSocket`. A regression test for a security change: the tool must not follow a redirect. An HTTP 404 is a result, but no answer is a failure. |
 | `com.kk.pde.ds.chatbot` | `ChatConfigTest` | 1 | 6 | Settings with several sources (file, `-D`, environment, default). The difference between the saved value and the effective value. A regression test for a real bug: the Settings dialog saved a key from the environment. `@TempDir`, and how to restore system properties after a test. |
 | `com.kk.pde.ds.spike.master` | `CatalogServiceImplTest` | 1 | 10 | The state of a DS component. The test calls the `@Activate` method directly from `@BeforeEach`. |
 | `com.kk.pde.ds.imp` | `GreetHealthCheckTest` | 1 | 6 | **Mockito, part 1.** Why a test needs a test double. A hand-written double and `mock()`. `doThrow(...).when(mock).greet()` for a `void` method. `verify`, `times(1)` and `verifyNoMoreInteractions`. `@ExtendWith(MockitoExtension.class)`, `@Mock`, and `@InjectMocks` into a private `@Reference` field. |
@@ -584,8 +587,8 @@ Read the classes in this sequence:
 
 1. `GreetTest`
 2. `JsonTest`, `DockLayoutTest`, `SpikeValueObjectsTest`, `CatalogServiceImplTest`, `ChatConfigTest`, `CalculatorToolTest`, `HttpFetchToolTest` and `MarkdownStylerTest`
-3. `McpServletTest` and `OpenRouterAgentTest`: a test seam in production code
-4. `DocumentIngestionServiceImplTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes
+3. `McpToolRegistryTest`, `McpServletTest` and `OpenRouterAgentTest`: a test seam in production code
+4. `DocumentIngestionServiceImplTest`, `IngestDocumentsToolTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes
 5. `AppTest`, `DetailAppTest` and `McpClientTest`: the lifecycle across the SCR thread and the EDT
 6. `GreetHealthCheckTest`
 7. `MasterAppTest`

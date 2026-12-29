@@ -314,6 +314,34 @@ The table after each command shows only the `text` value.
    }
    ```
 
+### Step 7: Test a failed tool call
+
+A failed tool call is a result with `isError: true`. It is not a JSON-RPC error.
+
+1. Enter this command:
+
+   ```zsh
+   curl -s -X POST http://localhost:8080/mcp \
+     -H "Content-Type: application/json" \
+     -d '{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"calculator","arguments":{"a":"1","b":"0","operation":"divide"}}}' \
+     | python3 -m json.tool
+   ```
+
+2. Make sure that the response is:
+
+   ```json
+   {
+       "jsonrpc": "2.0",
+       "id": 15,
+       "result": {
+           "content": [{ "type": "text", "text": "Error: division by zero" }],
+           "isError": true
+       }
+   }
+   ```
+
+For all failures, refer to [mcp-server.md, Tool results](mcp-server.md#tool-results).
+
 **Note:** The server accepts a request body of 1 MB maximum. For a larger body, it sends
 HTTP 413 and the JSON-RPC error `-32600` `Request too large`.
 
@@ -444,7 +472,7 @@ Invoke-RestMethod -Method POST -Uri http://localhost:8080/mcp `
 |---------|----------------|------------|
 | `Connection refused` | The application does not run. | Start it with `./distribution/scripts/run.sh` (or `run.bat`). |
 | `404 Not Found` | The MCP bundle is not active. | In the Felix WebConsole, open **Bundles**. Find `com.kk.pde.ds.mcp.server`. |
-| `"isError": true` in the response | The tool threw an exception. | Find the `ERROR` lines in the OSGi console log. |
+| `"isError": true` in the response | The tool call failed, for example because of an invalid argument. | Read the `text` of the result. If a tool threw an exception, the OSGi console log has the line `Tool call failed: <name>` with the stack trace. |
 | `{"error":{"code":-32601}}` | The method name is incorrect. | Method names are case-sensitive. Compare the name with the steps above. |
 | A tool is not in the `tools` list. | A DS component is not satisfied. | Do the component check below. |
 | `document_search` or `ingest_documents` is not in the list. | The RAG components are not active. | Make sure that `com.kk.pde.ds.rag` is `ACTIVE`. Refer to [`rag-reference.md`](rag-reference.md). |

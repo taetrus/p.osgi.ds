@@ -489,7 +489,10 @@ p.osgi.ds/
 │   ├── META-INF/MANIFEST.MF
 │   ├── src/com/kk/pde/ds/mcp/api/
 │   │   ├── IMcpTool.java             # Tool contract interface
-│   │   ├── IMcpToolRegistry.java     # Tool registry interface
+│   │   ├── ToolResult.java           # Text, failure mark and sources of one tool call
+│   │   ├── IMcpToolRegistry.java     # Tool registry interface: list the tools, call a tool by name
+│   │   ├── ToolInfo.java             # Name, description and input schema of a tool
+│   │   ├── UnknownToolException.java # No registered tool has that name
 │   │   └── Json.java                 # Shared hand-rolled JSON parser
 │   └── src_test/                     # JsonTest
 │
@@ -508,7 +511,7 @@ p.osgi.ds/
 │   │       ├── DateTimeTool.java     # date_time
 │   │       ├── BundleListTool.java   # bundle_list
 │   │       └── HttpFetchTool.java    # http_fetch
-│   └── src_test/                     # McpServletTest, CalculatorToolTest, HttpFetchToolTest
+│   └── src_test/                     # McpServletTest, McpToolRegistryTest, 3 test classes for the tools
 │
 ├── com.kk.pde.ds.mcp.client/         # MCP client bundle
 │   ├── pom.xml
@@ -671,7 +674,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 |--------|-------|
 | Maven modules | 20 in the root pom. The reactor has 21 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
 | Application bundles | 17 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 221 in 36 classes across 11 bundles: 208 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Tests | 238 in 39 classes across 11 bundles: 225 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |
 | Health checks | 7 (1 custom and 6 file-based) |

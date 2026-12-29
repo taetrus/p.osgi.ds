@@ -201,6 +201,19 @@ curl -s -X POST http://localhost:8080/mcp -H "Content-Type: application/json" -d
 The value of `top_k` can be a JSON number or a string. The MCP server changes each
 argument to a string before it calls the tool.
 
+An `ingest_documents` call fails (`isError: true`) in these cases:
+
+- The `path` argument is missing.
+- The path does not exist.
+- Each file failed.
+
+If only some files failed, the call is not a failure. The text names each failed file and the
+cause. If the path contains no supported document, the call is also not a failure.
+
+A `document_search` call fails if the `query` argument is missing. An empty document store and a
+search with no hits are not failures. The tool result also has the names of the source documents.
+The chat shows them in the [References footer](llm-and-chatbot.md#references-footer).
+
 For the general MCP test procedure, see [mcp-server-testing.md](mcp-server-testing.md).
 
 ## Network access

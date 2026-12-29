@@ -216,21 +216,23 @@ If the default model stops, use one of these methods to change the model:
    1. It reads the arguments. A model can send them as a JSON string or as a JSON
       object. The agent accepts the two forms.
    2. It changes each argument value to a string, as the MCP servlet does.
-   3. It finds the tool by name in the registry and calls `execute`.
+   3. It calls the tool by name through the registry (`IMcpToolRegistry.callTool`). The
+      result is a [tool result](mcp-server.md#tool-results).
    4. It adds one message `{"role":"tool","tool_call_id":...,"content":...}` with the
-      result.
+      text of the tool result. It keeps the sources for the footer.
 7. The agent sends the next request with the longer history (step 3).
 
 The loop has a limit of 10 turns (`MAX_TURNS`). At the limit, the agent returns
 `Error: maximum turns (10) reached without a final answer`.
 
-A tool error does not stop the loop. The agent gives the error text to the model as the
-tool result:
+A failed tool call does not stop the loop. The model gets the text, so that it can correct the
+arguments and try again:
 
-| Condition | Tool result |
-|-----------|-------------|
+| Condition | Text for the model |
+|-----------|--------------------|
+| The tool call failed | The text of the tool result, for example `Error: division by zero` |
+| The tool threw an exception | `Error: <message>` |
 | No tool has that name | `Error: unknown tool '<name>'` |
-| The tool throws an exception | `Error executing tool '<name>': <message>` |
 
 Other errors stop the loop and return a text:
 
@@ -253,7 +255,8 @@ The agent adds a **References** footer to each final answer:
 **References:** none
 ```
 
-When the model called `document_search`, the footer lists the source documents:
+When the tool results of the answer have sources, the footer lists them. Only
+`document_search` reports sources:
 
 ```
 ---
@@ -262,15 +265,13 @@ When the model called `document_search`, the footer lists the source documents:
 - notes.docx
 ```
 
-The agent reads each citation line of the `document_search` result, for example
-`[1] report.pdf (chunk 2)  (score 0.812)`. It deletes the number, the location and the
-score, and keeps the file name. Each name occurs one time, in the sequence of the first
-citation.
+`document_search` reports the document of each passage that it returns. Each name occurs one
+time, in the sequence of the first passage.
+
+The agent does not search the text of a tool for sources. Thus a line in a document that looks
+like a citation, for example `[3] Smith, J. A study of caching.`, does not become a source.
 
 The agent adds the footer only to the returned text. The history does not contain it.
-
-**Note:** `collectDocumentReferences()` depends on the citation format of
-`DocumentSearchTool`. If you change that format, also change this method.
 
 ## HTTP endpoint /llm/chat
 
