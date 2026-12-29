@@ -105,18 +105,18 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 	@Override
 	public IngestResult ingestPath(String path) {
 		if (path == null || path.trim().isEmpty()) {
-			return new IngestResult(0, 0, 0, "No path provided.");
+			return IngestResult.notStarted("No path provided.");
 		}
 		Path root = Paths.get(path.trim());
 		if (!Files.exists(root)) {
-			return new IngestResult(0, 0, 0, "Path does not exist: " + root);
+			return IngestResult.notStarted("Path does not exist: " + root);
 		}
 
 		List<Path> files = new ArrayList<Path>();
 		try {
 			collectFiles(root, files);
 		} catch (IOException e) {
-			return new IngestResult(0, 0, 0, "Failed to scan path: " + e.getMessage());
+			return IngestResult.notStarted("Failed to scan path: " + e.getMessage());
 		}
 		if (files.isEmpty()) {
 			return new IngestResult(0, 0, 0, "No supported documents found under " + root);

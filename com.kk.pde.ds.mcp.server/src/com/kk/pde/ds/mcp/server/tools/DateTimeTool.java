@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.kk.pde.ds.mcp.api.IMcpTool;
+import com.kk.pde.ds.mcp.api.ToolResult;
 
 @Component(service = IMcpTool.class)
 public class DateTimeTool implements IMcpTool {
@@ -37,15 +38,15 @@ public class DateTimeTool implements IMcpTool {
 	}
 
 	@Override
-	public String execute(Map<String, String> arguments) {
+	public ToolResult execute(Map<String, String> arguments) {
 		String format = arguments.get("format");
 		if (format == null || format.isEmpty()) {
 			format = "yyyy-MM-dd HH:mm:ss z";
 		}
 		try {
-			return new SimpleDateFormat(format).format(new Date());
+			return ToolResult.ok(new SimpleDateFormat(format).format(new Date()));
 		} catch (IllegalArgumentException e) {
-			return "Error: invalid format pattern '" + format + "': " + e.getMessage();
+			return ToolResult.failure("Error: invalid format pattern '" + format + "': " + e.getMessage());
 		}
 	}
 }

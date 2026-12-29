@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.kk.pde.ds.mcp.api.IMcpTool;
+import com.kk.pde.ds.mcp.api.ToolResult;
 
 /**
  * Simple echo tool — returns whatever message is sent to it.
@@ -39,8 +40,11 @@ public class EchoTool implements IMcpTool {
 	}
 
 	@Override
-	public String execute(Map<String, String> arguments) {
+	public ToolResult execute(Map<String, String> arguments) {
 		String message = arguments.get("message");
-		return "Echo: " + (message != null ? message : "(empty)");
+		if (message == null) {
+			return ToolResult.failure("Error: message is required");
+		}
+		return ToolResult.ok("Echo: " + message);
 	}
 }

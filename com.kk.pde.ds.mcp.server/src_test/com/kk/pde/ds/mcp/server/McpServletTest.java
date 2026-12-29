@@ -5,15 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.kk.pde.ds.mcp.api.IMcpTool;
-import com.kk.pde.ds.mcp.api.IMcpToolRegistry;
 import com.kk.pde.ds.mcp.api.Json;
+import com.kk.pde.ds.mcp.server.tools.CalculatorTool;
+import com.kk.pde.ds.mcp.server.tools.EchoTool;
 
 /**
  * Tier-1 tests of the JSON-RPC dispatch in {@link McpServlet}, with no HTTP server.
@@ -29,22 +28,21 @@ class McpServletTest {
 
     @BeforeEach
     void setUp() {
-        final IMcpTool echo = new IMcpTool() {
-            @Override public String getName() { return "echo"; }
-            @Override public String getDescription() { return "Echoes"; }
-            @Override public String getInputSchema() { return "{\"type\":\"object\"}"; }
-            @Override public String execute(Map<String, String> arguments) { return "Echo: " + arguments.get("message"); }
-        };
+        McpToolRegistry registry = new McpToolRegistry();
+        registry.addTool(new EchoTool());
+        registry.addTool(new CalculatorTool());
         servlet = new McpServlet();
-        servlet.setRegistry(new IMcpToolRegistry() {
-            @Override public List<IMcpTool> getTools() { return Collections.singletonList(echo); }
-            @Override public IMcpTool getTool(String name) { return "echo".equals(name) ? echo : null; }
-        });
+        servlet.setRegistry(registry);
     }
 
     private Map<String, Object> call(String body) {
         String response = servlet.handle(body);
         return Json.asObject(Json.parse(response));
+    }
+
+    private Map<String, Object> callTool(String name, String arguments) {
+        return call("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"" + name
+            + "\",\"arguments\":" + arguments + "}}");
     }
 
     @Test
@@ -55,9 +53,44 @@ class McpServletTest {
 
     @Test
     void callsATool() {
-        Map<String, Object> r = call("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{\"message\":\"hi\"}}}");
+        Map<String, Object> r = callTool("echo", "{\"message\":\"hi\"}");
 
-        assertTrue(Json.stringify(r.get("result")).contains("Echo: hi"), Json.stringify(r));
+        assertEquals("{\"content\":[{\"type\":\"text\",\"text\":\"Echo: hi\"}],\"isError\":false}",
+            Json.stringify(r.get("result")));
+    }
+
+    /**
+     * MCP: a failed tool call is a result with {@code isError: true}, not a JSON-RPC error, so
+     * that the client can read the text and try again. Before the change, {@code isError} was
+     * {@code false}, because the tool returned the text "Error: ..." and threw no exception.
+     */
+    @Test
+    void marksAFailedToolCall() {
+        Map<String, Object> r = callTool("calculator", "{\"a\":1,\"b\":0,\"operation\":\"divide\"}");
+
+        assertNull(r.get("error"));
+        assertEquals("{\"content\":[{\"type\":\"text\",\"text\":\"Error: division by zero\"}],\"isError\":true}",
+            Json.stringify(r.get("result")));
+    }
+
+    /** MCP: an unknown tool is a protocol error. No tool ran, so there is no result. */
+    @Test
+    void reportsAnUnknownToolAsAProtocolError() {
+        Map<String, Object> r = callTool("nope", "{}");
+
+        assertNull(r.get("result"));
+        assertEquals(-32602L, Json.get(r.get("error"), "code"));
+        assertEquals("Unknown tool: nope", Json.get(r.get("error"), "message"));
+    }
+
+    @Test
+    void listsTheToolsWithTheirInputSchema() {
+        Map<String, Object> r = call("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/list\"}");
+
+        Object echo = Json.asList(Json.get(r.get("result"), "tools")).get(0);
+        assertEquals("echo", Json.get(echo, "name"));
+        assertEquals("Echoes back the provided message", Json.get(echo, "description"));
+        assertEquals("object", Json.get(Json.get(echo, "inputSchema"), "type"));
     }
 
     @Test

@@ -15,7 +15,7 @@ import com.kk.pde.ds.rag.api.OcrEngine;
 /**
  * Small fakes for the RAG tests. They need no network, no embedding model and no Tesseract.
  */
-final class Fakes {
+public final class Fakes {
 
 	private Fakes() {
 	}
@@ -24,7 +24,7 @@ final class Fakes {
 	 * A bag-of-words "embedding": each word adds 1 to one of 64 buckets. Two texts that share
 	 * words get a high cosine score. That is enough to test ranking without a model.
 	 */
-	static final class WordEmbeddings implements EmbeddingClient {
+	public static final class WordEmbeddings implements EmbeddingClient {
 		int passageCalls;
 
 		@Override
@@ -54,7 +54,7 @@ final class Fakes {
 	}
 
 	/** Reads each file as UTF-8 text. Accepts .txt and .md. */
-	static class TextParser implements DocumentParser {
+	public static class TextParser implements DocumentParser {
 		@Override
 		public boolean supports(Path file) {
 			String n = file.getFileName().toString();
