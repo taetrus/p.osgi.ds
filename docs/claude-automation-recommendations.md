@@ -38,7 +38,7 @@ in all five categories.
   OpenRouter LLM and embeddings bridge, Swing chatbot, ECF TCP transport (port 3288 for the
   greet demo, `ecftcp://localhost:3289/catalog` for the spike), Tesseract OCR subprocess.
 - **Already connected:** serena MCP, context7 MCP (global), telegram plugin, chrome-devtools
-  plugin, commit-commands plugin, superpowers skills, the `pde2tycho` project skill.
+  plugin, commit-commands plugin, mattpocock-skills plugin, the `pde2tycho` project skill.
 
 **Four structural facts that affect all recommendations below**
 
@@ -351,8 +351,9 @@ health. Example use: "I changed `feature.xml`. Does the product still start with
 ### Already installed or in use
 - **`commit-commands`**: `/commit-commands:commit` matches the conventional-commits style of this
   repository (`feat(chatbot):`, `fix(chatbot):`).
-- **`superpowers`**: `/superpowers:writing-plans` and `/superpowers:test-driven-development` are
-  good for large bundle work where the manifest/XML/Java triple needs coordination.
+- **`mattpocock-skills`**: `/mattpocock-skills:to-spec` and `/mattpocock-skills:tdd` are good for
+  large bundle work where the manifest/XML/Java triple needs coordination. `.claude/settings.json`
+  enables this plugin for this repository and disables `superpowers`.
 - **`chrome-devtools-mcp`**: not in use now. It is useful only if the project gets a web frontend.
 
 ### Use, but do not install
