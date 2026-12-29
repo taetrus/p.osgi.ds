@@ -23,6 +23,7 @@ This document lists known problems with the build and the running product. Each 
   - [The Terminal page shows no output](#the-terminal-page-shows-no-output)
   - [The health checks do not show](#the-health-checks-do-not-show)
 - [LLM and chatbot problems](#llm-and-chatbot-problems)
+  - [`/llm/chat` gives HTTP 502 or 503](#llmchat-gives-http-502-or-503)
   - [`No endpoints found for <model>`](#no-endpoints-found-for-model)
   - [`Provider returned error`](#provider-returned-error)
 - [Problems in other documents](#problems-in-other-documents)
@@ -273,9 +274,26 @@ See [webconsole-terminal.md](webconsole-terminal.md).
 
 ## LLM and chatbot problems
 
+### `/llm/chat` gives HTTP 502 or 503
+
+**Symptom:** `/llm/chat` gives an HTTP error status and a JSON body, for example `{"error":"no API key. ..."}`.
+
+**Cause:** the turn failed. The field `error` shows why. Before 2026-12-30, such a failure had HTTP 200, and the text of `response` started with `Error: `.
+
+- **503:** the API key is missing, and the model endpoint is OpenRouter.
+- **502:** the model endpoint failed, or it gave no usable answer. An example is a model that called tools in each of the 10 steps.
+
+**Fix:**
+
+- For a 503, set `OPENROUTER_API_KEY` or `-Dopenrouter.api.key`, or save a key in the Settings dialog of the chatbot. A local server needs no key, but you must set its base URL.
+- For a 502, find the text of `error` in [llm-and-chatbot.md](llm-and-chatbot.md#troubleshooting).
+- If your client searches the text of `response` for `Error`, change it: examine the HTTP status.
+
+For the statuses 400, 405, 413 and 500, see [Errors of /llm/chat](llm-and-chatbot.md#errors-of-llmchat).
+
 ### `No endpoints found for <model>`
 
-**Symptom:** the chatbot or `/llm/chat` shows `the model endpoint gave HTTP ...: No endpoints found for <model>.`
+**Symptom:** the chatbot or `/llm/chat` shows `the model endpoint gave HTTP ...: No endpoints found for <model>.` The status of `/llm/chat` is 502.
 
 **Cause:** OpenRouter does not supply that model now. The earlier defaults `google/gemini-flash-1.5` and `minimax/minimax-m3.1-flash:free` are gone. For the default model of today, see [llm-and-chatbot.md](llm-and-chatbot.md#the-default-model).
 
@@ -289,7 +307,7 @@ The chatbot and `/llm/chat` read the model in this order: `settings/chatbot.prop
 
 ### `Provider returned error`
 
-**Symptom:** the chatbot or `/llm/chat` shows `the model endpoint gave HTTP ...: Provider returned error (...)`.
+**Symptom:** the chatbot or `/llm/chat` shows `the model endpoint gave HTTP ...: Provider returned error (...)`. The status of `/llm/chat` is 502.
 
 **Cause:** the provider of the model refused the request. The text in parentheses comes from the provider. Example: `<model> is temporarily rate-limited upstream`. All users of a free model share one limit.
 

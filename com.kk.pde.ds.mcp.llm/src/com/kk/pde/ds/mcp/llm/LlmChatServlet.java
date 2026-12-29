@@ -2,7 +2,10 @@ package com.kk.pde.ds.mcp.llm;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.UnsupportedEncodingException;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import javax.servlet.Servlet;
 import javax.servlet.ServletException;
@@ -20,13 +23,19 @@ import org.slf4j.LoggerFactory;
 import com.kk.pde.ds.mcp.api.Json;
 
 /**
- * HTTP endpoint at POST /llm/chat that triggers an OpenRouter agent conversation.
+ * HTTP endpoint at POST /llm/chat that runs a conversation of one turn.
  *
  * Request body (JSON):
  *   {"message": "your prompt", "model": "optional-model-override"}
  *
- * Response (JSON):
+ * Response (JSON), HTTP 200:
  *   {"response": "LLM answer after tool calls"}
+ *
+ * Each error is {"error": "the cause"} with one of these statuses:
+ *   400, 405, 413  the request is not correct
+ *   503            the API key is missing
+ *   502            the model endpoint failed or gave no usable answer, or the turn reached the step limit
+ *   500            a fault in the code. The log shows it
  *
  * The agent automatically uses all tools registered in the OSGi MCP tool registry.
  */
@@ -45,6 +54,9 @@ public class LlmChatServlet extends HttpServlet {
 	/** Cap the request body so a huge POST cannot exhaust heap on the shared Jetty. */
 	private static final int MAX_BODY_BYTES = 1024 * 1024;
 
+	/** HttpServlet handles TRACE and OPTIONS. */
+	private static final List<String> METHODS = Arrays.asList("POST", "TRACE", "OPTIONS");
+
 	private OpenRouterAgent agent;
 
 	@Activate
@@ -57,13 +69,32 @@ public class LlmChatServlet extends HttpServlet {
 		this.agent = agent;
 	}
 
+	/** For a method that this class does not have, HttpServlet sends the HTML page of the container. */
+	@Override
+	protected void service(HttpServletRequest req, HttpServletResponse resp)
+			throws ServletException, IOException {
+		if (METHODS.contains(req.getMethod())) {
+			super.service(req, resp);
+			return;
+		}
+		resp.setHeader("Allow", String.join(", ", METHODS));
+		sendError(resp, HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Use POST");
+	}
+
 	@Override
 	protected void doPost(HttpServletRequest req, HttpServletResponse resp)
 			throws ServletException, IOException {
 
-		String body = readBody(req);
+		String body;
+		try {
+			body = readBody(req);
+		} catch (UnsupportedEncodingException e) {
+			sendError(resp, HttpServletResponse.SC_BAD_REQUEST,
+				"Unknown charset in the Content-Type of the request");
+			return;
+		}
 		if (body == null) {
-			resp.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE, "Request too large");
+			sendError(resp, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE, "Request too large");
 			return;
 		}
 
@@ -74,25 +105,48 @@ public class LlmChatServlet extends HttpServlet {
 			message = Json.getString(parsed, "message");
 			model = Json.getString(parsed, "model");
 		} catch (Json.JsonException e) {
-			resp.sendError(HttpServletResponse.SC_BAD_REQUEST,
+			sendError(resp, HttpServletResponse.SC_BAD_REQUEST,
 				"Request body must be valid JSON: " + e.getMessage());
 			return;
 		}
 
 		if (message == null || message.trim().isEmpty()) {
-			resp.sendError(HttpServletResponse.SC_BAD_REQUEST,
+			sendError(resp, HttpServletResponse.SC_BAD_REQUEST,
 				"Request body must be JSON with a 'message' field");
 			return;
 		}
 
 		LOG.info("LLM chat request: {}", message);
-		TurnResult result = agent.chat(message, model);
-		String response = result.isFailure() ? "Error: " + result.getText() : result.getText();
+		TurnResult result;
+		try {
+			result = agent.chat(message, model);
+		} catch (RuntimeException | Error e) {
+			// A fault in the code, not a failed turn. The error page of the container would show the stack trace.
+			LOG.error("LLM chat request failed", e);
+			sendError(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+				"Internal error. The log of the application shows the cause");
+			return;
+		}
+		if (result.isFailure()) {
+			sendError(resp, result.getCause() == TurnResult.Cause.NO_KEY
+				? HttpServletResponse.SC_SERVICE_UNAVAILABLE : HttpServletResponse.SC_BAD_GATEWAY, result.getText());
+			return;
+		}
+		sendJson(resp, HttpServletResponse.SC_OK, "response", result.getText());
+	}
 
+	/** Do not use {@link HttpServletResponse#sendError}: the container then writes its own HTML page. */
+	private static void sendError(HttpServletResponse resp, int status, String text) throws IOException {
+		sendJson(resp, status, "error", text);
+	}
+
+	/** Send a JSON object with one field. */
+	private static void sendJson(HttpServletResponse resp, int status, String field, String text) throws IOException {
+		resp.setStatus(status);
 		resp.setContentType("application/json");
 		resp.setCharacterEncoding("UTF-8");
 		PrintWriter writer = resp.getWriter();
-		writer.print(Json.stringify(Collections.singletonMap("response", response)));
+		writer.print(Json.stringify(Collections.singletonMap(field, text)));
 		writer.flush();
 	}
 
