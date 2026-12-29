@@ -34,7 +34,7 @@ public final class Conversation {
 	 * failure. It can take minutes, so do not call it on the event dispatch thread.
 	 *
 	 * @param userMessage   the text of the user, not empty
-	 * @param modelOverride the model for this turn, or null/empty for the model of the endpoint
+	 * @param modelOverride the model for this turn, or null/blank for the model of the endpoint
 	 * @param endpoint      where the requests go. All steps of the turn use it, also if the user saves
 	 *                      other settings during the turn
 	 */

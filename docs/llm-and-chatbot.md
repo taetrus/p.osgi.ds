@@ -374,7 +374,7 @@ Request:
 | Field | Required | Description |
 |-------|----------|-------------|
 | `message` | yes | The user message. It must not be empty. |
-| `model` | no | A model ID for this request only. It has precedence over all other [sources](#precedence). |
+| `model` | no | A model ID for this request only. It has precedence over all other [sources](#precedence). A value with only spaces is no model. |
 
 Response (HTTP 200):
 

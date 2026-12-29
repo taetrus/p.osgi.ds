@@ -313,6 +313,20 @@ class OpenRouterAgentTest {
         assertEquals("vendor/saved", modelOfRequest(1));
     }
 
+    /** For example {@code "model":" "} in a request to {@code /llm/chat}. */
+    @Test
+    void aBlankModelOfTheRequestIsNoModel() throws IOException {
+        save("", "vendor/saved");
+        server.answer(answer("stop", "one"));
+        server.answer(answer("stop", "two"));
+
+        agent.chat("hi", " ");
+        agent.chat("hi", " vendor/of-the-request ");
+
+        assertEquals("vendor/saved", modelOfRequest(0));
+        assertEquals("vendor/of-the-request", modelOfRequest(1));
+    }
+
     /** The user can save a setting in the chat window while the product runs. */
     @Test
     void aSavedSettingAppliesToTheNextMessage() throws IOException {

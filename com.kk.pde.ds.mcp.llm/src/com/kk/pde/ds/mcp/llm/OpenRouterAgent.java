@@ -79,7 +79,7 @@ public class OpenRouterAgent {
 	 * Run a conversation of one turn, for {@code /llm/chat}. It reads the saved settings each
 	 * time, so a setting that the user saves in the chat window applies to the next call.
 	 *
-	 * @param modelOverride model ID for this call, or null/empty for the model of the settings
+	 * @param modelOverride model ID for this call, or null/blank for the model of the settings
 	 */
 	public TurnResult chat(String userMessage, String modelOverride) {
 		return newConversation().send(userMessage, modelOverride, new ModelEndpoint(SavedSettings.read(settingsFile)));
@@ -92,7 +92,8 @@ public class OpenRouterAgent {
 	 *                 the user. This method appends the messages of the model and of the tools.
 	 */
 	TurnResult runTurn(List<String> messages, String modelOverride, ModelEndpoint endpoint) {
-		String model = (modelOverride != null && !modelOverride.isEmpty()) ? modelOverride : endpoint.getModel();
+		String override = modelOverride == null ? "" : modelOverride.trim();
+		String model = override.isEmpty() ? endpoint.getModel() : override;
 
 		List<ToolInfo> tools = registry.listTools();
 		String toolsJson = buildToolsJson(tools);
