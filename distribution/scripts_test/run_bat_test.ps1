@@ -1,4 +1,4 @@
-# Tests the console log file of run.bat, the console charset of each .bat file and the Java check of the ECF and spike scripts, with a fake java.exe. No build and no product is necessary.
+# Tests the console log file of run.bat, the scripts of the ECF and spike products, and the console charset, with a fake java.exe. No build and no product is necessary.
 # Run in Windows PowerShell 5.1: powershell -ExecutionPolicy Bypass -File distribution\scripts_test\run_bat_test.ps1
 $scripts = (Resolve-Path "$PSScriptRoot\..\scripts").Path
 $tmp = Join-Path $env:TEMP ('run bat test ' + [Guid]::NewGuid().ToString('N'))
@@ -19,6 +19,7 @@ public static class FakeJava {
             if (!String.IsNullOrEmpty(spec)) Console.Error.WriteLine("    java.specification.version = " + spec + "\r\n    java.vm.specification.version = 99");
             return 0;
         }
+        Console.WriteLine("DIR[" + Environment.CurrentDirectory + "]");
         foreach (string a in args) Console.WriteLine("ARG[" + a + "]");
         Console.WriteLine("CODE_FILE[" + Environment.GetEnvironmentVariable("CODE_FILE") + "]");
         Console.WriteLine("OUT");
@@ -199,30 +200,109 @@ foreach ($cp in 437, 932) {
 }
 $env:CONSOLE_LOG = ''
 
-# The scripts of the ECF and spike products give the same properties. They have no console log file.
-$p = New-Case 'other scripts'
-foreach ($s in 'ecf-host', 'ecf-consumer', 'spike-master', 'spike-detail') {
-    foreach ($cp in 437, 65001, 932, 949, 950) {
-        chcp.com $cp | Out-Null; Start-Bat $p '"-Da=b c"' -Script "run-$s.bat"
-        $flags = @($out | Where-Object { $_ -match '^ARG\[-D.*(encoding|charset)=' }) -join ' '
-        $want = if ($cp -ge 932 -and $cp -le 950) { "ARG[-Dconsole.charset=MS$cp]" } else {
-            $c = if ($cp -eq 437) { 'cp437' } else { 'UTF-8' }
-            "ARG[-Dstdout.encoding=$c] ARG[-Dstderr.encoding=$c] ARG[-Dsun.stdout.encoding=$c] ARG[-Dsun.stderr.encoding=$c]"
-        }
-        Check "${s}_charset_$cp ($flags)" ($flags -eq $want -and $out -contains 'ARG[-Da=b c]' -and $out -contains 'ARG[-jar]' -and $code -eq 7 -and -not (Test-Path "$p\logs"))
-    }
-}
-# The ECF and spike products need Java 17. FAKE_SPEC is the version that the fake java shows.
+# The scripts of the ECF and spike products. FAKE_SPEC is the version that the fake java shows.
 chcp.com 437 | Out-Null
-foreach ($s in 'ecf-host', 'ecf-consumer', 'spike-master', 'spike-detail') {
-    foreach ($v in '1.8', '9', '11', '16', '17', '21', '100', '') {
-        $env:FAKE_SPEC = $v; Start-Bat $p '"-Da=b c"' -Script "run-$s.bat"; $env:FAKE_SPEC = ''
-        if ($v -in '1.8', '9', '11', '16') {
-            $ok = $code -eq 1 -and $out -contains "ERROR: This product needs Java 17 or newer. The java on your PATH is Java $v." -and -not ($out -match '^ARG')
-        } else { $ok = $code -eq 7 -and $out -contains 'ARG[-Da=b c]' -and $out -contains 'ARG[-jar]' -and -not ($out -match 'ERROR') }
-        Check "${s}_java_$v" $ok
+$cp437 = '-Dstdout.encoding=cp437', '-Dstderr.encoding=cp437', '-Dsun.stdout.encoding=cp437', '-Dsun.stderr.encoding=cp437'
+
+# The scripts in a product folder ($product) and in a source tree ($source). Each path has spaces and a caret.
+function New-ProductCase([string]$Name) {
+    $script:product = New-Case "$Name ^ box"
+    $script:source = "$tmp\$Name ^ source\distribution"
+    New-Item -ItemType Directory -Force "$source\scripts" | Out-Null
+    Copy-Item "$scripts\*" "$source\scripts"
+}
+
+function Start-On([string]$Java, [string]$Dir, [string]$Script, [string]$Arguments = '') {
+    $env:FAKE_SPEC = $Java; Start-Bat $Dir $Arguments -Script $Script; $env:FAKE_SPEC = ''
+}
+
+# All lines of the output, without the two last lines of the fake java. cmd can show the long form of a
+# short path (RUNNER~1). Thus TMP replaces the path of the temporary folder.
+function Get-Text {
+    $lines = @($out | Where-Object { $_ -and $_ -ne 'OUT' -and $_ -notmatch '^CODE_FILE\[' })
+    ($lines -replace ('[A-Za-z]:\\.*?' + [regex]::Escape((Split-Path -Leaf $tmp))), 'TMP') -join '|'
+}
+
+# True if the output is the label, and then a start of Java in the folder $Dir with the given arguments.
+function Test-Start([string]$Label, [string]$Dir, [string[]]$Arguments = @()) {
+    $folder = $Dir.Replace($tmp, 'TMP')
+    $jar = "$folder\plugins\org.eclipse.osgi_1.jar"
+    $want = @("Starting ${Label}: $jar", "DIR[$folder]")
+    foreach ($a in $cp437 + $Arguments + @('-jar', $jar, '-configuration', 'configuration', '-console', '-consoleLog')) { $want += "ARG[$a]" }
+    (Get-Text) -ceq ($want -join '|') -and $code -eq 7 -and ($err -join '|') -eq 'ERR'
+}
+
+# Each script starts its own product with its own label, and has its own minimum Java version.
+New-ProductCase 'named'
+foreach ($row in @(
+        @('ecf-host', 'com.kk.pde.ds.ecf.host.product', 'ECF HOST', '17', '16'),
+        @('ecf-consumer', 'com.kk.pde.ds.ecf.consumer.product', 'ECF CONSUMER', '17', '16'),
+        @('spike-master', 'com.kk.pde.ds.spike.master.product', 'spike MASTER (App-1)', '17', '16'),
+        @('spike-detail', 'com.kk.pde.ds.spike.detail.product', 'spike DETAIL (App-2)', '17', '16'))) {
+    $s, $uid, $label, $java, $tooOld = $row
+    $built = "$source\target\products\$uid\win32\win32\x86_64"
+    New-Item -ItemType Directory -Force "$built\plugins" | Out-Null
+    New-Item -ItemType File "$built\plugins\org.eclipse.osgi_1.jar" | Out-Null
+    Start-On $java $product "run-$s.bat" '"-Da=b c"'
+    Check "${s}_product_folder" (Test-Start $label $product @('-Da=b c'))
+    Start-On $java "$source\scripts" "run-$s.bat" '"-Da=b c"'
+    Check "${s}_source_tree" (Test-Start $label $built @('-Da=b c'))
+    Start-On $tooOld $product "run-$s.bat"
+    Check "${s}_java_$tooOld" ($code -eq 1 -and (Get-Text) -ceq "ERROR: This product needs Java $java or newer. The java on your PATH is Java $tooOld.")
+}
+
+# The Java check of launch-product.bat, with a script that is not one of the four.
+New-ProductCase 'java check'
+foreach ($java in '8', '17') {
+    Set-Content -Encoding ASCII -LiteralPath "$product\run-test-$java.bat" -Value '@echo off', 'setlocal disabledelayedexpansion',
+        'set "PRODUCT_UID=test.product"', 'set "PRODUCT_LABEL=TEST"', "set `"MIN_JAVA=$java`"",
+        'set RUN_ARGS=%*', 'cd /d "%~dp0"', 'call .\launch-product.bat'
+}
+foreach ($row in @(
+        @('17', 'stops', @('1.8', '9', '11', '16')),
+        @('17', 'starts', @('17', '21', '100', '')),
+        @('8', 'stops', @('1.7')),
+        @('8', 'starts', @('1.8', '9', '17')))) {
+    $java, $result, $specs = $row
+    foreach ($v in $specs) {
+        Start-On $v $product "run-test-$java.bat"
+        $ok = if ($result -eq 'starts') { Test-Start 'TEST' $product } else {
+            $code -eq 1 -and (Get-Text) -ceq "ERROR: This product needs Java $java or newer. The java on your PATH is Java $v."
+        }
+        Check "java_check_${java}_${result}_$v" $ok
     }
 }
+
+# Each argument reaches Java unchanged. cmd removes a caret that is not in quotes: one time before the
+# script starts, and one time in the script.
+New-ProductCase 'arguments'
+Start-On '21' $product 'run-ecf-host.bat' '"-Da=b c" "-Dc=x^y" -Dq=\"x\" "-Dt=\"b  c\"" "-Dr=100 % z" "-Db=x!y!z" "-Dm=x^y!" "-Dw=x & y" -Dp=b(c) -Dz=x^^^^y'
+Check 'product_arguments' (Test-Start 'ECF HOST' $product @('-Da=b c', '-Dc=x^y', '-Dq="x"', '-Dt="b  c"', '-Dr=100 % z', '-Db=x!y!z', '-Dm=x^y!', '-Dw=x & y', '-Dp=b(c)', '-Dz=x^y'))
+
+$p = New-Case 'x! & (y)'; Start-On '21' $p 'run-ecf-host.bat'
+Check 'product_folder_with_special_characters' (Test-Start 'ECF HOST' $p)
+
+# Without the framework, the script tells the folder and the build command.
+New-ProductCase 'no framework'
+Remove-Item -LiteralPath "$product\plugins\org.eclipse.osgi_1.jar"
+$hint = 'Hint: run "mvnw.cmd clean verify" from the project root first.'
+Start-On '21' $product 'run-ecf-host.bat'
+Check 'no_framework_product_folder' ($code -eq 1 -and (Get-Text) -ceq "ERROR: Could not find org.eclipse.osgi jar in: $($product.Replace($tmp, 'TMP'))\plugins\|$hint")
+Start-On '21' "$source\scripts" 'run-ecf-host.bat'
+Check 'no_framework_source_tree' ($code -eq 1 -and (Get-Text) -ceq "ERROR: Could not find org.eclipse.osgi jar in: $($source.Replace($tmp, 'TMP'))\target\products\com.kk.pde.ds.ecf.host.product\win32\win32\x86_64\plugins\|$hint")
+
+# The launcher gives the same charset properties as run.bat. It has no console log file.
+$p = New-Case 'product charset'
+foreach ($cp in 437, 65001, 932, 949, 950) {
+    chcp.com $cp | Out-Null; Start-Bat $p '"-Da=b c"' -Script 'run-ecf-host.bat'
+    $flags = @($out | Where-Object { $_ -match '^ARG\[-D.*(encoding|charset)=' }) -join ' '
+    $want = if ($cp -ge 932 -and $cp -le 950) { "ARG[-Dconsole.charset=MS$cp]" } else {
+        $c = if ($cp -eq 437) { 'cp437' } else { 'UTF-8' }
+        "ARG[-Dstdout.encoding=$c] ARG[-Dstderr.encoding=$c] ARG[-Dsun.stdout.encoding=$c] ARG[-Dsun.stderr.encoding=$c]"
+    }
+    Check "product_charset_$cp ($flags)" ($flags -eq $want -and $out -contains 'ARG[-Da=b c]' -and $out -contains 'ARG[-jar]' -and $code -eq 7 -and -not (Test-Path "$p\logs"))
+}
+
 $p = New-Case 'a ^ b'; chcp.com 437 | Out-Null; Start-Bat $p
 Check 'caret_in_script_path' ($out -contains 'ARG[-Dsun.stdout.encoding=cp437]' -and $code -eq 7 -and -not $err)
 chcp.com 437 | Out-Null

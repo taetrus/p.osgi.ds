@@ -33,7 +33,7 @@ jobs:
       - name: Test pde2tycho (migration tool, outside the Tycho reactor)
         run: ./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify
 
-      - name: Test the console log file of run.sh
+      - name: Test the shell scripts (console log file, launcher of the ECF and spike products)
         run: bash distribution/scripts_test/run_sh_test.sh
 
       - name: Set up Node 22

@@ -78,7 +78,7 @@ GitHub Actions runs the workflow on each push to `main` and on each pull request
 1. Set up JDK 21 (Temurin) with `actions/setup-java@v6` and `cache: maven`. This step restores two caches: the Maven repository (`~/.m2/repository`) and the Maven distribution of the wrapper (`~/.m2/wrapper/dists`). The other jobs use the same step.
 2. Run `./mvnw --batch-mode --no-transfer-progress clean verify`.
 3. Run `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`. This step tests the PDE-to-Tycho migration tool, which is outside the Tycho reactor.
-4. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh` and the Java check of the ECF and spike scripts. It also tests that each shell script stops on a system that is not macOS.
+4. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh`, and the launcher and the 4 scripts of the ECF and spike products. It also tests that each shell script stops on a system that is not macOS.
 5. Set up Node 22 with `actions/setup-node@v7`. Then run `node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js`. This step tests the [line editor and the settings rules of the Terminal page](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings). The Maven build does not run these tests.
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
@@ -89,7 +89,7 @@ The `windows-docs-phase` job runs the Windows commands of the docs on `windows-l
 - The single-test commands of [testing.md](testing.md), in each shell.
 - A start of the product with `run.bat`, an HTTP request to `/api/greet` and a PowerShell call to the MCP server.
 - With the same product, the terminal commands of [webconsole-terminal.md](webconsole-terminal.md#check-the-terminal-on-windows), in each PowerShell. They send `exec` without and with the token, read the stream and look for `echo äöü` output.
-- The console log file of `run.bat`: the file of the running product, and `distribution/scripts_test/run_bat_test.ps1` with a fake `java.exe`. The charset of the Logback lines in the file. These three checks are not commands of the docs.
+- The console log file of `run.bat`: the file of the running product, and `distribution/scripts_test/run_bat_test.ps1` with a fake `java.exe`. This test script also tests the launcher and the 4 scripts of the ECF and spike products. The charset of the Logback lines in the file. These three checks are not commands of the docs.
 - A pde2tycho scan with `pde2tycho.bat`, and a build that continues from `distribution`.
 
 The harness script `.github/verify-windows/verify.ps1` finds each command by the text of its line in the doc. If you change such a line, change the anchor in the script too.
@@ -180,8 +180,8 @@ The `maven-antrun-plugin` step runs in the `package` phase, after the products e
 
 1. It changes the bundle paths in each `config.ini` from `reference:file:` to `reference:file:../plugins/`. This lets `java -jar` start the product.
 2. It copies `settings/mcp.json`, `logback.xml`, the health check `*.config` files and `run.sh`/`run.bat` into the main product. On macOS, `settings/` is in `Eclipse.app/Contents/Eclipse`, next to `run.sh`. The Windows product also gets `console-charset.bat` and `console-tee.ps1`.
-3. It copies `logback.xml` and the related run scripts into the ECF and spike products. Their Windows products also get `console-charset.bat`. One Ant `macrodef` (`product-files`) does these copies for all 5 products.
-4. It sets mode 755 on the `.sh` scripts.
+3. It copies `logback.xml`, the related run script and the launcher (`launch-product.sh` or `launch-product.bat`) into the ECF and spike products. Their Windows products also get `console-charset.bat`. The Ant `macrodef` `product-files` does the copies that all 5 products need. The `macrodef` `launched-product-files` adds the launcher.
+4. It sets mode 755 on the `run*.sh` scripts. `launch-product.sh` does not need it, because the run scripts load that file.
 5. It makes the two main product archives, with the changed `config.ini`. The macOS archive keeps mode 755 on `run.sh`.
 
 ### Build environments
@@ -587,11 +587,12 @@ p.osgi.ds/
     │   ├── logback.xml               # Logging configuration
     │   └── configs/                  # Health check configs
     │       └── *.config                 # 6 health check files
-    ├── scripts_test/                 # Tests of run.sh and the .bat files (not shipped)
-    └── scripts/                      # 10 launchers (.sh and .bat for each)
+    ├── scripts_test/                 # Tests of the .sh and .bat files (not shipped)
+    └── scripts/                      # 5 run scripts and their helpers
         ├── run.sh / run.bat                            # Main product
         ├── console-tee.ps1                             # Console log file on Windows
         ├── console-charset.bat                         # Code page of the console, for the .bat files
+        ├── launch-product.sh / launch-product.bat      # Launcher of the 4 scripts below
         ├── run-ecf-host.sh / run-ecf-host.bat
         ├── run-ecf-consumer.sh / run-ecf-consumer.bat
         ├── run-spike-master.sh / run-spike-master.bat
@@ -634,10 +635,11 @@ The tables below give the purpose of the important files. The tree in [Project s
 | `distribution/scripts/run.sh` | macOS launcher for the main product |
 | `distribution/scripts/run.bat` | Windows launcher for the main product |
 | `distribution/scripts/console-tee.ps1` | Writes the console log file for `run.bat` |
-| `distribution/scripts/console-charset.bat` | Finds the code page of the Windows console for the `.bat` launchers. The build copies it into each Windows product. |
-| `distribution/scripts_test/` | Tests of the console log file, of the console charset, of the Java check and of the system check of the shell scripts: `run_sh_test.sh` and `run_bat_test.ps1` |
-| `distribution/scripts/run-ecf-{host,consumer}.{sh,bat}` | ECF host and consumer launchers |
-| `distribution/scripts/run-spike-{master,detail}.{sh,bat}` | Spike master and detail launchers |
+| `distribution/scripts/console-charset.bat` | Finds the code page of the Windows console for `run.bat` and `launch-product.bat`. The build copies it into each Windows product. |
+| `distribution/scripts/launch-product.{sh,bat}` | The launcher of the ECF and spike products, one file for each system. Refer to [running.md](running.md#scripts-of-the-ecf-and-spike-products). |
+| `distribution/scripts/run-ecf-{host,consumer}.{sh,bat}` | Start the ECF host and consumer products through the launcher |
+| `distribution/scripts/run-spike-{master,detail}.{sh,bat}` | Start the spike master and detail products through the launcher |
+| `distribution/scripts_test/` | `run_sh_test.sh` and `run_bat_test.ps1`. They test the console log file, the launcher, the Java check, the console charset (Windows) and the system check (shell scripts). |
 
 ### Application sources
 
@@ -678,7 +680,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |
 | Health checks | 7 (1 custom and 6 file-based) |
-| Launcher scripts | 10 (`run`, `run-ecf-host/consumer`, `run-spike-master/detail`, each as `.sh` and `.bat`) |
+| Run scripts | 10 (`run`, `run-ecf-host/consumer`, `run-spike-master/detail`, each as `.sh` and `.bat`). The 8 ECF and spike scripts use 2 launchers (`launch-product.sh` and `launch-product.bat`). |
 | Products | 5 (main, ecf.host, ecf.consumer, spike.master, spike.detail), each for Windows and macOS |
 | Start levels | 5 (0 to 4) |
 | Target dependencies | 49 Maven coordinates in the `.target` file |
