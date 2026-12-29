@@ -5,6 +5,12 @@ if [ -z "$BASH_VERSION" ]; then
     exec bash "$0" "$@"
 fi
 
+# The products are for macOS and Windows.
+if [ "$(uname -s)" != "Darwin" ]; then
+    echo "ERROR: Unsupported OS ($(uname -s)). This script runs on macOS only. On Windows, use run.bat instead."
+    exit 1
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # Detect if we're inside a product directory (plugins/ sits next to us)
@@ -12,20 +18,9 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 if [ -d "$SCRIPT_DIR/plugins" ]; then
     PRODUCT_DIR="$SCRIPT_DIR"
 else
-    # Running from source — navigate to the built product for this OS
+    # Running from source — navigate to the built macOS product
     BASE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-    case "$(uname -s)" in
-        Darwin)
-            PRODUCT_DIR="$BASE_DIR/target/products/com.kk.pde.ds.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse"
-            ;;
-        Linux)
-            PRODUCT_DIR="$BASE_DIR/target/products/com.kk.pde.ds.product/linux/gtk/x86_64"
-            ;;
-        *)
-            echo "ERROR: Unsupported OS. On Windows, use run.bat instead."
-            exit 1
-            ;;
-    esac
+    PRODUCT_DIR="$BASE_DIR/target/products/com.kk.pde.ds.product/macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse"
 fi
 
 # Find the OSGi framework jar (wildcard avoids hardcoding the version)
@@ -47,11 +42,7 @@ esac
 
 # True if a process has the file open: a running instance still writes to it.
 in_use() {
-    if [ -d /proc/self/fd ]; then
-        ls -l /proc/[0-9]*/fd 2>/dev/null | grep -qF -- "-> $(pwd -P)/$1"
-    else
-        lsof -- "$1" >/dev/null 2>&1
-    fi
+    lsof -- "$1" >/dev/null 2>&1
 }
 
 # Keeps the newest 5 files of earlier starts and each open file, and makes the file of this start.
