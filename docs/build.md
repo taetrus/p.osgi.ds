@@ -551,10 +551,10 @@ p.osgi.ds/
 │   │   ├── ChatPanel.java            # Message display (styled)
 │   │   ├── InputPanel.java           # Text input + buttons
 │   │   ├── SettingsDialog.java       # API key / model / base URL editor
-│   │   ├── ModelFetcher.java         # /v1/models query (tool-capable models only)
+│   │   ├── ModelFetcher.java         # Model list (tool-capable models only)
 │   │   ├── MarkdownStyler.java       # Markdown rendering of replies
 │   │   └── DarkTheme.java            # Swing dark theme
-│   └── src_test/                     # ChatConfigTest, MarkdownStylerTest
+│   └── src_test/                     # ChatConfigTest, MarkdownStylerTest, ModelFetcherTest
 │
 ├── com.kk.pde.ds.rag/                # Document Q&A (RAG) bundle
 │   ├── OSGI-INF/
@@ -686,7 +686,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 |--------|-------|
 | Maven modules | 21 in the root pom. The reactor has 22 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
 | Application bundles | 18 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, openrouter, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 312 in 43 classes across 12 bundles: 299 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Tests | 317 in 44 classes across 12 bundles: 304 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
 | Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
 | Tests of the terminal page script | 44 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |

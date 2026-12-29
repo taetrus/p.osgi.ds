@@ -98,7 +98,7 @@ flowchart TB
 - `GreetTool` is the only `mcp.server` tool with a reference. It needs `IGreet`, so `mcp.server` imports `com.kk.pde.ds.api`.
 - `McpServlet` speaks JSON-RPC 2.0 at `/mcp`. It handles `initialize`, `notifications/initialized`, `tools/list` and `tools/call`.
 - `OpenRouterAgent` runs the agent loop for a maximum of 10 turns. It calls each tool by name through the registry, in the same JVM. It does not use `/mcp`.
-- `ModelEndpoint` (in `openrouter`) sends the chat requests of the agent and the embedding requests of `rag` to OpenRouter or a local server. It owns the settings, the HTTP exchange and the failures. It is a plain class and not a DS service: production and tests use the same class with different base URLs.
+- `ModelEndpoint` (in `openrouter`) sends the chat requests of the agent, the model list requests of `chatbot` and the embedding requests of `rag`. They go to OpenRouter or a local server. It owns the settings, the HTTP exchange and the failures. It is a plain class and not a DS service: production and tests use the same class with different base URLs.
 - `LlmChatServlet` (`/llm/chat`) calls `OpenRouterAgent.chat()` with a new history for each request. `ChatService` keeps a history list and calls `OpenRouterAgent.chatWithHistory()`.
 - `McpClient` has no DS reference, and its manifest imports no project package. It speaks only HTTP. It waits 3 seconds after activation, then sends these requests to `http://localhost:8080/mcp`:
   1. `initialize`
@@ -236,5 +236,5 @@ When you add or change a component, do these steps:
 - **The LLM agent does not use HTTP to call tools.** `OpenRouterAgent` references `IMcpToolRegistry` and calls each tool through it in the same JVM. The `/mcp` servlet is for external MCP clients.
 - **Two entry points use one agent.** `LlmChatServlet` has no history. `ChatService` keeps a multi-turn history. Both use the one `OpenRouterAgent` component.
 - **Three paths use one registry.** `McpServlet`, `LlmChatServlet` and `ChatService` all reach `IMcpTool.execute()` through `McpToolRegistry.callTool()`. Thus the lookup, the exception handling and the log lines of a tool call are in one place. A new tool service is available on all three paths at the same time.
-- **The rules of the model endpoint have one home.** `ModelEndpoint` finds the API key, the model and the base URL. It gives each failure a reason. The chat window, `/llm/chat` and the embeddings thus use the same sequence of sources. `ModelFetcher` (model list) still has its own HTTP code.
+- **The rules of the model endpoint have one home.** `ModelEndpoint` finds the API key, the model and the base URL. It gives each failure a reason. The chat window, its model list, `/llm/chat` and the embeddings thus use the same sequence of sources.
 - **`mcp.client` has no compile-time link to the server.** It imports no `mcp.api` or `mcp.server` package. Thus it tests the public protocol over HTTP, as an external MCP client does.
