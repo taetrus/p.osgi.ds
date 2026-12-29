@@ -132,7 +132,27 @@ java $OFFLINE_XML "$@" -jar "$OSGI_JAR" -configuration configuration -console -c
 - The scripts put all your arguments **before** `-jar`. Thus `-D` flags and other JVM options get to the JVM. The Equinox launcher arguments stay after the jar.
 - Only `run.sh` and `run.bat` set the `OFFLINE_XML` flags.
 
-The ECF and spike demos have their own scripts in `distribution/scripts/` (`run-ecf-host`, `run-ecf-consumer`, `run-spike-master`, `run-spike-detail`). Refer to [ecf-remote-services.md](ecf-remote-services.md).
+### Scripts of the ECF and spike products
+
+The ECF and spike demos have their own scripts in `distribution/scripts/`: `run-ecf-host`, `run-ecf-consumer`, `run-spike-master` and `run-spike-detail`. For the procedures, refer to [ecf-remote-services.md](ecf-remote-services.md) and [spike-isolation-results.md](spike-isolation-results.md).
+
+Each script gives only three values:
+
+| Value | Example |
+|-------|---------|
+| `PRODUCT_UID`: the ID of the product | `com.kk.pde.ds.ecf.host.product` |
+| `PRODUCT_LABEL`: the text in the `Starting ...` line | `ECF HOST` |
+| `MIN_JAVA`: the minimum Java version | `17` |
+
+The script then starts the launcher, which has all the rules: `launch-product.sh` on macOS and `launch-product.bat` on Windows. To change a rule, change it in these two files. Do not start the launcher directly.
+
+The launcher does steps 1 to 4 of the list above. Then it does these steps:
+
+1. It examines the Java version. If the `java` on your `PATH` is older than `MIN_JAVA`, it stops with an `ERROR` line and exit code 1.
+2. On Windows, it finds the code page of the console for Java.
+3. It changes to the product directory and starts Java. It makes no console log file and does not set the `OFFLINE_XML` flags.
+
+To add a script for a new product, copy one of the four scripts (`.sh` and `.bat`) and change the values. Then add a `launched-product-files` line to `distribution/pom.xml`. The build copies the script and the launcher into the product. The build fails if one of these files is missing.
 
 ## Give arguments to the JVM
 
@@ -145,6 +165,8 @@ The scripts send each argument to the JVM.
 # Give JVM options
 ./distribution/scripts/run.sh -Xmx512m -Xms256m
 ```
+
+Put an argument with a space or a special character in quotes. In `cmd.exe`, this is also necessary for `^` and `&`. Example: `run.bat "-Dkey=a^b"`.
 
 A `-D` flag on the command line overrides the same key in `config.ini`. For example, `-Dorg.osgi.service.http.port=8081` moves the HTTP server to port 8081. The `com.kk.pde.ds.mcp.client` bundle connects to `http://localhost:8080/mcp` by default. On a different port, also set `-Dmcp.server.url=http://localhost:8081/mcp`. If you do not, the client logs `Failed to connect to MCP server`. The other features continue to operate.
 
@@ -386,6 +408,8 @@ Test status on 2026-12-01:
 - On the same PC, the test sent `Ctrl+C` through a remote terminal in `cmd` and PowerShell, with `Y` and with `N`. The four files were complete. The exit codes were 0 (`cmd`) and 255 (PowerShell) with `Y`, and 130 with `N`.
 - The ECF and spike products ran in an interactive console (ConPTY) with their `.bat` scripts. They ran on 857 and 932 on Java 17 and 21, and on 1254 on Java 21 (20 runs). The Logback lines with letters of the code page were right.
 - The ECF and spike scripts stopped with the error on Java 8 (macOS and Windows) and on Java 11 (Windows). They started the products on Java 17 (macOS and Windows) and Java 21 (Windows).
+- On 2026-12-29, the launcher `launch-product` replaced the rules in these scripts. With it, the four shell scripts found the real products on macOS and loaded the main class of the framework on Java 17 and 21 (`--dry-run`). They stopped with the error on Java 8. The real ECF consumer ran on Java 21 and received typed commands and an argument with a space and a `^`.
+- Not tested with the launcher: the real ECF host and the real spike products in full operation, and a real product on Windows.
 - Not tested: a physical keyboard in `cmd` or with the answer `N`, and other code pages.
 
 ## Remote debugging
