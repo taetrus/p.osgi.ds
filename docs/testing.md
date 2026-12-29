@@ -556,7 +556,7 @@ log. The file is in `src_test/`, thus it is not in the bundle jar.
 
 ### D.1 Test classes
 
-The project contains thirty-six tier 1 classes and four tier 2 classes. The total test count is in
+The project contains thirty-nine tier 1 classes and four tier 2 classes. The total test count is in
 [build.md, Statistics](build.md#statistics). The table gives the count of each class. The Javadoc of each class is a short lesson about one test idea.
 
 | Bundle | Class | Tier | Tests | What the class teaches |
@@ -569,7 +569,10 @@ The project contains thirty-six tier 1 classes and four tier 2 classes. The tota
 | `com.kk.pde.ds.mcp.server` | `McpToolRegistryTest` | 1 | 8 | Call a tool by name, the one operation that all callers use. Each tool is a small lambda. Lookup, a failure, an exception, sources, and a tool that returns `null`. |
 | `com.kk.pde.ds.mcp.server` | `CalculatorToolTest` | 1 | 5 | The output format of a number, and a regression test: `(long) 1e20` is `Long.MAX_VALUE`. Division by zero and an invalid argument are failures. |
 | `com.kk.pde.ds.mcp.server` | `SimpleToolsTest` | 1 | 3 | The argument checks of `echo` and `date_time`. |
-| `com.kk.pde.ds.mcp.llm` | `OpenRouterAgentTest` | 1 | 11 | A loop that calls a remote model, with no network: a subclass replaces the package-private `post` with a queue of canned answers. Tool calls, failed tool calls, sources, early stops, provider errors and the turn limit. A regression test: a line in a document that looks like a citation became a source. |
+| `com.kk.pde.ds.openrouter` | `ModelEndpointTest` | 1 | 22 | The real HTTP code against a small local server (`LocalModelEndpoint`). The request headers. The reason and the text of each failure: an error status, no body, an incomplete answer, no connection. A regression test: the error text of Java contained the API key. The test also reads the log lines. |
+| `com.kk.pde.ds.openrouter` | `ModelEndpointSettingsTest` | 1 | 9 | A value with four sources, and the sequence of them. Java cannot set an environment variable of its own process, so a package-private constructor takes the variables as a map. A false proxy makes sure that no request goes to OpenRouter. |
+| `com.kk.pde.ds.openrouter` | `SavedSettingsTest` | 1 | 6 | A settings file in a `@TempDir`: missing, not readable, with other lines. Two threads: a read during a write must see a complete file. |
+| `com.kk.pde.ds.mcp.llm` | `OpenRouterAgentTest` | 1 | 18 | A loop that calls a remote model, with no network. A small local server gives the scripted answers, and a settings file in a `@TempDir` gives its address. So the real HTTP code runs. Tool calls, failed tool calls, sources, early stops, failures of the endpoint and the turn limit. The model of the request, a saved setting that changes between two requests, and a chat with no key. A regression test: a line in a document that looks like a citation became a source. |
 | `com.kk.pde.ds.rag` | `SlidingWindowChunkerTest` | 1 | 5 | A component that reads system properties in `@Activate`: call `activate()` with no property set to get the defaults. A regression test: a long paragraph was repeated in full as overlap. |
 | `com.kk.pde.ds.rag` | `InMemoryVectorStoreTest` | 1 | 4 | A plain class behind a service interface: cosine ranking, `topK`, other vector sizes, and `replaceSource` for one document only. The store refuses a batch with a missing vector. |
 | `com.kk.pde.ds.rag` | `DocumentIngestionServiceImplTest` | 1 | 6 | Wire a DS component by hand: real stages and fakes (`Fakes`: word-count embeddings, a text parser). `@TempDir` folders. Regression tests: two `README.md` files in two folders, and `@Deactivate` that must stop the startup thread. |
@@ -580,7 +583,7 @@ The project contains thirty-six tier 1 classes and four tier 2 classes. The tota
 | `com.kk.pde.ds.rag` | `IngestDocumentsToolTest` | 1 | 6 | A tool on the real ingestion service, with a fake parser that cannot read some files. Which ingests are failures. |
 | `com.kk.pde.ds.chatbot` | `MarkdownStylerTest` | 1 | 3 | Swing text attributes with no screen: the parse returns plain segments. A regression test for an image that showed `[null]`. |
 | `com.kk.pde.ds.mcp.server` | `HttpFetchToolTest` | 1 | 6 | A test server on a loopback `ServerSocket`. A regression test for a security change: the tool must not follow a redirect. An HTTP 404 is a result, but no answer is a failure. |
-| `com.kk.pde.ds.chatbot` | `ChatConfigTest` | 1 | 6 | Settings with several sources (file, `-D`, environment, default). The difference between the saved value and the effective value. A regression test for a real bug: the Settings dialog saved a key from the environment. `@TempDir`, and how to restore system properties after a test. |
+| `com.kk.pde.ds.chatbot` | `ChatConfigTest` | 1 | 8 | Settings with several sources (file, `-D`, environment, default). The difference between the saved value and the effective value. A regression test for a real bug: the Settings dialog saved a key from the environment. `@TempDir`, and how to restore system properties after a test. |
 | `com.kk.pde.ds.spike.master` | `CatalogServiceImplTest` | 1 | 10 | The state of a DS component. The test calls the `@Activate` method directly from `@BeforeEach`. |
 | `com.kk.pde.ds.imp` | `GreetHealthCheckTest` | 1 | 6 | **Mockito, part 1.** Why a test needs a test double. A hand-written double and `mock()`. `doThrow(...).when(mock).greet()` for a `void` method. `verify`, `times(1)` and `verifyNoMoreInteractions`. `@ExtendWith(MockitoExtension.class)`, `@Mock`, and `@InjectMocks` into a private `@Reference` field. |
 | `com.kk.pde.ds.spike.master` | `MasterAppTest` | 1 | 7 | **Mockito, part 2.** `when(...).thenReturn(...)`, `ArgumentCaptor`, `InOrder`, `spy()` and its two problems. Swing code without a screen, with `SwingUtilities.invokeAndWait`. |
@@ -602,9 +605,10 @@ The project contains thirty-six tier 1 classes and four tier 2 classes. The tota
 | `com.kk.pde.ds.imp` | `GreetServiceIT` | 2 | 3 | **In the framework, part 1.** The bundle is ACTIVE. SCR registers `IGreet`, and the service is a `Greet`. Real DS injection supplies the `@Reference` of the health check. |
 | `com.kk.pde.ds.spike.master` | `CatalogServiceIT` | 2 | 3 | **In the framework, part 2.** SCR calls `@Activate` (five items). SCR registers `ICatalogService` with the `service.exported.*` properties that the ECF export needs. |
 
-`com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server`, `com.kk.pde.ds.mcp.llm`, `com.kk.pde.ds.rag`, `com.kk.pde.ds.chatbot`, `com.kk.pde.ds.app`, `com.kk.pde.ds.mcp.client` and `com.kk.pde.ds.spike.detail` have no `*IT` class on purpose. `mcp.api`
-contains only an API and registers no service, so a framework start can show nothing. The `mcp.server`
-tools, the agent loop and the RAG stages are plain classes with a test seam or a fake. The
+`com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server`, `com.kk.pde.ds.openrouter`, `com.kk.pde.ds.mcp.llm`, `com.kk.pde.ds.rag`, `com.kk.pde.ds.chatbot`, `com.kk.pde.ds.app`, `com.kk.pde.ds.mcp.client` and `com.kk.pde.ds.spike.detail` have no `*IT` class on purpose. `mcp.api`
+contains only an API and registers no service, so a framework start can show nothing. `openrouter`
+contains plain classes and registers no service. The `mcp.server`
+tools, the agent loop and the RAG stages are plain classes with a test seam, a fake or a local server. The
 `chatbot` component needs the LLM bundle and a screen, and `ChatConfigTest` already tests its logic.
 The `app` and `spike.detail` components open windows, and their tests replace the windows or run with no frames.
 
@@ -612,8 +616,8 @@ Read the classes in this sequence:
 
 1. `GreetTest`
 2. `JsonTest`, `DockLayoutTest`, `SpikeValueObjectsTest`, `CatalogServiceImplTest`, `ChatConfigTest`, `CalculatorToolTest`, `HttpFetchToolTest` and `MarkdownStylerTest`
-3. `McpToolRegistryTest`, `McpServletTest` and `OpenRouterAgentTest`: a test seam in production code
-4. `DocumentIngestionServiceImplTest`, `IngestDocumentsToolTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes. Then `OpenAiEmbeddingClientTest` and `EmbeddingFailureTest`: a local server
+3. `McpToolRegistryTest` and `McpServletTest`: a test seam in production code
+4. `DocumentIngestionServiceImplTest`, `IngestDocumentsToolTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes. Then `ModelEndpointTest`, `OpenRouterAgentTest`, `OpenAiEmbeddingClientTest` and `EmbeddingFailureTest`: a local server
 5. `AppTest`, `DetailAppTest` and `McpClientTest`: the lifecycle across the SCR thread and the EDT
 6. `GreetHealthCheckTest`
 7. `MasterAppTest`

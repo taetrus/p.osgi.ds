@@ -275,27 +275,27 @@ See [webconsole-terminal.md](webconsole-terminal.md).
 
 ### `No endpoints found for <model>`
 
-**Symptom:** the chatbot or `/llm/chat` shows `Error from OpenRouter: No endpoints found for <model>.`
+**Symptom:** the chatbot or `/llm/chat` shows `Error: the model endpoint gave HTTP ...: No endpoints found for <model>.`
 
-**Cause:** OpenRouter does not supply that model now. The earlier defaults `google/gemini-flash-1.5` and `minimax/minimax-m3.1-flash:free` are gone. The default model is now `z-ai/glm-5.3:free`.
+**Cause:** OpenRouter does not supply that model now. The earlier defaults `google/gemini-flash-1.5` and `minimax/minimax-m3.1-flash:free` are gone. For the default model of today, see [llm-and-chatbot.md](llm-and-chatbot.md#the-default-model).
 
 **Fix:** set a model that OpenRouter supplies. Use one of these methods:
 
-- Start the product with `-Dopenrouter.model=<model-id>`.
+- Start the product with `-Dopenrouter.model=<model-id>`, or set the environment variable `OPENROUTER_MODEL`.
 - In the chatbot, click **Settings** and set the model.
 - For `/llm/chat`, send the key `model` in the request.
 
-The chatbot reads the model in this order: `settings/chatbot.properties`, then `-Dopenrouter.model`, then the default. A model in `settings/chatbot.properties` thus overrides `-Dopenrouter.model`. To use the `-D` value, clear the model in the Settings dialog or in that file.
+The chatbot and `/llm/chat` read the model in this order: `settings/chatbot.properties`, `-Dopenrouter.model`, `OPENROUTER_MODEL`, then the default. A model in `settings/chatbot.properties` thus overrides the other values. To use the `-D` value, clear the model in the Settings dialog or in that file.
 
 ### `Provider returned error`
 
-**Symptom:** the chatbot or `/llm/chat` shows `Error from OpenRouter: Provider returned error (...)`.
+**Symptom:** the chatbot or `/llm/chat` shows `Error: the model endpoint gave HTTP ...: Provider returned error (...)`.
 
-**Cause:** the provider of the model refused the request. The text in parentheses comes from the provider. Example: `z-ai/glm-5.3:free is temporarily rate-limited upstream`. All users of a free model share one limit.
+**Cause:** the provider of the model refused the request. The text in parentheses comes from the provider. Example: `<model> is temporarily rate-limited upstream`. All users of a free model share one limit.
 
 **Fix:** wait one minute and send the request again. On 2026-12-16, the same request passed one minute after three such errors. If the error continues, select a different model (see [`No endpoints found for <model>`](#no-endpoints-found-for-model)).
 
-For other `Error from OpenRouter: ...` messages, examine the API key, the model name and your OpenRouter credit balance.
+For other `Error: the model endpoint gave HTTP ...` messages, examine the API key, the model name and your OpenRouter credit balance. For all texts and their causes, see [llm-and-chatbot.md](llm-and-chatbot.md#requests-to-the-model-endpoint).
 
 ## Problems in other documents
 

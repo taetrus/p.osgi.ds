@@ -83,9 +83,9 @@ The launcher sets only these properties itself. A `-D` option has priority over 
 |----------|-------|
 | `osgi.console` | The value of `-Dosgi.console.port`. If it is not set, the console uses stdin and stdout. |
 | `javax.xml.accessExternalDTD`, `javax.xml.accessExternalSchema`, `javax.xml.accessExternalStylesheet` | Empty, as in the run script. The XML parsers do not load external files. |
-| `openrouter.model`, `openrouter.base.url` | The environment variables `OPENROUTER_MODEL` and `OPENROUTER_BASE_URL`. The bundles read only the system properties. |
+| `openrouter.model`, `openrouter.base.url` | The environment variables `OPENROUTER_MODEL` and `OPENROUTER_BASE_URL`. The chat reads these variables itself, but the embeddings client reads the base URL only from the system property. |
 
-The bundles read `OPENROUTER_API_KEY` themselves. The launcher does not make a system property from it.
+The bundles read `OPENROUTER_API_KEY` themselves. The launcher does not make a system property from it. For the sequence of the sources, see [llm-and-chatbot.md](llm-and-chatbot.md#precedence).
 
 ### Contents of the JAR
 

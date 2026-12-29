@@ -600,7 +600,7 @@ bridge does these steps:
 
 1. It reads all tools from the OSGi service registry.
 2. It changes them to the OpenAI function-calling format.
-3. It runs the agent loop with the OpenRouter API.
+3. It runs the agent loop with the model endpoint (OpenRouter or a local server).
 4. It sends the final LLM answer.
 
 **Warning:** Each `/llm/chat` request sends data to OpenRouter and uses your OpenRouter
@@ -608,8 +608,8 @@ credit.
 
 #### Set the API key
 
-Get your API key from https://openrouter.ai/settings/keys. Then use one of these two
-methods:
+A local server needs no key. For OpenRouter, get your API key from
+https://openrouter.ai/settings/keys. Then use one of these two methods:
 
 1. Set the environment variable `OPENROUTER_API_KEY` before you start the application:
 
@@ -633,12 +633,13 @@ methods:
    distribution\scripts\run.bat -Dopenrouter.api.key=sk-or-v1-your-key-here
    ```
 
-If you set the two, the system property has priority.
+If you set the two, the system property has priority. A key that you saved in the **Settings** dialog
+of the chatbot has priority over the two. Refer to [llm-and-chatbot.md](llm-and-chatbot.md#precedence).
 
 #### Select a model (optional)
 
-The default model is `z-ai/glm-5.3:free`. To use a different model, add
-`-Dopenrouter.model`:
+For the default model, refer to [llm-and-chatbot.md](llm-and-chatbot.md#the-default-model). To use a
+different model, add `-Dopenrouter.model`:
 
 ```bash
 ./distribution/scripts/run.sh \
@@ -698,7 +699,8 @@ curl -s -X POST http://localhost:8080/llm/chat \
 
 | Symptom | Correction |
 |---------|------------|
-| `Error: No API key found. Set OPENROUTER_API_KEY env var or start with -Dopenrouter.api.key=your_key` | Set the API key (refer to "Set the API key"). Then start the application again. |
-| `Error from OpenRouter: No endpoints found for <model>.` | OpenRouter does not supply that model now. Free models can disappear. Set `-Dopenrouter.model`, or send the key `model` in the request. Refer to [llm-and-chatbot.md](llm-and-chatbot.md#the-default-model). |
-| `Error from OpenRouter: ...` (other message) | Examine the key, the model name and your OpenRouter credit balance. |
-| `LlmChatServlet` is not in `scr:list`. | Make sure that the bundle `com.kk.pde.ds.mcp.llm` is `ACTIVE`. Enter `ss mcp.llm` in the OSGi console. |
+| `Error: no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key, or save a key in the Settings dialog` | Set the API key (refer to "Set the API key"). Then start the application again. |
+| `Error: the model endpoint gave HTTP ...: No endpoints found for <model>.` | OpenRouter does not supply that model now. Free models can disappear. Set `-Dopenrouter.model`, or send the key `model` in the request. Refer to [llm-and-chatbot.md](llm-and-chatbot.md#the-default-model). |
+| `Error: the model endpoint gave HTTP ...` (other message) | Examine the key, the model name and your OpenRouter credit balance. |
+| `Error: no answer from the model endpoint (...)` | Examine the base URL and the network. |
+| `LlmChatServlet` is not in `scr:list`. | Make sure that the bundles `com.kk.pde.ds.mcp.llm` and `com.kk.pde.ds.openrouter` are `ACTIVE`. Enter `ss mcp.llm` and `ss openrouter` in the OSGi console. |

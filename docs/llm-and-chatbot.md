@@ -1,14 +1,15 @@
 # LLM Integration and Chatbot UI
 
-This document describes the LLM bridge (`com.kk.pde.ds.mcp.llm`) and the Swing chatbot
-(`com.kk.pde.ds.chatbot`). It gives the agent loop, the `/llm/chat` endpoint, the
-configuration, and the user interface.
+This document describes the model endpoint module (`com.kk.pde.ds.openrouter`), the LLM
+bridge (`com.kk.pde.ds.mcp.llm`) and the Swing chatbot (`com.kk.pde.ds.chatbot`). It gives
+the configuration, the agent loop, the `/llm/chat` endpoint and the user interface.
 
 - [Overview](#overview)
 - [Service wiring](#service-wiring)
 - [Run the chatbot](#run-the-chatbot)
 - [Configuration](#configuration)
 - [The default model](#the-default-model)
+- [Requests to the model endpoint](#requests-to-the-model-endpoint)
 - [Agent loop](#agent-loop)
 - [References footer](#references-footer)
 - [HTTP endpoint /llm/chat](#http-endpoint-llmchat)
@@ -22,17 +23,19 @@ configuration, and the user interface.
 
 ## Overview
 
-The LLM bridge connects the MCP tool registry to an OpenAI-compatible chat API, for
-example OpenRouter or LM Studio. An agent loop lets the model call the registered MCP
+The LLM bridge connects the MCP tool registry to a model endpoint. A model endpoint is a server
+with an OpenAI-compatible HTTP interface, for example OpenRouter or LM Studio. An agent loop lets the model call the registered MCP
 tools during a conversation. The tools run in the same JVM. The bridge does not call
 the `/mcp` servlet.
 
 | Bundle | Class | Role |
 |--------|-------|------|
+| `com.kk.pde.ds.openrouter` | `ModelEndpoint` | Plain class, not a DS service. It owns the settings, the HTTP exchange and the failures. |
+| `com.kk.pde.ds.openrouter` | `SavedSettings` | Reads and writes `settings/chatbot.properties`. |
 | `com.kk.pde.ds.mcp.llm` | `OpenRouterAgent` | DS service. It runs the agent loop and calls the tools through `IMcpToolRegistry`. |
 | `com.kk.pde.ds.mcp.llm` | `LlmChatServlet` | HTTP Whiteboard servlet at `/llm/chat`. It gives the agent to HTTP clients. |
 | `com.kk.pde.ds.chatbot` | `ChatService` | DS service. It keeps the conversation history and the settings. |
-| `com.kk.pde.ds.chatbot` | `ChatConfig` | Reads and writes `settings/chatbot.properties`. |
+| `com.kk.pde.ds.chatbot` | `ChatConfig` | Holds the values that the user can edit and save in the window. |
 | `com.kk.pde.ds.chatbot` | `ModelFetcher` | Gets the list of models that support tools. |
 | `com.kk.pde.ds.chatbot` | `ChatFrame`, `ChatPanel`, `InputPanel`, `SettingsDialog` | The Swing window and its parts. |
 | `com.kk.pde.ds.chatbot` | `MarkdownStyler`, `DarkTheme` | Markdown text and colors. |
@@ -58,9 +61,9 @@ App (com.kk.pde.ds.app) → creates ChatFrame on the EDT
    event dispatch thread (EDT).
 5. `App.stop()` closes the two windows when the component stops.
 
-`ChatService` and `LlmChatServlet` use the same `OpenRouterAgent` instance. The chatbot
-gives its key and base URL as arguments to each call. Thus a change in the Settings
-dialog does not change the requests of `/llm/chat`.
+`ChatService` and `LlmChatServlet` use the same `OpenRouterAgent` instance. The chatbot gives
+its `ModelEndpoint` as an argument to each call. For `/llm/chat`, the agent makes a new
+`ModelEndpoint` from the settings file for each request.
 
 ## Run the chatbot
 
@@ -102,9 +105,9 @@ Port 1234 is the LM Studio default. Start the LM Studio server first, for exampl
 `lms server start`. Checked against LM Studio 0.4.21 and
 https://lmstudio.ai/docs/developer/openai-compat.
 
-`OpenRouterAgent` stops with `Error: No API key found` when the key is empty. Thus give
-a key also for LM Studio. If LM Studio authentication is off (the default), any value
-is correct, for example `-Dopenrouter.api.key=lm-studio`.
+A local server does not need an API key. With no key, the request has no `Authorization`
+header. If the authentication of LM Studio is on, give its key in the same way as the key of OpenRouter.
+A chat with no key was tested on 2026-12-29 with a small local test server, not with LM Studio.
 
 ## Configuration
 
@@ -112,38 +115,41 @@ is correct, for example `-Dopenrouter.api.key=lm-studio`.
 
 | File key (`settings/chatbot.properties`) | System property | Environment variable | Default |
 |------------------------------------------|-----------------|----------------------|---------|
-| `api.key` | `openrouter.api.key` | `OPENROUTER_API_KEY` | none. You must supply a key. |
-| `model` | `openrouter.model` | none | `z-ai/glm-5.3:free` |
-| `base.url` | `openrouter.base.url` | none | `https://openrouter.ai/api/v1` |
+| `api.key` | `openrouter.api.key` | `OPENROUTER_API_KEY` | none. Only OpenRouter needs a key. |
+| `model` | `openrouter.model` | `OPENROUTER_MODEL` | see [The default model](#the-default-model) |
+| `base.url` | `openrouter.base.url` | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` |
 
 The agent sends chat requests to `{base.url}/chat/completions`. `ModelFetcher` sends
 `GET {base.url}/models`. The code accepts a trailing `/` on the base URL.
 
-The RAG embeddings client also reads `openrouter.api.key` and `openrouter.base.url`. It
-does not read `chatbot.properties`. Refer to [rag-reference.md](rag-reference.md).
+The RAG embeddings client reads `openrouter.api.key`, `OPENROUTER_API_KEY` and
+`openrouter.base.url`. It does not read `OPENROUTER_BASE_URL` or `chatbot.properties`. Refer to
+[rag-reference.md](rag-reference.md).
 
-### Precedence in the chatbot
+### Precedence
 
-For each setting, the chatbot uses the first non-empty value in this sequence:
+For each setting, the chat window and `/llm/chat` use the first non-empty value in this sequence:
 
-1. The value in `settings/chatbot.properties`
+1. The saved setting in `settings/chatbot.properties`
 2. The system property (`-D`)
-3. The environment variable (API key only)
-4. The default in the code
+3. The environment variable
+4. The default
 
-### Precedence in /llm/chat
+The `model` field of a `/llm/chat` request has precedence over all of them.
 
-`/llm/chat` does not read `chatbot.properties`.
+`/llm/chat` reads the file for each request. Thus a setting that you save in the chat window
+applies to the next request, and you do not have to start the product again. A model that you
+only select in the list of the window does not change `/llm/chat`.
 
-| Setting | Sequence |
-|---------|----------|
-| API key | `-Dopenrouter.api.key`, then `OPENROUTER_API_KEY` |
-| Model | the `model` field of the request, then `-Dopenrouter.model`, then the default |
-| Base URL | `-Dopenrouter.base.url`, then the default |
+Before 2026-12-29, `/llm/chat` did not read the file. The environment variables for the model and
+the base URL had an effect only in the fat JAR.
+
+A value that contains only spaces is an empty value. The code ignores the spaces and the line
+breaks at the start and the end of a value.
 
 ### The settings file
 
-`ChatConfig` reads `settings/chatbot.properties` relative to the working directory. The
+The code reads `settings/chatbot.properties` relative to the working directory. The
 run scripts change the working directory to the product directory before they start
 Java:
 
@@ -155,15 +161,18 @@ Java:
 `<product>` is `distribution/target/products/com.kk.pde.ds.product`.
 
 If the file does not exist, `ChatConfig` makes it with three empty keys. An empty value
-does not hide the `-D` property or the default. Only a value that you write has
-precedence.
+does not hide the `-D` property, the environment variable or the default. Only a value that
+you write has precedence. A save keeps the other lines of the file, but not the comments.
+
+If the file is not readable, the log shows a warning, and the code uses the other sources.
 
 **Caution:** A value in the file has precedence over `-D` on each later start. To use
 `-D` again, delete the value from the file.
 
 ## The default model
 
-The default model is `z-ai/glm-5.3:free`. On 2026-12-16 it completed the full tool loop
+The default model is `z-ai/glm-5.3:free`. In the code, only the constant `DEFAULT_MODEL` of
+`ModelEndpoint` has this name. The other documents refer to this section. On 2026-12-16 the model completed the full tool loop
 through `/llm/chat`: it called `calculator` and `greet` and returned both results.
 
 The earlier defaults are not available on OpenRouter now:
@@ -180,22 +189,59 @@ Not tested again on 2026-12-16:
 `poolside/laguna-s-2.1:free` returned a provider error in the same test.
 
 Free models can disappear from OpenRouter. They also share a pool, so OpenRouter can
-return `Error from OpenRouter: Provider returned error (... temporarily rate-limited upstream ...)`.
+refuse a request with `Provider returned error (... temporarily rate-limited upstream ...)`.
 On 2026-12-16 this error came three times in a row. One minute later the same model answered.
 If the default model stops, use one of these methods to change the model:
 
-- Start with `-Dopenrouter.model=<model-id>`. This changes the chatbot and `/llm/chat`.
+- Start with `-Dopenrouter.model=<model-id>`, or set `OPENROUTER_MODEL`. This changes the chatbot
+  and `/llm/chat`, but a saved model has precedence.
 - In the chatbot, select a model in the list. Click **Set Default** to keep it.
 - In the chatbot, enter the model in the **Settings** dialog and click **Save**.
 - For one `/llm/chat` request, send the field `model`.
+
+## Requests to the model endpoint
+
+`ModelEndpoint` sends the requests of the chat. It is a plain class. An object of it has the settings of
+the moment when a caller made it, and it does not change.
+
+| Member | Purpose |
+|--------|---------|
+| `new ModelEndpoint(SavedSettings)` | Finds each setting (see [Precedence](#precedence)). |
+| `post(path, title, json)`, `get(path)` | Sends one request. Gives the JSON of the answer, or throws `ModelEndpointException`. |
+| `getModel()`, `getBaseUrl()`, `getApiKeySource()` | The settings in use. No method gives the API key. |
+
+A `POST` has the headers `HTTP-Referer: http://localhost:8080` and `X-Title`. The title of the
+chat is `OSGi MCP Bridge`. The connect timeout is 10 s. The read timeout is 60 s for a `POST` and
+30 s for a `GET`.
+
+A failure has a reason, an HTTP status and a text. The log shows each failure at `WARN`:
+
+| Condition | Reason | Text |
+|-----------|--------|------|
+| There is no API key, and the base URL is the default address of OpenRouter. No request goes out. | `NO_KEY` | `no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key, or save a key in the Settings dialog` |
+| No complete HTTP answer came: no connection, a timeout, or an address that is not correct. | `NO_CONNECTION` | `no answer from the model endpoint (<Java exception>)` |
+| Java refuses the API key or the address, for example a key with a line break. | `NO_CONNECTION` | `the request is not possible. Examine the API key and the base URL` |
+| The endpoint gave an error status. | `HTTP_STATUS` | `the model endpoint gave HTTP <status>: <text>` |
+| The answer has no body. | `HTTP_STATUS` | `the model endpoint gave HTTP <status> with no text` |
+| The status is 2xx, but the JSON has an `error` field. | `HTTP_STATUS` | `the model endpoint gave HTTP 200 with an error: <text>` |
+| The status is 2xx, but the body is not JSON, or it is not complete. | `HTTP_STATUS` | `the model endpoint gave HTTP 200 with no JSON: <text>` |
+
+For an error in the usual JSON format, `<text>` is `error.message`. The text of the provider
+(`error.metadata.raw`) follows it in parentheses. For all other errors, `<text>` is the body. The text
+is on one line, and the code cuts it after 1000 characters.
+
+The text of a failure and the log lines do not contain the API key. If the endpoint repeats the key in its
+text, the code shows `***` instead. For a key with less than 8 characters, the code does not do this.
+
+If the server closes the connection with no answer, Java sends the `POST` a second time. This is the
+default of `HttpURLConnection`.
 
 ## Agent loop
 
 `OpenRouterAgent.chatWithHistory()` runs the loop. Each turn sends one request to
 `{base}/chat/completions`.
 
-1. The agent resolves the API key. If there is no key, it returns
-   `Error: No API key found. ...` and sends no request.
+1. The agent gets a `ModelEndpoint`. All requests of one call use it.
 2. The agent makes the tool list from the registry. Each tool becomes
    `{"type":"function","function":{"name","description","parameters"}}`. The input
    schema of the tool is the value of `parameters`.
@@ -237,13 +283,9 @@ Other errors stop the loop and return a text:
 
 | Condition | Returned text |
 |-----------|---------------|
-| No connection, or an HTTP error with no body | `Error: failed to reach OpenRouter API` |
-| The response is not JSON | `Error: unexpected response format from OpenRouter` |
-| The response has `error` and no `choices` | `Error from OpenRouter: <message>` |
+| The request failed | `Error: <text of the failure>` (see [Requests to the model endpoint](#requests-to-the-model-endpoint)) |
+| The response is JSON with no `choices` | `Error: unexpected response format from the model endpoint` |
 | `tool_calls` is empty | `Error: tool_calls array is empty` |
-
-Each request has a connect timeout of 10 s and a read timeout of 60 s. The agent sends
-the headers `HTTP-Referer: http://localhost:8080` and `X-Title: OSGi MCP Bridge`.
 
 ## References footer
 
@@ -286,7 +328,7 @@ Request:
 | Field | Required | Description |
 |-------|----------|-------------|
 | `message` | yes | The user message. It must not be empty. |
-| `model` | no | A model ID for this request only. It has precedence over `-Dopenrouter.model`. |
+| `model` | no | A model ID for this request only. It has precedence over all other [sources](#precedence). |
 
 Response (HTTP 200):
 
@@ -320,7 +362,8 @@ curl -s -X POST http://localhost:8080/llm/chat -H "Content-Type: application/jso
 
 For the full test procedure, refer to [mcp-server-testing.md](mcp-server-testing.md).
 
-**Warning:** `/llm/chat` has no authentication. Each call uses your OpenRouter credits.
+**Warning:** `/llm/chat` has no authentication. Each call uses your OpenRouter credits, also when
+the key is only in the settings file.
 Refer to [`../SECURITY.md`](../SECURITY.md).
 
 ## Chatbot window
@@ -380,8 +423,8 @@ Each field shows only the value saved in `settings/chatbot.properties`. An empty
 | Field | Contents |
 |-------|----------|
 | **API Key** | A password field with the saved key. When it is empty, the hint names the fallback source (`-Dopenrouter.api.key` or `OPENROUTER_API_KEY`). The hint never shows the key. |
-| **Model** | The saved model ID. When it is empty, the hint shows the model from `-Dopenrouter.model` or the default. |
-| **Base URL** | The saved base URL. When it is empty, the hint shows the URL from `-Dopenrouter.base.url` or the default. |
+| **Model** | The saved model ID. When it is empty, the hint shows the model from `-Dopenrouter.model`, `OPENROUTER_MODEL` or the default. |
+| **Base URL** | The saved base URL. When it is empty, the hint shows the URL from `-Dopenrouter.base.url`, `OPENROUTER_BASE_URL` or the default. |
 
 | Button | Action |
 |--------|--------|
@@ -442,7 +485,7 @@ The code logs these items at `INFO`, the default level:
 - each tool call with its arguments, and each tool result (`OpenRouterAgent`)
 
 A tool result can contain document text from `document_search`. At `DEBUG`, the agent
-also logs each raw provider response. The code does not log the API key.
+also logs the JSON of each answer. The code does not log the API key.
 
 Refer to [`../SECURITY.md`](../SECURITY.md), items 4 and 5.
 
@@ -450,14 +493,15 @@ Refer to [`../SECURITY.md`](../SECURITY.md), items 4 and 5.
 
 | Symptom | Cause | Correction |
 |---------|-------|------------|
-| `Error: No API key found. ...` | No key in the file, in `-D`, or in the environment. | Set `OPENROUTER_API_KEY`, or use the **Settings** dialog. |
-| `Error from OpenRouter: No endpoints found for <model>.` | OpenRouter does not supply that model now. | Select a different model. Refer to [The default model](#the-default-model). |
+| `Error: no API key. ...` | No key in the file, in `-D`, or in the environment, and the base URL is OpenRouter. | Set `OPENROUTER_API_KEY`, or use the **Settings** dialog. For a local server, set the base URL. |
+| `Error: the model endpoint gave HTTP ...: No endpoints found for <model>.` | OpenRouter does not supply that model now. | Select a different model. Refer to [The default model](#the-default-model). |
 | `Connection failed — no models returned.` | The key or the base URL is incorrect, or the endpoint is not available. | Examine the values in **Settings**. Click **Test Connection**. |
-| The chatbot ignores `-Dopenrouter.model`. | `settings/chatbot.properties` has a `model` value. | Delete the value from the file. |
+| The chat ignores `-Dopenrouter.model` or `OPENROUTER_MODEL`. | `settings/chatbot.properties` has a `model` value. | Delete the value from the file. |
 | `Error: maximum turns (10) reached without a final answer` | The model called tools 10 times. | Ask a more specific question, or use a different model. |
 | `(The model stopped early: finish_reason=length)` after the answer | The model used all its output tokens. | Ask for a shorter answer, or use a model with a larger output limit. |
-| `Error from OpenRouter: Provider returned error (... rate-limited upstream ...)` | The shared limit of a free model is full. | Wait one minute and try again, or select a different model. |
-| `Error: failed to reach OpenRouter API` | No network connection, or an HTTP error with no body. | Examine the base URL and the network. Read the log. |
+| `Error: the model endpoint gave HTTP ...: Provider returned error (... rate-limited upstream ...)` | The shared limit of a free model is full. | Wait one minute and try again, or select a different model. |
+| `Error: no answer from the model endpoint (...)` | No network connection, an incorrect base URL, or a timeout. The text in parentheses shows the cause. | Examine the base URL and the network. |
+| `Error: the request is not possible. ...` | The key or the base URL contains a character that is not permitted, for example a line break in the key. | Set the key and the base URL again. |
 
 ## Related documents
 

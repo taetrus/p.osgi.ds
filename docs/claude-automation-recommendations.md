@@ -20,18 +20,18 @@ in all five categories.
 
 ## Codebase Profile
 
-- **Type:** Java 8 bytecode, OSGi Declarative Services, many bundles. The reactor has **20
+- **Type:** Java 8 bytecode, OSGi Declarative Services, many bundles. The reactor has **21
   modules** (`pom.xml` `<modules>`). `fatjar` is not in the reactor. It has a separate build.
 - **Build:** Maven Tycho 5.0.4 on a target platform from Maven Central. The target pins
   `org.eclipse.osgi` 3.23.0 (Equinox, 2025-03 line).
 - **Bundles**, by cluster:
   - Core demo: `api`, `imp`, `app`, `rest`
   - WebConsole: `webconsole.terminal` (Terminal page: console output and Gogo commands, xterm.js)
-  - MCP/LLM: `mcp.api`, `mcp.server`, `mcp.client`, `mcp.llm`, `chatbot`
+  - MCP/LLM: `mcp.api`, `mcp.server`, `mcp.client`, `openrouter`, `mcp.llm`, `chatbot`
   - Document Q&A: `rag` (PDFBox parsing, OCR, chunking, embeddings, vector store)
   - Remote services: `ecf.api`, `ecf.host`, `ecf.consumer` (two-JVM topology over ECF Generic)
   - Spike/PoC: `spike.api`, `spike.master`, `spike.detail`
-  - Tests: in `src_test/` of 11 bundles. A plain JVM runs `*Test`.
+  - Tests: in `src_test/` of 12 bundles. A plain JVM runs `*Test`.
     Equinox runs `*IT`. See `docs/testing.md`.
   - Packaging: `target`, `feature`, `distribution`
 - **Runtime surfaces:** Felix HTTP Jetty (port 8080), Felix WebConsole, MCP JSON-RPC servlet,
