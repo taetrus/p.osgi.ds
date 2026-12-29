@@ -653,6 +653,9 @@ different model, add `-Dopenrouter.model`:
 The request body has the key `message` and the optional key `model`. The response has the
 key `response`. The request body is 1 MB maximum.
 
+An error has an HTTP error status and the key `error`, for example HTTP 503 when the API key is missing.
+For all statuses, refer to [llm-and-chatbot.md](llm-and-chatbot.md#errors-of-llmchat).
+
 macOS:
 
 ```zsh
@@ -696,12 +699,34 @@ curl -s -X POST http://localhost:8080/llm/chat \
   | python3 -m json.tool
 ```
 
+To see the HTTP status of an error, use `-i` and no `json.tool`:
+
+```zsh
+curl -s -i -X POST http://localhost:8080/llm/chat -H "Content-Type: application/json" -d '{"message":"hello"}'
+```
+
+Example response, with no API key:
+
+```
+HTTP/1.1 503 Service Unavailable
+Date: Tue, 29 Dec 2026 21:02:28 GMT
+Content-Type: application/json;charset=utf-8
+Transfer-Encoding: chunked
+
+{"error":"no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key, or save a key in the Settings dialog"}
+```
+
+Not tested: how `Invoke-RestMethod` of PowerShell shows an error status.
+
 #### Troubleshooting the bridge
+
+The first four texts are in the key `error`. Before 2026-12-30, such a failure had HTTP 200, and its text was in the
+key `response` after `Error: `.
 
 | Symptom | Correction |
 |---------|------------|
-| `Error: no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key, or save a key in the Settings dialog` | Set the API key (refer to "Set the API key"). Then start the application again. |
-| `Error: the model endpoint gave HTTP ...: No endpoints found for <model>.` | OpenRouter does not supply that model now. Free models can disappear. Set `-Dopenrouter.model`, or send the key `model` in the request. Refer to [llm-and-chatbot.md](llm-and-chatbot.md#the-default-model). |
-| `Error: the model endpoint gave HTTP ...` (other message) | Examine the key, the model name and your OpenRouter credit balance. |
-| `Error: no answer from the model endpoint (...)` | Examine the base URL and the network. |
+| HTTP 503, `no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key, or save a key in the Settings dialog` | Set the API key (refer to "Set the API key"). Then start the application again. |
+| HTTP 502, `the model endpoint gave HTTP ...: No endpoints found for <model>.` | OpenRouter does not supply that model now. Free models can disappear. Set `-Dopenrouter.model`, or send the key `model` in the request. Refer to [llm-and-chatbot.md](llm-and-chatbot.md#the-default-model). |
+| HTTP 502, `the model endpoint gave HTTP ...` (other message) | Examine the key, the model name and your OpenRouter credit balance. |
+| HTTP 502, `no answer from the model endpoint (...)` | Examine the base URL and the network. |
 | `LlmChatServlet` is not in `scr:list`. | Make sure that the bundles `com.kk.pde.ds.mcp.llm` and `com.kk.pde.ds.openrouter` are `ACTIVE`. Enter `ss mcp.llm` and `ss openrouter` in the OSGi console. |

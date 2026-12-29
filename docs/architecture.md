@@ -103,7 +103,7 @@ flowchart TB
 - `OpenRouterAgent` makes conversations and runs the steps of each turn, with a maximum of 10 steps. A step is one request to the model endpoint. The agent calls each tool by name through the registry, in the same JVM. It does not use `/mcp`.
 - `ModelEndpoint` (in `openrouter`) sends the chat requests of the agent, the model list requests of `chatbot` and the embedding requests of `rag`. They go to OpenRouter or a local server. It owns the settings, the HTTP exchange and the failures. It is a plain class and not a DS service: production and tests use the same class with different base URLs.
 - `Conversation` (in `mcp.llm`) owns its messages and runs one turn at a time. It is a plain class and not a DS service. A turn gives a `TurnResult`: an answer with its sources, or a failure with its cause. After a failure, the conversation has the same messages as before the turn.
-- `LlmChatServlet` (`/llm/chat`) calls `OpenRouterAgent.chat()`, which runs a new conversation of one turn for each request. `ChatService` has the one conversation of the chat window.
+- `LlmChatServlet` (`/llm/chat`) calls `OpenRouterAgent.chat()`, which runs a new conversation of one turn for each request. It changes the cause of a failed turn into an HTTP status: 503 for a missing API key, 502 for all other causes. `ChatService` has the one conversation of the chat window.
 - `McpClient` has no DS reference, and its manifest imports no project package. It speaks only HTTP. It waits 3 seconds after activation, then sends these requests to `http://localhost:8080/mcp`:
   1. `initialize`
   2. `notifications/initialized`
