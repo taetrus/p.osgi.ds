@@ -294,8 +294,9 @@ cause (`getCause()`) and a text:
 | The model stopped with no text | `NO_ANSWER` | `the model gave an answer with no text` |
 | The model called tools in each of the 10 steps | `STEP_LIMIT` | `maximum steps (10) reached without a final answer` |
 
-The text of a failure has no `Error:` before it. The chat window shows it below `Failed:`, and `/llm/chat` puts
-`Error: ` before it. An exception from a fault in the code is not a failure of the turn: it goes to the caller.
+The text of a failure has no `Error:` before it. The chat window shows it below `Failed:`, and `/llm/chat` sends it
+in the field `error` with an [HTTP error status](#errors-of-llmchat). An exception from a fault in the code is not a
+failure of the turn: it goes to the caller.
 
 ## References footer
 
@@ -347,16 +348,37 @@ Response (HTTP 200):
 {"response": "I have these tools: ...\n\n---\n**References:** none"}
 ```
 
-A failed turn, for example because of a missing API key, also gives HTTP 200. The text of
-`response` is then `Error: ` and the text of the failure (see [Turns and steps](#turns-and-steps)).
+### Errors of /llm/chat
 
-| Condition | HTTP status |
-|-----------|-------------|
-| The body is larger than 1 MB | 413 `Request too large` |
-| The body is not valid JSON | 400 |
-| `message` is missing or empty | 400 |
+Each error has an HTTP error status and a JSON body with the field `error`:
 
-The 413 and 400 errors use the default Jetty error page, not JSON.
+```json
+{"error": "no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key, or save a key in the Settings dialog"}
+```
+
+| HTTP status | Condition | Text of `error` |
+|-------------|-----------|-----------------|
+| 400 | The body is not valid JSON. | `Request body must be valid JSON: ...` |
+| 400 | `message` is missing or empty. | `Request body must be JSON with a 'message' field` |
+| 400 | The `Content-Type` of the request has an unknown charset. | `Unknown charset in the Content-Type of the request` |
+| 405 | The method is not `POST`. | `Use POST` |
+| 413 | The body is larger than 1 MB. | `Request too large` |
+| 500 | A fault in the code. The log shows the exception, but the response does not. | `Internal error. The log of the application shows the cause` |
+| 502 | The turn failed with the cause `ENDPOINT`, `NO_ANSWER` or `STEP_LIMIT`. | The text of the failure (see [Turns and steps](#turns-and-steps)) |
+| 503 | The turn failed with the cause `NO_KEY`. | The text of the failure |
+
+A 503 tells you to set the API key of this application. For a 502, examine the text: the model endpoint failed, or it
+gave no usable answer.
+
+**The behavior changed on 2026-12-30.** Before, a failed turn gave HTTP 200, and the text of `response` started with
+`Error: `. The 400 and 413 errors had the HTML error page of Jetty. A client that searches `response` for `Error` must
+now examine the HTTP status. The successful response did not change.
+
+`LlmChatServletTest` in `com.kk.pde.ds.mcp.llm/src_test/` checks each status and each body.
+
+### Examples
+
+To see the HTTP status, add `-i` to the command.
 
 Example, macOS:
 
@@ -536,7 +558,7 @@ Refer to [`../SECURITY.md`](../SECURITY.md), items 4 and 5.
 ## Troubleshooting
 
 For a failed turn, the table shows the text of the failure. The chat window shows it below `Failed:`. `/llm/chat`
-puts `Error: ` before it.
+sends it in the field `error`, with HTTP 503 for a missing API key and HTTP 502 for all other failures.
 
 | Symptom | Cause | Correction |
 |---------|-------|------------|

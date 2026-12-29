@@ -156,6 +156,7 @@ If no `IGreet` service is available, SCR does not register the servlet. Then no 
 
 - [declarative-services.md](declarative-services.md): the DS components, with `GreetServlet`.
 - [webconsole-and-health-checks.md](webconsole-and-health-checks.md): the "REST API Check" health check.
+- [llm-and-chatbot.md](llm-and-chatbot.md#http-endpoint-llmchat): the endpoint `/llm/chat` and its errors.
 - [architecture.md](architecture.md): the wiring of all components.
 - [running.md](running.md): how to start the product.
 - [build.md](build.md): how to build the product.
