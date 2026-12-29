@@ -1,7 +1,7 @@
 # WebConsole Terminal Plugin: Design
 
 **Date:** 2026-11-25
-**Status:** Approved 2026-11-25. Implemented on 2026-11-25 (pull request #34, merge `fc7ef9c`, branch `feat/webconsole-terminal`).
+**Status:** Approved 2026-11-25. Implemented on 2026-11-25 (pull request #34, merge `fc7ef9c`, branch `feat/webconsole-terminal`). Changed on 2026-12-29: the line editor is in `terminal-logic.js` and has automated tests ([ADR 1](../../adr/0001-test-the-terminal-page-with-the-node-test-runner.md)).
 
 ## Intent
 
