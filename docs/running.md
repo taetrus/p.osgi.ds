@@ -408,7 +408,7 @@ Test status on 2026-12-01:
 - On the same PC, the test sent `Ctrl+C` through a remote terminal in `cmd` and PowerShell, with `Y` and with `N`. The four files were complete. The exit codes were 0 (`cmd`) and 255 (PowerShell) with `Y`, and 130 with `N`.
 - The ECF and spike products ran in an interactive console (ConPTY) with their `.bat` scripts. They ran on 857 and 932 on Java 17 and 21, and on 1254 on Java 21 (20 runs). The Logback lines with letters of the code page were right.
 - The ECF and spike scripts stopped with the error on Java 8 (macOS and Windows) and on Java 11 (Windows). They started the products on Java 17 (macOS and Windows) and Java 21 (Windows).
-- On 2026-12-29, the launcher `launch-product` replaced the rules in these scripts. With it, the four shell scripts found the real products on macOS and loaded the main class of the framework on Java 17 and 21 (`--dry-run`). They stopped with the error on Java 8. The real ECF consumer ran on Java 21 and received typed commands and an argument with a space and a `^`.
+- On 2026-12-29, the launcher `launch-product` replaced the rules in these scripts. With it, the four shell scripts found the real products on macOS. On Java 17 and 21 they loaded the main class of the framework (`--dry-run`). They stopped with the error on Java 8. The real ECF consumer ran on Java 21 and received typed commands and an argument with a space and a `^`.
 - Not tested with the launcher: the real ECF host and the real spike products in full operation, and a real product on Windows.
 - Not tested: a physical keyboard in `cmd` or with the answer `N`, and other code pages.
 
