@@ -20,12 +20,21 @@
 		</dependency>
 	</dependencies>
 
-	<!-- Tier 1 only: OpenRouterAgentTest replaces the HTTP call, so no framework and no network. -->
+	<!-- Tier 1 only: OpenRouterAgentTest runs the agent against a model endpoint on a loopback socket. So
+	     it needs no framework and no network. -->
 	<build>
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<!-- The settings of the shell must not change a test, and no test must send the key. -->
+					<excludedEnvironmentVariables>
+						<excludedEnvironmentVariable>OPENROUTER_API_KEY</excludedEnvironmentVariable>
+						<excludedEnvironmentVariable>OPENROUTER_MODEL</excludedEnvironmentVariable>
+						<excludedEnvironmentVariable>OPENROUTER_BASE_URL</excludedEnvironmentVariable>
+					</excludedEnvironmentVariables>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>
