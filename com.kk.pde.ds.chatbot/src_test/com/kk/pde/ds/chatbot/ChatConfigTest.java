@@ -178,9 +178,9 @@ class ChatConfigTest {
 		assertTrue(restarted.readSaved().getApiKey().isEmpty(), "no key was written to the file");
 	}
 
-	/** A turn goes to this endpoint. */
+	/** A turn goes to this endpoint, with the session model next to it. */
 	@Test
-	void theEndpointHasTheSessionModelAndTheSavedSettings() throws IOException {
+	void theEndpointHasTheSavedSettingsAndNotTheSessionModel() throws IOException {
 		System.setProperty("openrouter.base.url", "http://from-system-property/v1");
 		ChatConfig config = new ChatConfig(settingsFile());
 		config.save(new SavedSettings("sk-typed", "vendor/saved", ""));
@@ -188,7 +188,8 @@ class ChatConfigTest {
 
 		ModelEndpoint endpoint = config.getEndpoint();
 
-		assertEquals("vendor/picked", endpoint.getModel());
+		assertEquals("vendor/picked", config.getSessionModel());
+		assertEquals("vendor/saved", endpoint.getModel());
 		assertEquals("http://from-system-property/v1", endpoint.getBaseUrl());
 		assertEquals("saved setting", endpoint.getApiKeySource());
 	}

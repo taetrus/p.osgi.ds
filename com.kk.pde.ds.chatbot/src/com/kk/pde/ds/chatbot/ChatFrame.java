@@ -156,7 +156,7 @@ public class ChatFrame extends JFrame {
 	 * the model list so the user can pick from available models immediately.
 	 */
 	private void testConnectionAndFetchModels() {
-		chatPanel.addSystemMessage("Testing connection to " + chatService.getBaseUrl() + "...");
+		chatPanel.addSystemMessage("Testing connection to " + chatService.getConfig().getBaseUrl() + "...");
 
 		new SwingWorker<ModelFetcher.Result, Void>() {
 			@Override
@@ -218,7 +218,7 @@ public class ChatFrame extends JFrame {
 	private void fetchModelsAsync() {
 		refreshModelsButton.setEnabled(false);
 		refreshModelsButton.setText("Loading...");
-		chatPanel.addSystemMessage("Fetching tool-capable models from " + chatService.getBaseUrl() + "...");
+		chatPanel.addSystemMessage("Fetching tool-capable models from " + chatService.getConfig().getBaseUrl() + "...");
 
 		new SwingWorker<ModelFetcher.Result, Void>() {
 			@Override

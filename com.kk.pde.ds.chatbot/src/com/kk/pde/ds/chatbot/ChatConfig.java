@@ -92,18 +92,22 @@ public final class ChatConfig {
 		save(new SavedSettings(now.getApiKey(), model, now.getBaseUrl()));
 	}
 
+	/** The model that the user selected in the list, or "" if there is none. */
+	public synchronized String getSessionModel() {
+		return sessionModel;
+	}
+
 	/**
-	 * The model endpoint with the session model and the saved settings of this moment. Make a new one for each
-	 * turn.
+	 * The model endpoint with the saved settings of this moment. Make a new one for each turn. It does not have
+	 * the session model, so give {@link #getSessionModel()} to the turn too.
 	 */
 	public synchronized ModelEndpoint getEndpoint() {
-		String model = sessionModel.isEmpty() ? saved.getModel() : sessionModel;
-		return new ModelEndpoint(new SavedSettings(saved.getApiKey(), model, saved.getBaseUrl()));
+		return new ModelEndpoint(saved);
 	}
 
 	/** The model that the next turn uses. */
-	public String getModel() {
-		return getEndpoint().getModel();
+	public synchronized String getModel() {
+		return sessionModel.isEmpty() ? getEndpoint().getModel() : sessionModel;
 	}
 
 	/** The base URL that the next turn uses. */
