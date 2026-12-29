@@ -105,6 +105,21 @@ class McpToolRegistryTest {
         assertEquals("Error: the tool 'broken' gave no result", result.getText());
     }
 
+    /**
+     * A tool of the contract 1.0 has an {@code execute} that returns a string. If its bundle imports the
+     * contract with no version, OSGi starts it, and the JVM throws this error at the first call.
+     */
+    @Test
+    void aToolForADifferentVersionOfTheContractIsAFailure() throws Exception {
+        registry.addTool(tool("old", args -> { throw new AbstractMethodError("Receiver class old.Tool ..."); }));
+
+        ToolResult result = registry.callTool("old", NO_ARGUMENTS);
+
+        assertTrue(result.isFailure());
+        assertEquals("Error: the tool 'old' does not fit this product. A tool needs version 2.0 of the package"
+            + " com.kk.pde.ds.mcp.api (java.lang.AbstractMethodError: Receiver class old.Tool ...)", result.getText());
+    }
+
     @Test
     void aCallWithoutArgumentsGivesTheToolAnEmptyMap() throws Exception {
         registry.addTool(tool("count", args -> ToolResult.ok(args.size() + " argument(s)")));

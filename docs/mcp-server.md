@@ -127,6 +127,8 @@ These calls are failures:
 - `ingest_documents` gets a path that does not exist, or each file that it tries fails.
 - The tool throws an exception. The text is then `Error: <message>`.
 - The tool returns `null`.
+- The tool is for a different version of the tool contract. The text names the tool and the version that it needs:
+  `Error: the tool '<name>' does not fit this product. A tool needs version 2.0 of the package com.kk.pde.ds.mcp.api (...)`.
 
 These calls are not failures:
 
@@ -146,7 +148,7 @@ call stays on one line:
 | `INFO` | `Tool call: <name> args=<arguments>` |
 | `DEBUG` | `Tool result of <name>: <text>` |
 | `WARN` | `Tool call failed: <name>: <text>`, or `Unknown tool: <name>` |
-| `ERROR` | `Tool call failed: <name>` with the stack trace, when the tool threw an exception |
+| `ERROR` | `Tool call failed: <name>` with the stack trace, when the tool threw an exception or is for a different version of the contract |
 
 ## Tools
 
@@ -274,9 +276,13 @@ Use `EchoTool` in `com.kk.pde.ds.mcp.server` as the model.
 
    If the class writes log lines, also import `org.slf4j;version="1.7.32"`.
 
-   Do not omit the version range. A bundle with the range `[1.0,2)` is for the old contract,
-   in which `execute` returned a `String`. The framework does not resolve such a bundle. The
-   error message is `Unresolved requirement: Import-Package: com.kk.pde.ds.mcp.api`.
+   Do not omit the version range. It is the only protection against a different version of the contract:
+
+   - With the range, the framework refuses a bundle that does not fit. For example, a bundle with the range
+     `[1.0,2)` is for the old contract, in which `execute` returned a `String`. The framework does not resolve
+     such a bundle. The error message is `Unresolved requirement: Import-Package: com.kk.pde.ds.mcp.api`.
+   - With no range, the framework starts each such bundle, and the tool is in the tool list. The fault shows only
+     when a client calls the tool: each call fails with `Error: the tool '<name>' does not fit this product. ...`.
 
 4. Make sure that the `Service-Component` header includes the new XML file. The value
    `OSGI-INF/*.xml` includes all files. Some bundles list each file by name.
