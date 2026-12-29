@@ -102,6 +102,18 @@ the first file. Now the key is the real absolute path, and the relative path is 
 label in the citation. One `VectorStore.replaceSource` call replaces the old chunks of a
 document with the new chunks under one write lock.
 
+### A failure is not an empty answer
+
+The first embeddings client returned an empty value when a request failed. The search then found no
+chunks, and `document_search` said "No relevant passages found". The user believed that the documents
+did not contain the answer. Now `EmbeddingClient` throws `EmbeddingException` with the cause. The
+exception is a checked exception, so the compiler refuses a caller that ignores it.
+
+An ingest also tried each remaining file after a failure. It parsed each file, with OCR if necessary,
+and then each file failed in the same way. Now the ingest stops at the first failure of the model
+endpoint. `EmbeddingException.isInputRejected()` shows the exception to this rule: the endpoint works,
+but it refuses the text of one file (HTTP 400 and 413).
+
 ## Why we did not use Apache Tika
 
 The first plan used **Apache Tika**, a general-purpose text extraction library. Tika

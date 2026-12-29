@@ -551,7 +551,7 @@ log. The file is in `src_test/`, thus it is not in the bundle jar.
 
 ### D.1 Test classes
 
-The project contains thirty-five tier 1 classes and four tier 2 classes. The total test count is in
+The project contains thirty-six tier 1 classes and four tier 2 classes. The total test count is in
 [build.md, Statistics](build.md#statistics). The table gives the count of each class. The Javadoc of each class is a short lesson about one test idea.
 
 | Bundle | Class | Tier | Tests | What the class teaches |
@@ -566,10 +566,11 @@ The project contains thirty-five tier 1 classes and four tier 2 classes. The tot
 | `com.kk.pde.ds.mcp.server` | `SimpleToolsTest` | 1 | 3 | The argument checks of `echo` and `date_time`. |
 | `com.kk.pde.ds.mcp.llm` | `OpenRouterAgentTest` | 1 | 11 | A loop that calls a remote model, with no network: a subclass replaces the package-private `post` with a queue of canned answers. Tool calls, failed tool calls, sources, early stops, provider errors and the turn limit. A regression test: a line in a document that looks like a citation became a source. |
 | `com.kk.pde.ds.rag` | `SlidingWindowChunkerTest` | 1 | 5 | A component that reads system properties in `@Activate`: call `activate()` with no property set to get the defaults. A regression test: a long paragraph was repeated in full as overlap. |
-| `com.kk.pde.ds.rag` | `InMemoryVectorStoreTest` | 1 | 3 | A plain class behind a service interface: cosine ranking, `topK`, other vector sizes, and `replaceSource` for one document only. |
+| `com.kk.pde.ds.rag` | `InMemoryVectorStoreTest` | 1 | 4 | A plain class behind a service interface: cosine ranking, `topK`, other vector sizes, and `replaceSource` for one document only. The store refuses a batch with a missing vector. |
 | `com.kk.pde.ds.rag` | `DocumentIngestionServiceImplTest` | 1 | 6 | Wire a DS component by hand: real stages and fakes (`Fakes`: word-count embeddings, a text parser). `@TempDir` folders. Regression tests: two `README.md` files in two folders, and `@Deactivate` that must stop the startup thread. |
 | `com.kk.pde.ds.rag` | `MultiFormatDocumentParserTest` | 1 | 10 | Test files that the test makes itself: HTML, a `.docx` and `.pptx` zip, and PDFs made from COS objects. The bundle imports no font package, and Tycho applies the import rules to tests too. A fake OCR engine. Regression tests for an emoji entity, short page text, the size limits, the pixel limit and a form that lists itself. |
-| `com.kk.pde.ds.rag` | `OpenAiEmbeddingClientTest` | 1 | 4 | The JSON contract of a remote API with no network: package-private request and parse methods. Vectors go to their `index`, an `error` object gives its message, and a missing index fails the batch. |
+| `com.kk.pde.ds.rag` | `OpenAiEmbeddingClientTest` | 1 | 14 | Two ways to test a client of a remote API. Package-private request and parse methods for the JSON contract. A small local server (`LocalModelEndpoint`) for the failures, so that the real HTTP code runs. Its answers: a status with no body, an incomplete body, or nothing. The failure text must not show the API key. |
+| `com.kk.pde.ds.rag` | `EmbeddingFailureTest` | 1 | 7 | What the user sees when the model endpoint fails: both tools on the real service, store and HTTP code. A regression test: a failed search said "No relevant passages found". An ingest stops, or continues after HTTP 400 and 413 (`@ParameterizedTest`). The store gets a complete file or nothing. |
 | `com.kk.pde.ds.rag` | `DocumentSearchToolTest` | 1 | 7 | An `IMcpTool` through `execute(Map)`. `top_k` above 20, the score in a German locale (`0,873`), and the sources. "Nothing found" is not a failure. |
 | `com.kk.pde.ds.rag` | `IngestDocumentsToolTest` | 1 | 6 | A tool on the real ingestion service, with a fake parser that cannot read some files. Which ingests are failures. |
 | `com.kk.pde.ds.chatbot` | `MarkdownStylerTest` | 1 | 3 | Swing text attributes with no screen: the parse returns plain segments. A regression test for an image that showed `[null]`. |
@@ -607,7 +608,7 @@ Read the classes in this sequence:
 1. `GreetTest`
 2. `JsonTest`, `DockLayoutTest`, `SpikeValueObjectsTest`, `CatalogServiceImplTest`, `ChatConfigTest`, `CalculatorToolTest`, `HttpFetchToolTest` and `MarkdownStylerTest`
 3. `McpToolRegistryTest`, `McpServletTest` and `OpenRouterAgentTest`: a test seam in production code
-4. `DocumentIngestionServiceImplTest`, `IngestDocumentsToolTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes
+4. `DocumentIngestionServiceImplTest`, `IngestDocumentsToolTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes. Then `OpenAiEmbeddingClientTest` and `EmbeddingFailureTest`: a local server
 5. `AppTest`, `DetailAppTest` and `McpClientTest`: the lifecycle across the SCR thread and the EDT
 6. `GreetHealthCheckTest`
 7. `MasterAppTest`
