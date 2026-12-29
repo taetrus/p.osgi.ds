@@ -4,7 +4,6 @@
 <product uid="com.kk.pde.ds.product" version="1.0.0.qualifier" type="bundles" includeLaunchers="false" autoIncludeRequirements="true">
 
    <configIni use="default">
-      <linux>configuration/config.ini</linux>
       <macosx>configuration/config.ini</macosx>
       <win32>configuration/config.ini</win32>
    </configIni>

@@ -72,16 +72,6 @@
     </build>
 
     <profiles>
-        <!-- Linux profile: use Linux product path -->
-        <profile>
-            <id>linux</id>
-            <activation>
-                <os><family>unix</family><name>Linux</name></os>
-            </activation>
-            <properties>
-                <product.plugins.dir>${project.basedir}/../distribution/target/products/com.kk.pde.ds.product/linux/gtk/x86_64/plugins</product.plugins.dir>
-            </properties>
-        </profile>
         <!-- Windows profile: use Windows product path -->
         <profile>
             <id>windows</id>
