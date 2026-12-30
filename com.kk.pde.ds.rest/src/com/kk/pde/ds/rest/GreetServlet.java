@@ -2,6 +2,7 @@ package com.kk.pde.ds.rest;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.UnsupportedEncodingException;
 
 import javax.servlet.Servlet;
 import javax.servlet.ServletException;
@@ -76,7 +77,7 @@ public class GreetServlet extends HttpServlet {
 
 			sendJsonResponse(resp, message);
 		} catch (RuntimeException e) {
-			sendJsonError(resp, e);
+			sendFailure(resp, e);
 		}
 	}
 
@@ -86,13 +87,36 @@ public class GreetServlet extends HttpServlet {
 
 		LOG.info("POST /api/greet called");
 
+		String body;
+		try {
+			body = readBody(req);
+		} catch (UnsupportedEncodingException e) {
+			sendJsonError(resp, HttpServletResponse.SC_BAD_REQUEST,
+				"Unknown charset in the Content-Type of the request");
+			return;
+		}
+		if (body == null) {
+			resp.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE, "Request too large");
+			return;
+		}
+
+		try {
+			greetService.greet();
+			String message = "Echo: " + (body.isEmpty() ? "empty" : body);
+			sendJsonResponse(resp, message);
+		} catch (RuntimeException e) {
+			sendFailure(resp, e);
+		}
+	}
+
+	/** Read the request body, or null if it exceeds {@link #MAX_BODY_BYTES}. */
+	private String readBody(HttpServletRequest req) throws IOException {
 		// JSON is UTF-8. Without a charset in the request (curl -d sends a form type),
 		// the servlet container would decode the body as ISO-8859-1.
 		if (req.getCharacterEncoding() == null) {
 			req.setCharacterEncoding("UTF-8");
 		}
-		// Read the request body with a hard size cap. A char-buffer read (not readLine)
-		// preserves the body's internal line breaks in the echo.
+		// A char-buffer read (not readLine) preserves the body's internal line breaks in the echo.
 		StringBuilder sb = new StringBuilder();
 		char[] buf = new char[4096];
 		int total = 0;
@@ -100,20 +124,11 @@ public class GreetServlet extends HttpServlet {
 		while ((n = req.getReader().read(buf)) != -1) {
 			total += n;
 			if (total > MAX_BODY_BYTES) {
-				resp.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE, "Request too large");
-				return;
+				return null;
 			}
 			sb.append(buf, 0, n);
 		}
-
-		try {
-			greetService.greet();
-			String body = sb.toString();
-			String message = "Echo: " + (body.isEmpty() ? "empty" : body);
-			sendJsonResponse(resp, message);
-		} catch (RuntimeException e) {
-			sendJsonError(resp, e);
-		}
+		return sb.toString();
 	}
 
 	private void sendJsonResponse(HttpServletResponse resp, String message) throws IOException {
@@ -137,17 +152,21 @@ public class GreetServlet extends HttpServlet {
 		);
 	}
 
-	/** Emit a JSON error payload with a 500 status, honouring the JSON contract. */
-	private void sendJsonError(HttpServletResponse resp, Exception e) throws IOException {
+	private void sendFailure(HttpServletResponse resp, Exception e) throws IOException {
 		LOG.error("Request handling failed", e);
 		if (resp.isCommitted()) {
 			return;
 		}
-		resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+		sendJsonError(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, e.getMessage());
+	}
+
+	/** Emit a JSON error payload with this status, honouring the JSON contract. */
+	private void sendJsonError(HttpServletResponse resp, int status, String message) throws IOException {
+		resp.setStatus(status);
 		resp.setContentType("application/json");
 		resp.setCharacterEncoding("UTF-8");
 		PrintWriter writer = resp.getWriter();
-		writer.print("{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
+		writer.print("{\"error\":\"" + escapeJson(message) + "\"}");
 		writer.flush();
 	}
 

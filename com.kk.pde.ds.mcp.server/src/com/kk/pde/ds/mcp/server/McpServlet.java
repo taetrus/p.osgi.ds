@@ -2,6 +2,7 @@ package com.kk.pde.ds.mcp.server;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -71,10 +72,15 @@ public class McpServlet extends HttpServlet {
 	protected void doPost(HttpServletRequest req, HttpServletResponse resp)
 			throws ServletException, IOException {
 
-		String body = readBody(req);
+		String body;
+		try {
+			body = readBody(req);
+		} catch (UnsupportedEncodingException e) {
+			refuse(resp, HttpServletResponse.SC_BAD_REQUEST, "Unknown charset in the Content-Type of the request");
+			return;
+		}
 		if (body == null) {
-			resp.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
-			sendJson(resp, Json.stringify(errorResponse(null, -32600, "Request too large")));
+			refuse(resp, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE, "Request too large");
 			return;
 		}
 		LOG.debug("MCP request: {}", body);
@@ -218,6 +224,12 @@ public class McpServlet extends HttpServlet {
 		Map<String, Object> m = new LinkedHashMap<String, Object>();
 		m.put(key, value);
 		return m;
+	}
+
+	/** Answer a request whose body the servlet did not read, so its id is not known. */
+	private void refuse(HttpServletResponse resp, int status, String message) throws IOException {
+		resp.setStatus(status);
+		sendJson(resp, Json.stringify(errorResponse(null, -32600, message)));
 	}
 
 	private void sendJson(HttpServletResponse resp, String json) throws IOException {

@@ -116,6 +116,8 @@ curl -X POST http://localhost:8080/api/greet -d '{"message":"Test"}'
 - The POST body has a limit of 64 KB. A larger body gets HTTP `413` ("Request too large").
   The servlet counts characters, not bytes. The limit is 65,536 characters (`MAX_BODY_BYTES = 64 * 1024`).
   The `413` response comes from `sendError()`. Thus its body is the error page of the container, not JSON.
+- If the `Content-Type` of a POST has an unknown charset, the servlet returns HTTP `400` with a JSON body:
+  `{"error":"Unknown charset in the Content-Type of the request"}`.
 - If the `IGreet` call throws a `RuntimeException`, the servlet returns HTTP `500` with a JSON body: `{"error":"<message>"}`.
   This rule applies to GET and to POST.
   If the response is already committed, the servlet only logs the error.

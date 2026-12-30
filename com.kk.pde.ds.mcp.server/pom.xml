@@ -12,15 +12,27 @@
 	<artifactId>com.kk.pde.ds.mcp.server</artifactId>
 	<packaging>eclipse-plugin</packaging>
 
-	<!-- Test-only. Version and scope come from the parent. -->
+	<!-- Test-only. Versions and scope come from the parent. -->
 	<dependencies>
 		<dependency>
 			<groupId>org.junit.jupiter</groupId>
 			<artifactId>junit-jupiter</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>org.mockito</groupId>
+			<artifactId>mockito-core</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>net.bytebuddy</groupId>
+			<artifactId>byte-buddy</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>net.bytebuddy</groupId>
+			<artifactId>byte-buddy-agent</artifactId>
+		</dependency>
 	</dependencies>
 
-	<!-- Tier 1 only: the tools are plain classes, so a plain JVM tests them. -->
+	<!-- Tier 1 only: the tools and the servlet are plain classes, so a plain JVM tests them. -->
 	<build>
 		<plugins>
 			<plugin>
