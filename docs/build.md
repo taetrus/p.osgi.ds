@@ -163,7 +163,7 @@ The fat JAR is a separate build. See [fat-jar.md](fat-jar.md).
 </properties>
 ```
 
-The parent POM has 21 modules. It also sets the versions of the test libraries (JUnit 5.14.5, Mockito 5.14.2, ByteBuddy 1.18.17). The test libraries are test-scope dependencies only.
+The parent POM has 21 modules. It also sets the versions of the test libraries (JUnit 5.14.5, Mockito 5.25.0, ByteBuddy 1.18.17). The test libraries are test-scope dependencies only.
 
 ### Build plugins
 
