@@ -73,7 +73,7 @@ For the test commands, see [testing.md](testing.md).
 
 Maven Tycho builds this Eclipse PDE / OSGi DS project without an IDE. Tycho resolves the target platform from Maven Central. Then it makes a p2 repository and runnable products for each platform.
 
-GitHub Actions runs the workflow on each push to `main` and on each pull request to `main`. The workflow is [.github/workflows/build.yml](../.github/workflows/build.yml). It has five jobs. The project targets Windows and macOS, so the `build` job runs on macOS. The label is `macos-latest`, an arm64 runner. The job has these steps:
+GitHub Actions runs the workflow on each push to `main` and on each pull request to `main`. The workflow is [.github/workflows/build.yml](../.github/workflows/build.yml). It has five jobs. The project targets Windows and macOS, so the `build` job runs on macOS. The label is `macos-26-intel`, an x86_64 runner, and the macOS product is also for x86_64. Do not use `macos-latest`, an arm64 runner: on 2026-12-29, GitHub had no free arm64 runner for 4 of 9 runs. GitHub then cancels the job after 15 minutes. The job has these steps:
 
 1. Set up JDK 21 (Temurin) with `actions/setup-java@v6` and `cache: maven`. This step restores two caches: the Maven repository (`~/.m2/repository`) and the Maven distribution of the wrapper (`~/.m2/wrapper/dists`). The other jobs use the same step.
 2. Run `./mvnw --batch-mode --no-transfer-progress clean verify`.

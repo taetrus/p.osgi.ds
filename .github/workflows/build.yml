@@ -14,9 +14,10 @@ concurrency:
 
 jobs:
   build:
-    # The project targets Windows and macOS. This job is the build on macOS (arm64), and the
-    # windows-docs phases build on Windows. The branch protection of main requires the name "build".
-    runs-on: macos-latest
+    # The project targets Windows and macOS. This job is the build on macOS, and the windows-docs
+    # phases build on Windows. The branch protection of main requires the name "build". Do not use
+    # macos-latest (arm64): GitHub had no free runner for 4 of 9 runs on 2026-12-29.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 
