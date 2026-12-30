@@ -210,10 +210,17 @@ class ModelEndpointTest {
 			failureOf("HTTP/1.1 500 Test\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nhello\r\n"));
 	}
 
+	/**
+	 * The connection ended before the 500 bytes. The text of the failure depends on the JDK: JDK 21 gives the
+	 * part that arrived, and JDK 27 gives an exception.
+	 */
 	@Test
 	void anIncompleteAnswerIsAFailure() {
-		assertFailure(Reason.HTTP_STATUS, 200, "the model endpoint gave HTTP 200 with no JSON: {\"choices\":[{\"mess",
-			failureOf("HTTP/1.1 200 Test\r\nContent-Length: 500\r\nConnection: close\r\n\r\n{\"choices\":[{\"mess"));
+		String message = failureOf("HTTP/1.1 200 Test\r\nContent-Length: 500\r\nConnection: close\r\n\r\n"
+			+ "{\"choices\":[{\"mess").getMessage();
+
+		assertTrue(message.equals("the model endpoint gave HTTP 200 with no JSON: {\"choices\":[{\"mess")
+			|| message.startsWith("no answer from the model endpoint ("), message);
 	}
 
 	/** A proxy can answer with a full HTML page. The text goes to the user, to a model and to the log. */
