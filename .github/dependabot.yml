@@ -23,3 +23,6 @@ updates:
       # A new major version (for example JUnit 6) needs a planned migration, not an automatic pull request.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # The Maven version of the wrapper. Dependabot starts Maven for this update, and Tycho then fails
+      # in its temporary folder. Maven 3.10.2 also cannot build this repository. Update it by hand.
+      - dependency-name: "org.apache.maven:apache-maven"
