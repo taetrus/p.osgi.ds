@@ -355,6 +355,15 @@ test('a bracketed paste goes in without its marks', async () => {
     assert.deepEqual(await page.screen(), ['osgi> ss|']);
 });
 
+// The key table of the line editor is an object, and each object has members with these names.
+test('a paste of a word such as constructor goes in, and is not a key', async () => {
+    for (const text of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']) {
+        const page = openPage();
+        page.paste(text);
+        assert.deepEqual(await page.screen(), ['osgi> ' + text + '|']);
+    }
+});
+
 test('a tab in a paste becomes a space, and other control characters go away', async () => {
     const page = openPage();
     page.paste('lb\tter\x00minal\x7f');

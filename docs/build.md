@@ -466,9 +466,10 @@ p.osgi.ds/
 │   ├── META-INF/MANIFEST.MF
 │   ├── OSGI-INF/
 │   │   └── com.kk.pde.ds.rest.GreetServlet.xml
-│   └── src/com/kk/pde/ds/rest/
-│       ├── GreetServlet.java         # HTTP Whiteboard servlet
-│       └── GreetResponse.java        # Response DTO
+│   ├── src/com/kk/pde/ds/rest/
+│   │   ├── GreetServlet.java         # HTTP Whiteboard servlet
+│   │   └── GreetResponse.java        # Response DTO
+│   └── src_test/                     # GreetServletTest
 │
 ├── com.kk.pde.ds.webconsole.terminal/ # Terminal page of the WebConsole (generic plugin)
 │   ├── pom.xml
@@ -690,9 +691,9 @@ The tables below give the purpose of the important files. The tree in [Project s
 |--------|-------|
 | Maven modules | 21 in the root pom. The reactor has 22 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
 | Application bundles | 18 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, openrouter, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 401 in 49 classes across 12 bundles: 388 plain-JVM (`*Test`) and 13 in-framework (`*IT`). On macOS, one of them is skipped, because it needs a Windows file system. JUnit 5 and Mockito. |
+| Tests | 411 in 50 classes across 13 bundles: 398 plain-JVM (`*Test`) and 13 in-framework (`*IT`). On macOS, one of them is skipped, because it needs a Windows file system. JUnit 5 and Mockito. |
 | Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
-| Tests of the terminal page script | 44 in one file. Test runner of Node. The Maven build does not run them. |
+| Tests of the terminal page script | 45 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |
 | Health checks | 7 (1 custom and 6 file-based) |

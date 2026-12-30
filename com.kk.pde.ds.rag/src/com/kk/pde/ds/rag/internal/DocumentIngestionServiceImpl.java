@@ -1,6 +1,7 @@
 package com.kk.pde.ds.rag.internal;
 
 import java.io.IOException;
+import java.nio.file.FileSystemException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,6 +14,8 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
@@ -117,25 +120,31 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 			return IngestResult.notStarted("No path provided.");
 		}
 		Path root = Paths.get(path.trim());
-		if (!Files.exists(root)) {
+		// Not !exists(root): that is also true for a path that the product cannot access.
+		if (Files.notExists(root)) {
 			return IngestResult.notStarted("Path does not exist: " + root);
 		}
 
 		List<Path> files = new ArrayList<Path>();
+		Map<Path, IOException> unreadable = new TreeMap<Path, IOException>();
 		try {
-			collectFiles(root, files);
+			collectFiles(root, files, unreadable);
 		} catch (IOException e) {
-			return IngestResult.notStarted("Failed to scan path: " + e.getMessage());
+			return IngestResult.notStarted("Cannot read " + root + ": " + causeOf(e));
 		}
-		if (files.isEmpty()) {
+		if (files.isEmpty() && unreadable.isEmpty()) {
 			return new IngestResult(0, 0, 0, 0, 0, "No supported documents found under " + root);
 		}
 
 		int ingested = 0;
-		int failed = 0;
+		int failed = unreadable.size();
 		int withoutText = 0;
 		int chunksAdded = 0;
 		StringBuilder detail = new StringBuilder();
+		for (Map.Entry<Path, IOException> entry : unreadable.entrySet()) {
+			detail.append("  ! ").append(sourceOf(entry.getKey(), root)).append(" -> ")
+				.append(causeOf(entry.getValue())).append('\n');
+		}
 		Deque<Path> notProcessed = new ArrayDeque<Path>(files);
 		String stopped = null; // why the ingest stops before the last file
 
@@ -170,7 +179,7 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 			} catch (Exception e) {
 				failed++;
 				detail.append("  ! ").append(sourceOf(file, root)).append(" -> ")
-					.append(e.getMessage()).append('\n');
+					.append(causeOf(e)).append('\n');
 				LOG.warn("Failed to ingest {}", file, e);
 			}
 		}
@@ -183,6 +192,15 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 		}
 
 		return new IngestResult(ingested, failed, withoutText, notProcessed.size(), chunksAdded, detail.toString().trim());
+	}
+
+	/**
+	 * The cause of a failure, for the result. The message of a {@link FileSystemException} with no
+	 * reason is only the path, so the name of its class is the cause (AccessDeniedException).
+	 */
+	private static String causeOf(Exception e) {
+		String cause = e instanceof FileSystemException ? ((FileSystemException) e).getReason() : e.getMessage();
+		return cause != null ? cause : e.getClass().getSimpleName();
 	}
 
 	/** Parse one file and make its chunks. The list is empty if the file has no text. */
@@ -260,7 +278,11 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 		return vectorStore.size();
 	}
 
-	private void collectFiles(Path root, List<Path> out) throws IOException {
+	/**
+	 * Find the supported files. An entry that is not readable goes into {@code unreadable}, and the
+	 * scan continues. If the root itself is not readable, there is nothing to scan: throws.
+	 */
+	private void collectFiles(Path root, List<Path> out, Map<Path, IOException> unreadable) throws IOException {
 		if (Files.isRegularFile(root)) {
 			if (parser.supports(root)) {
 				out.add(root);
@@ -268,7 +290,7 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 			return;
 		}
 		// walkFileTree (not Files.walk) so a single unreadable file or directory
-		// is logged and skipped instead of aborting the entire ingestion.
+		// does not abort the entire ingestion.
 		Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
 			@Override
 			public FileVisitResult visitFile(Path p, BasicFileAttributes attrs) {
@@ -279,9 +301,12 @@ public class DocumentIngestionServiceImpl implements DocumentIngestionService {
 			}
 
 			@Override
-			public FileVisitResult visitFileFailed(Path p, IOException exc) {
-				// Skip the unreadable entry but keep walking the rest of the tree.
-				LOG.warn("Skipping unreadable path during ingestion: {} ({})", p, exc.getMessage());
+			public FileVisitResult visitFileFailed(Path p, IOException exc) throws IOException {
+				if (p.equals(root)) {
+					throw exc;
+				}
+				LOG.warn("Skipping unreadable path during ingestion: {} ({})", p, causeOf(exc));
+				unreadable.put(p, exc);
 				return FileVisitResult.CONTINUE;
 			}
 		});

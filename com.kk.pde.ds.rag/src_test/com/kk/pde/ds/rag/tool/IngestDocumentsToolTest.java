@@ -3,12 +3,22 @@ package com.kk.pde.ds.rag.tool;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +33,8 @@ import com.kk.pde.ds.rag.internal.SlidingWindowChunker;
 /**
  * Tests which ingests are a failure. The tool runs on the real ingestion service with a fake
  * parser and a fake embedding client. The parser cannot read a file that has the name "bad".
+ * Some tests remove the access to a real file or folder: with its permissions on macOS, and with
+ * its access control list on Windows.
  */
 class IngestDocumentsToolTest {
 
@@ -99,6 +111,99 @@ class IngestDocumentsToolTest {
 		assertTrue(result.getText().startsWith("Ingested 1 file(s), 1 failed"), result.getText());
 		assertTrue(result.getText().contains("bad.txt -> the file is damaged"), result.getText());
 		assertFalse(result.isFailure());
+	}
+
+	/**
+	 * Ingest a path while nobody can read {@code locked}. The access comes back after the ingest, because
+	 * JUnit deletes the folder.
+	 */
+	private ToolResult ingestWithoutAccessTo(Path locked, Path path) throws IOException {
+		if (hasPosixPermissions()) {
+			Set<PosixFilePermission> before = Files.getPosixFilePermissions(locked);
+			Files.setPosixFilePermissions(locked, Collections.<PosixFilePermission>emptySet());
+			try {
+				return ingest(path);
+			} finally {
+				Files.setPosixFilePermissions(locked, before);
+			}
+		}
+		AclFileAttributeView view = Files.getFileAttributeView(locked, AclFileAttributeView.class);
+		List<AclEntry> before = view.getAcl();
+		List<AclEntry> acl = new ArrayList<AclEntry>(before);
+		// The first entry that applies wins. For a folder, READ_DATA is the permission to list it.
+		acl.add(0, AclEntry.newBuilder().setType(AclEntryType.DENY).setPrincipal(Files.getOwner(locked))
+			.setPermissions(AclEntryPermission.READ_DATA).build());
+		view.setAcl(acl);
+		try {
+			return ingest(path);
+		} finally {
+			view.setAcl(before);
+		}
+	}
+
+	private boolean hasPosixPermissions() throws IOException {
+		return Files.getFileStore(tmp).supportsFileAttributeView(PosixFileAttributeView.class);
+	}
+
+	/** Before the change, the text was "No supported documents found", and the call was not a failure. */
+	@Test
+	void aFolderThatIsNotReadableIsAFailure() throws IOException {
+		write("good.txt");
+
+		ToolResult result = ingestWithoutAccessTo(tmp, tmp);
+
+		assertTrue(result.getText().contains("Cannot read " + tmp + ": AccessDeniedException"), result.getText());
+		assertTrue(result.isFailure());
+	}
+
+	@Test
+	void aFolderInsideThatIsNotReadableDoesNotStopTheIngest() throws IOException {
+		Path locked = Files.createDirectory(tmp.resolve("locked"));
+		write("locked/hidden.txt");
+		write("good.txt");
+
+		ToolResult result = ingestWithoutAccessTo(locked, tmp);
+
+		assertEquals("Ingested 1 file(s), 1 failed, 1 chunk(s) added.\n"
+			+ "! locked -> AccessDeniedException\n  + good.txt -> 1 chunk(s)\nKnowledge base now holds 1 chunk(s).",
+			result.getText());
+		assertFalse(result.isFailure());
+	}
+
+	/** The folder can have documents, so "No supported documents found" is not correct. */
+	@Test
+	void anIngestThatFindsOnlyAnUnreadableFolderIsAFailure() throws IOException {
+		Path locked = Files.createDirectory(tmp.resolve("locked"));
+
+		ToolResult result = ingestWithoutAccessTo(locked, tmp);
+
+		assertTrue(result.getText().startsWith("Ingested 0 file(s), 1 failed"), result.getText());
+		assertFalse(result.getText().contains("No supported documents found"), result.getText());
+		assertTrue(result.isFailure());
+	}
+
+	/** The message of the exception is only the path. Before the change, the text had no cause. */
+	@Test
+	void aFileThatIsNotReadableHasACause() throws IOException {
+		write("secret.txt");
+
+		ToolResult result = ingestWithoutAccessTo(tmp.resolve("secret.txt"), tmp);
+
+		assertTrue(result.getText().contains("! secret.txt -> AccessDeniedException"), result.getText());
+		assertTrue(result.isFailure());
+	}
+
+	/** Before the change, the text was "Path does not exist". On Windows, such a path is usually readable. */
+	@Test
+	void onMacOsAPathInsideAFolderThatIsNotReadableIsNotMissing() throws IOException {
+		assumeTrue(hasPosixPermissions());
+		Path locked = Files.createDirectory(tmp.resolve("locked"));
+		Path inside = Files.createDirectory(locked.resolve("inside"));
+
+		ToolResult result = ingestWithoutAccessTo(locked, inside);
+
+		assertTrue(result.getText().contains("Cannot read " + inside + ": AccessDeniedException"), result.getText());
+		assertTrue(result.isFailure());
 	}
 
 	/** The path is correct, but it has nothing to ingest. */

@@ -27,7 +27,7 @@ public final class IngestResult {
 		this.notStarted = notStarted;
 	}
 
-	/** The ingest could not start, for example because the path does not exist. */
+	/** The ingest could not start, for example because the path does not exist or is not readable. */
 	public static IngestResult notStarted(String cause) {
 		return new IngestResult(0, 0, 0, 0, 0, cause, true);
 	}
@@ -45,6 +45,7 @@ public final class IngestResult {
 		return filesIngested;
 	}
 
+	/** Files that failed, and the files and folders that the ingest could not read. */
 	public int getFilesFailed() {
 		return filesFailed;
 	}

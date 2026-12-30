@@ -101,6 +101,7 @@ has the same rule.
 | `-32600` | `Invalid request: not a JSON object` | The body is valid JSON, but not an object (for example, a batch array). |
 | `-32600` | `Invalid request: missing method` | The object has no `method`. |
 | `-32600` | `Request too large` | The body is larger than 1 MB. The HTTP status is 413. |
+| `-32600` | `Unknown charset in the Content-Type of the request` | The `Content-Type` has a charset that Java does not know, for example `charset=nope`. The HTTP status is 400. |
 | `-32601` | `Method not found: <method>` | The method is not in the table above. |
 | `-32602` | `Missing tool name in params` | `tools/call` has no `params.name`. |
 | `-32602` | `Unknown tool: <name>` | No registered tool has that name. |
@@ -125,7 +126,7 @@ These calls are failures:
   use HTTP.
 - `document_search` cannot embed the query, because the request to the model endpoint fails.
 - `document_search` finds only passages from a [different embedding model](rag-reference.md#passages-from-a-different-embedding-model).
-- `ingest_documents` gets a path that does not exist, or a file fails and no file is stored.
+- `ingest_documents` gets a path that does not exist or that is not readable, or a file fails and no file is stored.
 - The tool throws an exception. The text is then `Error: <message>`.
 - The tool returns `null`.
 - The tool is for a different version of the tool contract. The text names the tool and the version that it needs:
@@ -134,7 +135,7 @@ These calls are failures:
 These calls are not failures:
 
 - `document_search` finds nothing, or the document store is empty.
-- `ingest_documents` stores some files, and other files fail. The text names each failed file
+- `ingest_documents` stores some files, and other files or folders fail. The text names each of them
   and the cause. If the model endpoint stopped the ingest, the text also names the files that the
   tool did not process.
 - `ingest_documents` finds no supported document in a path that exists, or only files with no text.

@@ -3,9 +3,18 @@ package com.kk.pde.ds.mcp.server;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.io.UnsupportedEncodingException;
 import java.util.Collections;
 import java.util.Map;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,7 +29,8 @@ import com.kk.pde.ds.mcp.server.tools.EchoTool;
  * <p>The seam: {@code handle(String)} takes the request body and returns the response body,
  * or {@code null} when the reply has no body (a notification). {@code doPost} only reads
  * the body, calls {@code handle} and writes the result. So the protocol rules are testable
- * as plain string in, string out.</p>
+ * as plain string in, string out. Only the test of a request that is not readable needs
+ * {@code doPost}, with a mock request and response.</p>
  */
 class McpServletTest {
 
@@ -134,5 +144,22 @@ class McpServletTest {
         Map<String, Object> r = call(deep.toString());
 
         assertEquals(-32700L, Json.get(r.get("error"), "code"));
+    }
+
+    /** Before the change, the page of the container showed the stack trace. */
+    @Test
+    void anUnknownCharsetIsABadRequest() throws Exception {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        StringWriter reply = new StringWriter();
+        when(request.getReader()).thenThrow(new UnsupportedEncodingException("nope"));
+        when(response.getWriter()).thenReturn(new PrintWriter(reply));
+
+        servlet.doPost(request, response);
+
+        verify(response).setStatus(400);
+        verify(response).setContentType("application/json");
+        assertEquals("{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32600,"
+            + "\"message\":\"Unknown charset in the Content-Type of the request\"}}", reply.toString());
     }
 }
