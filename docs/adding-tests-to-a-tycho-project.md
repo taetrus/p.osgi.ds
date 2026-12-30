@@ -4,7 +4,7 @@ This guide shows the test layout of this repository. Apply it to a different (la
 project, one bundle at a time. We verified the layout on these versions:
 
 - Tycho 5.0.4
-- JUnit 5.12 and Mockito 5.14
+- JUnit 5.14 and Mockito 5.25
 - Equinox 3.23 (the target pins `org.eclipse.osgi` 3.23.0)
 - JDK 21 or later for the build, because Tycho 5 runs on Java 21 (CI uses Temurin 21)
 
@@ -74,8 +74,8 @@ folder. Add the file name to `.gitignore`.
 <properties>
   <junit.version>5.14.5</junit.version>
   <junit-platform.version>1.14.5</junit-platform.version>
-  <mockito.version>5.14.2</mockito.version>
-  <bytebuddy.version>1.18.17-jdk5</bytebuddy.version>   <!-- see step 0: pin above Mockito's default -->
+  <mockito.version>5.25.0</mockito.version>
+  <bytebuddy.version>1.18.17-jdk5</bytebuddy.version>   <!-- see step 0: pin it, do not use Mockito's default -->
   <maven-surefire.version>3.7.0</maven-surefire.version>
   <it.test>*IT</it.test>                                   <!-- see 1c -->
 </properties>
