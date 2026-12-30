@@ -565,7 +565,7 @@ The project contains forty-five tier 1 classes and four tier 2 classes. The tota
 | `com.kk.pde.ds.mcp.api` | `JsonTest` | 1 | 17 | The hand-written `Json` parser: round trips, numeric and string IDs, control characters, `\uXXXX` escapes, incorrect input, and protection against JSON-RPC injection. A depth limit against a stack overflow, and integers larger than a `long`. `toStringMap` for tool arguments. |
 | `com.kk.pde.ds.spike.master` | `DockLayoutTest` | 1 | 8 | The grid calculation that the two spike JVMs share. The usual input first, then the limits. |
 | `com.kk.pde.ds.spike.master` | `SpikeValueObjectsTest` | 1 | 4 | The two contracts of a value object that goes through ECF: `equals`/`hashCode`, and a `Serializable` round trip. |
-| `com.kk.pde.ds.mcp.server` | `McpServletTest` | 1 | 10 | A package-private seam: `handle(String)` takes the body and returns the reply, so the JSON-RPC rules need no HTTP server. `ping`, notifications with no reply, error codes, and the type of the `id`. `isError` of a failed tool call, and the protocol error for an unknown tool. |
+| `com.kk.pde.ds.mcp.server` | `McpServletTest` | 1 | 11 | A package-private seam: `handle(String)` takes the body and returns the reply, so the JSON-RPC rules need no HTTP server. `ping`, notifications with no reply, error codes, and the type of the `id`. `isError` of a failed tool call, and the protocol error for an unknown tool. One test calls `doPost` with a mock request and response: an unknown charset gives 400. |
 | `com.kk.pde.ds.mcp.server` | `McpToolRegistryTest` | 1 | 9 | Call a tool by name, the one operation that all callers use. Each tool is a small lambda. Lookup, a failure, an exception, sources, and a tool that returns `null`. A tool for the old contract throws a `LinkageError`. |
 | `com.kk.pde.ds.mcp.server` | `CalculatorToolTest` | 1 | 5 | The output format of a number, and a regression test: `(long) 1e20` is `Long.MAX_VALUE`. Division by zero and an invalid argument are failures. |
 | `com.kk.pde.ds.mcp.server` | `SimpleToolsTest` | 1 | 3 | A tool is a plain class, so a test calls `execute` directly. The argument checks of `echo` and `date_time`: examine the text and the failure mark. |
@@ -582,7 +582,7 @@ The project contains forty-five tier 1 classes and four tier 2 classes. The tota
 | `com.kk.pde.ds.rag` | `OpenAiEmbeddingClientTest` | 1 | 9 | A client of a remote API, tested at the address of the API. A small local server (`LocalModelEndpoint`) records the request and gives the answer. The request, the sequence of the vectors, and an answer that is not usable. A local server with no key. A setting that the user saves between two requests, and one that the user saves between two batches of one file. |
 | `com.kk.pde.ds.rag` | `EmbeddingFailureTest` | 1 | 11 | What the user sees when the model endpoint fails: both tools on the real service, store and HTTP code. A regression test: a failed search said "No relevant passages found". An ingest stops, or continues after HTTP 400 and 413 (`@ParameterizedTest`). The store gets a complete file or nothing. Stored passages that do not fit the embedding model. |
 | `com.kk.pde.ds.rag` | `DocumentSearchToolTest` | 1 | 20 | An `IMcpTool` through `execute(Map)`. The limits of `top_k`, and values that are not an integer (`@ParameterizedTest`). The score in a German locale (`0,873`), and the sources. "Nothing found" is not a failure. |
-| `com.kk.pde.ds.rag` | `IngestDocumentsToolTest` | 1 | 7 | A tool on the real ingestion service, with a fake parser that cannot read some files. Which ingests are failures. |
+| `com.kk.pde.ds.rag` | `IngestDocumentsToolTest` | 1 | 12 | A tool on the real ingestion service, with a fake parser that cannot read some files. Which ingests are failures. Files and folders with no access: the test removes the permissions on macOS, or adds an entry to the access control list on Windows. |
 | `com.kk.pde.ds.chatbot` | `MarkdownStylerTest` | 1 | 3 | Swing text attributes with no screen: the parse returns plain segments. A regression test for an image that showed `[null]`. |
 | `com.kk.pde.ds.mcp.server` | `HttpFetchToolTest` | 1 | 7 | A test server on a loopback `ServerSocket`. A regression test for a security change: the tool must not follow a redirect. An HTTP 404 is a result, but no answer is a failure. An answer that is not HTTP is no answer. |
 | `com.kk.pde.ds.chatbot` | `ChatPanelTest` | 1 | 3 | A Swing component with no window and no screen: read the text and the color from its document, on the EDT. A failed turn looks different from an answer, and the message of the user stays visible. |
@@ -593,6 +593,7 @@ The project contains forty-five tier 1 classes and four tier 2 classes. The tota
 | `com.kk.pde.ds.spike.master` | `CatalogServiceImplTest` | 1 | 10 | The state of a DS component. The test calls the `@Activate` method directly from `@BeforeEach`. |
 | `com.kk.pde.ds.imp` | `GreetHealthCheckTest` | 1 | 6 | **Mockito, part 1.** Why a test needs a test double. A hand-written double and `mock()`. `doThrow(...).when(mock).greet()` for a `void` method. `verify`, `times(1)` and `verifyNoMoreInteractions`. `@ExtendWith(MockitoExtension.class)`, `@Mock`, and `@InjectMocks` into a private `@Reference` field. |
 | `com.kk.pde.ds.spike.master` | `MasterAppTest` | 1 | 7 | **Mockito, part 2.** `when(...).thenReturn(...)`, `ArgumentCaptor`, `InOrder`, `spy()` and its two problems. Swing code without a screen, with `SwingUtilities.invokeAndWait`. |
+| `com.kk.pde.ds.rest` | `GreetServletTest` | 1 | 4 | A servlet with a mock request, response and service. The replies to a POST: the echo, a body above the limit, an unknown charset and a failure of the service. |
 | `com.kk.pde.ds.app` | `AppTest` | 1 | 3 | The lifecycle of a Swing component with no screen. SCR calls `stop()` on its thread, and the windows open later on the EDT. A latch blocks the EDT to make that order happen every time. Regression tests: windows that stayed open, and `HeadlessException` in a headless run. |
 | `com.kk.pde.ds.spike.detail` | `DetailAppTest` | 1 | 2 | A test double with no library: `java.lang.reflect.Proxy`. Regression tests: the poll timer started after `stop()`, and a slow host got a queue of calls. |
 | `com.kk.pde.ds.mcp.client` | `McpClientTest` | 1 | 2 | A loopback server that answers HTTP 500. Regression tests: the error body was lost, and the client thread ran after `stop()`. |
@@ -611,18 +612,19 @@ The project contains forty-five tier 1 classes and four tier 2 classes. The tota
 | `com.kk.pde.ds.imp` | `GreetServiceIT` | 2 | 3 | **In the framework, part 1.** The bundle is ACTIVE. SCR registers `IGreet`, and the service is a `Greet`. Real DS injection supplies the `@Reference` of the health check. |
 | `com.kk.pde.ds.spike.master` | `CatalogServiceIT` | 2 | 3 | **In the framework, part 2.** SCR calls `@Activate` (five items). SCR registers `ICatalogService` with the `service.exported.*` properties that the ECF export needs. |
 
-`com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server`, `com.kk.pde.ds.openrouter`, `com.kk.pde.ds.mcp.llm`, `com.kk.pde.ds.rag`, `com.kk.pde.ds.chatbot`, `com.kk.pde.ds.app`, `com.kk.pde.ds.mcp.client` and `com.kk.pde.ds.spike.detail` have no `*IT` class on purpose. `mcp.api`
+`com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server`, `com.kk.pde.ds.openrouter`, `com.kk.pde.ds.mcp.llm`, `com.kk.pde.ds.rag`, `com.kk.pde.ds.chatbot`, `com.kk.pde.ds.rest`, `com.kk.pde.ds.app`, `com.kk.pde.ds.mcp.client` and `com.kk.pde.ds.spike.detail` have no `*IT` class on purpose. `mcp.api`
 contains only an API and registers no service, so a framework start can show nothing. `openrouter`
 contains plain classes and registers no service. The `mcp.server`
 tools, the agent loop and the RAG stages are plain classes with a test seam, a fake or a local server. The
 `chatbot` component needs the LLM bundle and a screen, and `ChatConfigTest`, `ChatServiceTest`, `ModelSelectorTest` and `ModelFetcherTest` already test its logic.
+The `rest` servlet needs only a mock request and response.
 The `app` and `spike.detail` components open windows, and their tests replace the windows or run with no frames.
 
 Read the classes in this sequence:
 
 1. `GreetTest`
 2. `JsonTest`, `DockLayoutTest`, `SpikeValueObjectsTest`, `CatalogServiceImplTest`, `ChatConfigTest`, `CalculatorToolTest`, `HttpFetchToolTest` and `MarkdownStylerTest`
-3. `McpToolRegistryTest` and `McpServletTest`: a test seam in production code
+3. `McpToolRegistryTest` and `McpServletTest`: a test seam in production code. Then `GreetServletTest`: a servlet with mocks only
 4. `DocumentIngestionServiceImplTest`, `IngestDocumentsToolTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes. Then `ModelFetcherTest`, `ModelEndpointTest`, `OpenRouterAgentTest`, `ConversationTest`, `LlmChatServletTest`, `ChatServiceTest`, `OpenAiEmbeddingClientTest` and `EmbeddingFailureTest`: a local server
 5. `ChatPanelTest`, `ModelSelectorTest`, `AppTest`, `DetailAppTest` and `McpClientTest`: the lifecycle across the SCR thread and the EDT
 6. `GreetHealthCheckTest`

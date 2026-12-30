@@ -409,7 +409,7 @@ node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
 
 - The tests give keys and pasted text to the line editor. They examine the screen and the commands.
 - They cover the keys, the line wrap at the right edge and the history with a draft.
-- For a paste, they cover one line, more lines, a tab and the cancel.
+- For a paste, they cover one line, more lines, a tab, the cancel, and words such as `constructor` that JavaScript also uses.
 - They also cover the order of the commands, output above the input line, and a read-only page.
 - The screen of the tests is the `xterm.js` of the page, without a window. Thus the line wrap is real.
 - For the settings, they cover the stored values: each name that a user can have, each bad value alone, a text that is not
