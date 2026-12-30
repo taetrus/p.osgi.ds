@@ -1,6 +1,7 @@
 package com.kk.pde.ds.chatbot;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
@@ -8,21 +9,21 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.util.List;
+import java.io.IOException;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.kk.pde.ds.openrouter.ModelEndpoint;
+import com.kk.pde.ds.openrouter.SavedSettings;
 
 /**
  * Settings dialog for configuring the chatbot's API connection.
@@ -31,18 +32,25 @@ import org.slf4j.LoggerFactory;
 public class SettingsDialog extends JDialog {
 
 	private static final long serialVersionUID = 1L;
-	private static final Logger LOG = LoggerFactory.getLogger(SettingsDialog.class);
+	private static final Color FAILURE_COLOR = new Color(220, 80, 80);
 
-	private final ChatService chatService;
+	private final ChatConfig config;
 	private final JPasswordField apiKeyField;
 	private final JTextField modelField;
 	private final JTextField baseUrlField;
-	private final JLabel statusLabel;
+	private final JTextArea statusArea;
 	private final JButton testButton;
 
 	public SettingsDialog(JFrame parent, ChatService chatService) {
 		super(parent, "Settings", true);
-		this.chatService = chatService;
+		config = chatService.getConfig();
+		String readFailure = "";
+		try {
+			config.readSaved();
+		} catch (IOException e) {
+			readFailure = e.getMessage();
+		}
+		SavedSettings saved = config.getSaved();
 
 		setPreferredSize(new Dimension(520, 360));
 		setResizable(false);
@@ -73,8 +81,7 @@ public class SettingsDialog extends JDialog {
 		apiKeyField.setBorder(DarkTheme.inputBorder());
 		// Show only the saved value. A key from -D or the environment stays out of the
 		// field, so Save cannot copy it into the plaintext settings file.
-		final ChatConfig config = chatService.getConfig();
-		apiKeyField.setText(config.getSavedApiKey());
+		apiKeyField.setText(saved.getApiKey());
 		formPanel.add(apiKeyField, gbc);
 		String keySource = config.getFallbackApiKeySource();
 		addHint(formPanel, gbc, 1, keySource.isEmpty()
@@ -93,7 +100,7 @@ public class SettingsDialog extends JDialog {
 		modelField.setForeground(DarkTheme.FG_PRIMARY);
 		modelField.setCaretColor(DarkTheme.FG_PRIMARY);
 		modelField.setBorder(DarkTheme.inputBorder());
-		modelField.setText(config.getSavedModel());
+		modelField.setText(saved.getModel());
 		formPanel.add(modelField, gbc);
 		addHint(formPanel, gbc, 3, "Empty: uses " + config.getFallbackModel() + ".");
 
@@ -109,7 +116,7 @@ public class SettingsDialog extends JDialog {
 		baseUrlField.setForeground(DarkTheme.FG_PRIMARY);
 		baseUrlField.setCaretColor(DarkTheme.FG_PRIMARY);
 		baseUrlField.setBorder(DarkTheme.inputBorder());
-		baseUrlField.setText(config.getSavedBaseUrl());
+		baseUrlField.setText(saved.getBaseUrl());
 		formPanel.add(baseUrlField, gbc);
 		addHint(formPanel, gbc, 5, "Empty: uses " + config.getFallbackBaseUrl() + ".");
 
@@ -119,9 +126,17 @@ public class SettingsDialog extends JDialog {
 		JPanel bottomPanel = new JPanel(new BorderLayout(5, 5));
 		bottomPanel.setBackground(DarkTheme.BG_DARK);
 
-		statusLabel = new JLabel(" ");
-		statusLabel.setForeground(DarkTheme.FG_DIM);
-		bottomPanel.add(statusLabel, BorderLayout.CENTER);
+		// A text area and not a label: the cause of a failure needs more than one line.
+		statusArea = new JTextArea(3, 0);
+		statusArea.setEditable(false);
+		statusArea.setLineWrap(true);
+		statusArea.setWrapStyleWord(true);
+		statusArea.setFont(baseUrlField.getFont());
+		statusArea.setBackground(DarkTheme.BG_DARK);
+		JScrollPane statusPane = new JScrollPane(statusArea);
+		statusPane.setBorder(null);
+		showStatus(readFailure, FAILURE_COLOR);
+		bottomPanel.add(statusPane, BorderLayout.CENTER);
 
 		JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
 		buttonPanel.setBackground(DarkTheme.BG_DARK);
@@ -153,7 +168,7 @@ public class SettingsDialog extends JDialog {
 		});
 		buttonPanel.add(saveButton);
 
-		bottomPanel.add(buttonPanel, BorderLayout.EAST);
+		bottomPanel.add(buttonPanel, BorderLayout.SOUTH);
 		contentPane.add(bottomPanel, BorderLayout.SOUTH);
 
 		pack();
@@ -173,51 +188,38 @@ public class SettingsDialog extends JDialog {
 	 * saved value, so the setting falls back to -D, the environment or the default.
 	 */
 	private void saveSettings() {
-		chatService.setApiKey(new String(apiKeyField.getPassword()).trim());
-		chatService.setModel(modelField.getText().trim());
-		chatService.setBaseUrl(baseUrlField.getText().trim());
+		try {
+			config.save(fields());
+			dispose();
+		} catch (IOException e) {
+			showStatus(e.getMessage(), FAILURE_COLOR);
+		}
+	}
 
-		chatService.getConfig().saveAsync();
-		LOG.info("Settings saved to disk");
-		dispose();
+	/** The values of the fields. An empty field is "not saved". */
+	private SavedSettings fields() {
+		return new SavedSettings(new String(apiKeyField.getPassword()), modelField.getText(), baseUrlField.getText());
+	}
+
+	private void showStatus(String text, Color color) {
+		statusArea.setForeground(color);
+		statusArea.setText(text);
+		statusArea.setCaretPosition(0); // show the start of a long text
 	}
 
 	private void testConnection() {
 		testButton.setEnabled(false);
-		statusLabel.setText("Testing connection...");
-		statusLabel.setForeground(DarkTheme.FG_DIM);
+		showStatus("Testing connection...", DarkTheme.FG_DIM);
 
-		// Test what Save would use: the field value, else the fallback.
-		ChatConfig config = chatService.getConfig();
-		String urlText = baseUrlField.getText().trim();
-		String keyText = new String(apiKeyField.getPassword()).trim();
-		final String baseUrl = urlText.isEmpty() ? config.getFallbackBaseUrl() : urlText;
-		final String apiKey = keyText.isEmpty() ? config.getFallbackApiKey() : keyText;
-
-		new SwingWorker<List<String>, Void>() {
-			@Override
-			protected List<String> doInBackground() {
-				return ModelFetcher.fetchModels(baseUrl, apiKey);
+		// Test the endpoint that the user would get after a save.
+		ModelFetcher.fetchModelsAsync(new ModelEndpoint(fields()), result -> {
+			int models = result.getModels().size();
+			if (models == 0) {
+				showStatus(result.getFailure(), FAILURE_COLOR);
+			} else {
+				showStatus("Connected! Found " + models + " tool-capable models.", DarkTheme.ACCENT_GREEN);
 			}
-
-			@Override
-			protected void done() {
-				try {
-					List<String> models = get();
-					if (models.isEmpty()) {
-						statusLabel.setText("Connection failed \u2014 no models returned.");
-						statusLabel.setForeground(new java.awt.Color(220, 80, 80));
-					} else {
-						statusLabel.setText("Connected! Found " + models.size() + " tool-capable models.");
-						statusLabel.setForeground(DarkTheme.ACCENT_GREEN);
-					}
-				} catch (Exception e) {
-					statusLabel.setText("Error: " + e.getMessage());
-					statusLabel.setForeground(new java.awt.Color(220, 80, 80));
-				} finally {
-					testButton.setEnabled(true);
-				}
-			}
-		}.execute();
+			testButton.setEnabled(true);
+		});
 	}
 }

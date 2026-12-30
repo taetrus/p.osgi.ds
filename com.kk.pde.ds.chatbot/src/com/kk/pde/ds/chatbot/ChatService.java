@@ -1,23 +1,19 @@
 package com.kk.pde.ds.chatbot;
 
-import java.util.Collections;
-import java.util.ArrayList;
-import java.util.List;
-
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.kk.pde.ds.mcp.api.Json;
+import com.kk.pde.ds.mcp.llm.Conversation;
 import com.kk.pde.ds.mcp.llm.OpenRouterAgent;
+import com.kk.pde.ds.mcp.llm.TurnResult;
+import com.kk.pde.ds.openrouter.ModelEndpoint;
 
 /**
- * DS component that manages chat conversations with an LLM.
- * Maintains message history and delegates to OpenRouterAgent for completions.
- * Settings are loaded from and persisted to {@code settings/chatbot.properties}
- * via {@link ChatConfig}.
+ * DS component of the chat window. It has the one {@link Conversation} of the window and its settings
+ * ({@link ChatConfig}).
  *
  * Registered as a service so other bundles (e.g. App) can inject it.
  */
@@ -27,12 +23,18 @@ public class ChatService {
 	private static final Logger LOG = LoggerFactory.getLogger(ChatService.class);
 
 	private OpenRouterAgent agent;
-	private final List<String> history = Collections.synchronizedList(new ArrayList<String>());
+	private Conversation conversation;
 	private ChatConfig config;
 
 	@Activate
 	public void activate() {
-		config = new ChatConfig();
+		start(new ChatConfig());
+	}
+
+	/** Start with these settings. Package-private so that a test can use a temporary file. */
+	void start(ChatConfig config) {
+		this.config = config;
+		conversation = agent.newConversation();
 		LOG.info("ChatService activated (config loaded)");
 	}
 
@@ -48,75 +50,29 @@ public class ChatService {
 	}
 
 	/**
-	 * Send a user message and get the LLM's response.
-	 * The message and response are added to conversation history.
+	 * Run one turn of the conversation, and wait for its result. Do not call it on the event dispatch thread.
 	 *
-	 * @param userMessage the user's text input
-	 * @return the LLM's response text
+	 * @param userMessage the text of the user, not empty
+	 * @return the answer of the model, or a failure. After a failure, the message is not in the conversation
 	 */
-	public String send(String userMessage) {
-		if (userMessage == null || userMessage.trim().isEmpty()) {
-			return "(empty message)";
+	public TurnResult send(String userMessage) {
+		LOG.info("Sending chat message: {}", userMessage);
+
+		String sessionModel;
+		ModelEndpoint endpoint;
+		synchronized (config) { // a save between the two calls would give a mix of two settings
+			sessionModel = config.getSessionModel();
+			endpoint = config.getEndpoint();
 		}
+		TurnResult result = conversation.send(userMessage, sessionModel, endpoint);
 
-		history.add("{\"role\":\"user\",\"content\":\""
-			+ Json.escape(userMessage) + "\"}");
-
-		LOG.info("Sending chat message (history size={}): {}",
-			history.size(), userMessage);
-
-		// Pass credentials per call rather than mutating the shared agent singleton,
-		// so a Settings change here never leaks into the /llm/chat servlet's requests.
-		String response = agent.chatWithHistory(history, getModel(), getApiKey(), getBaseUrl());
-
-		LOG.info("Chat response: {}", response);
-		return response;
+		LOG.info("Chat {}: {}", result.isFailure() ? "failure" : "answer", result.getText());
+		return result;
 	}
 
-	/** Clear all conversation history. */
-	public void clearHistory() {
-		history.clear();
-		LOG.info("Chat history cleared");
-	}
-
-	/** Set the model ID and persist to config. */
-	public void setModel(String model) {
-		config.setModel(model);
-		LOG.info("Chat model set to: {}", model);
-	}
-
-	/** Get the current model ID. */
-	public String getModel() {
-		return config.getModel();
-	}
-
-	/** Set the API base URL and persist to config. */
-	public void setBaseUrl(String baseUrl) {
-		config.setBaseUrl(baseUrl);
-		LOG.info("Chat base URL set to: {}", baseUrl);
-	}
-
-	/** Get the API base URL. */
-	public String getBaseUrl() {
-		return config.getBaseUrl();
-	}
-
-	/** Get the API key (resolved via config priority chain). */
-	public String getApiKey() {
-		return config.getApiKey();
-	}
-
-	/** Set an API key and persist to config. */
-	public void setApiKey(String apiKey) {
-		config.setApiKey(apiKey);
-		LOG.info("Chat API key set");
-	}
-
-	/**
-	 * Fetch available models from the configured API endpoint.
-	 * Runs synchronously — caller should invoke from a background thread.
-	 */
-	public List<String> fetchModels() {
-		return ModelFetcher.fetchModels(getBaseUrl(), getApiKey());
+	/** Remove all messages of the conversation. Not possible during a turn. */
+	public void clearConversation() {
+		conversation.clear();
+		LOG.info("Conversation cleared");
 	}
 }

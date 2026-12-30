@@ -23,8 +23,12 @@ public interface IMcpTool {
 	/**
 	 * Execute the tool with the given arguments.
 	 *
+	 * <p>Return {@link ToolResult#failure} when the call cannot do its work, for example because
+	 * of a missing argument. The registry also makes a failure from each exception that this
+	 * method throws.</p>
+	 *
 	 * @param arguments parsed key-value pairs from the JSON-RPC params.arguments
-	 * @return result text to include in the MCP response content
+	 * @return the tool result, never null
 	 */
-	String execute(Map<String, String> arguments);
+	ToolResult execute(Map<String, String> arguments);
 }

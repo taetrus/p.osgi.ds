@@ -195,13 +195,16 @@ class TerminalPluginTest {
     @Test
     void resServesOnlyKnownNames() throws Exception {
         TerminalPlugin p = plugin();
-        CapturingOutput body = new CapturingOutput();
-        when(res.getOutputStream()).thenReturn(body);
-        when(req.getPathInfo()).thenReturn("/terminal/res/terminal.js");
-        p.doGet(req, res);
-        verify(res).setContentType(startsWith("application/javascript"));
-        verify(res, never()).sendError(404);
-        assertTrue(body.bytes.size() > 0);
+        for (String name : new String[] { "terminal.js", "terminal-logic.js" }) {
+            HttpServletResponse script = mock(HttpServletResponse.class);
+            CapturingOutput body = new CapturingOutput();
+            when(script.getOutputStream()).thenReturn(body);
+            when(req.getPathInfo()).thenReturn("/terminal/res/" + name);
+            p.doGet(req, script);
+            verify(script).setContentType(startsWith("application/javascript"));
+            verify(script, never()).sendError(404);
+            assertTrue(body.bytes.size() > 0, name);
+        }
 
         HttpServletResponse res2 = mock(HttpServletResponse.class);
         when(req.getPathInfo()).thenReturn("/terminal/res/../META-INF/MANIFEST.MF");
@@ -401,25 +404,39 @@ class TerminalPluginTest {
         assertEquals(-1, html.indexOf("<p> "), html);
     }
 
-    /** terminal.js finds the controls by these ids and option values. */
+    /** terminal.js uses the globals of the other scripts when it loads, so it is the last one. */
     @Test
-    void pageContainsExportThemeAndFontControls() throws Exception {
+    void pageLoadsTheOtherScriptsBeforeTerminalJs() throws Exception {
+        StringWriter page = new StringWriter();
+        when(res.getWriter()).thenReturn(new PrintWriter(page));
+        plugin().renderContent(req, res);
+        String html = page.toString();
+        int last = html.indexOf("<script src=\"terminal/res/terminal.js\">");
+        for (String name : new String[] { "xterm.js", "addon-search.js", "addon-fit.js", "terminal-logic.js" }) {
+            int at = html.indexOf("<script src=\"terminal/res/" + name + "\">");
+            assertTrue(at >= 0 && at < last, name);
+        }
+    }
+
+    /**
+     * terminal.js finds the controls by these ids. Only terminal-logic.js has the themes, the fonts and
+     * the font size, so the page has the two lists and the size with no content. The labels are here, so
+     * a screen reader has a name for each list.
+     */
+    @Test
+    void pageContainsExportAndEmptyThemeAndFontControls() throws Exception {
         StringWriter page = new StringWriter();
         when(res.getWriter()).thenReturn(new PrintWriter(page));
         plugin().renderContent(req, res);
         String html = page.toString();
         // A button, so it looks the same as the other toolbar buttons in each browser.
         assertTrue(html.contains("<button type=\"button\" id=\"terminal-export\""), html);
+        assertTrue(html.contains("<label>Theme <select id=\"terminal-theme\"></select></label>"), html);
+        assertTrue(html.contains("<label>Font <select id=\"terminal-font\"></select></label>"), html);
+        assertTrue(html.contains("id=\"terminal-font-smaller\" title=\"Smaller font\""), html);
+        assertTrue(html.contains("id=\"terminal-font-larger\" title=\"Larger font\""), html);
         // A screen reader announces the new size.
-        assertTrue(html.contains("<span id=\"terminal-font-size\" aria-live=\"polite\">"), html);
-        for (String id : new String[] { "terminal-theme", "terminal-font", "terminal-font-smaller",
-                "terminal-font-size", "terminal-font-larger" }) {
-            assertTrue(html.contains("id=\"" + id + "\""), id);
-        }
-        for (String value : new String[] { "dark", "light", "contrast", "solarized",
-                "default", "menlo", "consolas", "dejavu", "courier" }) {
-            assertTrue(html.contains("<option value=\"" + value + "\">"), value);
-        }
+        assertTrue(html.contains("<span id=\"terminal-font-size\" aria-live=\"polite\"></span>"), html);
     }
 
     /**

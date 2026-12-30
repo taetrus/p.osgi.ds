@@ -20,13 +20,22 @@
 		</dependency>
 	</dependencies>
 
-	<!-- Tier 1 only: the pipeline stages are plain classes. The tests use fakes for the
-	     embedding client and the OCR engine, so they need no network and no Tesseract. -->
+	<!-- Tier 1 only: the pipeline stages are plain classes. The tests use a fake OCR engine, and a
+	     fake embedding client or a model endpoint on a loopback socket. So they need no network
+	     and no Tesseract. -->
 	<build>
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<!-- The settings of the shell must not change a test, and no test must send the key. -->
+					<excludedEnvironmentVariables>
+						<excludedEnvironmentVariable>OPENROUTER_API_KEY</excludedEnvironmentVariable>
+						<excludedEnvironmentVariable>OPENROUTER_BASE_URL</excludedEnvironmentVariable>
+						<excludedEnvironmentVariable>OPENROUTER_EMBEDDINGS_MODEL</excludedEnvironmentVariable>
+					</excludedEnvironmentVariables>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>

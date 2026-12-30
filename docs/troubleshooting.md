@@ -10,6 +10,7 @@ This document lists known problems with the build and the running product. Each 
   - [`-pl X -am` cannot find an OSGi bundle](#-pl-x--am-cannot-find-an-osgi-bundle)
 - [Start problems](#start-problems)
   - [The script cannot find the OSGi jar](#the-script-cannot-find-the-osgi-jar)
+  - [The shell script does not support the system](#the-shell-script-does-not-support-the-system)
   - [The ECF or spike script needs Java 17](#the-ecf-or-spike-script-needs-java-17)
   - [The script cannot write the console log](#the-script-cannot-write-the-console-log)
   - [Configuration has no effect](#configuration-has-no-effect)
@@ -22,7 +23,9 @@ This document lists known problems with the build and the running product. Each 
   - [The Terminal page shows no output](#the-terminal-page-shows-no-output)
   - [The health checks do not show](#the-health-checks-do-not-show)
 - [LLM and chatbot problems](#llm-and-chatbot-problems)
+  - [`/llm/chat` gives HTTP 502 or 503](#llmchat-gives-http-502-or-503)
   - [`No endpoints found for <model>`](#no-endpoints-found-for-model)
+  - [`Not saved, and the earlier settings stay in use`](#not-saved-and-the-earlier-settings-stay-in-use)
   - [`Provider returned error`](#provider-returned-error)
 - [Problems in other documents](#problems-in-other-documents)
 - [Related documents](#related-documents)
@@ -100,12 +103,17 @@ For the build procedure, refer to [build.md](build.md).
 
 **Symptom:** `run.sh` or `run.bat` shows `ERROR: Could not find org.eclipse.osgi jar in: ...`.
 
-**Cause:** the product is not built, or the script cannot find the product for your operating system.
+**Cause:** the product is not built.
 
-**Fix:**
+**Fix:** build the product from the repository root: `./mvnw clean verify`.
 
-1. Build the product from the repository root: `./mvnw clean verify`.
-2. On Windows, use `run.bat`. `run.sh` supports macOS and Linux only.
+### The shell script does not support the system
+
+**Symptom:** a `.sh` script stops with `ERROR: Unsupported OS (...). This script runs on macOS only.`
+
+**Cause:** the products are for macOS and Windows only. The `.sh` scripts are for macOS.
+
+**Fix:** on Windows, use the `.bat` script with the same name. For the fat JAR, use `java -jar`. Refer to [fat-jar.md](fat-jar.md#run).
 
 ### The ECF or spike script needs Java 17
 
@@ -165,7 +173,7 @@ Caused by: java.net.BindException: Address already in use
 
 1. Find the process that uses the port.
 
-   macOS or Linux:
+   macOS:
    ```bash
    lsof -nP -iTCP:8080 -sTCP:LISTEN
    ```
@@ -267,29 +275,57 @@ See [webconsole-terminal.md](webconsole-terminal.md).
 
 ## LLM and chatbot problems
 
+### `/llm/chat` gives HTTP 502 or 503
+
+**Symptom:** `/llm/chat` gives an HTTP error status and a JSON body, for example `{"error":"no API key. ..."}`.
+
+**Cause:** the turn failed. The field `error` shows why. Before 2026-12-30, such a failure had HTTP 200, and the text of `response` started with `Error: `.
+
+- **503:** the API key is missing, and the model endpoint is OpenRouter.
+- **502:** the model endpoint failed, or it gave no usable answer. An example is a model that called tools in each of the 10 steps.
+
+**Fix:**
+
+- For a 503, set `OPENROUTER_API_KEY` or `-Dopenrouter.api.key`, or save a key in the Settings dialog of the chatbot. A local server needs no key, but you must set its base URL.
+- For a 502, find the text of `error` in [llm-and-chatbot.md](llm-and-chatbot.md#troubleshooting).
+- If your client searches the text of `response` for `Error`, change it: examine the HTTP status.
+
+For the statuses 400, 405, 413 and 500, see [Errors of /llm/chat](llm-and-chatbot.md#errors-of-llmchat).
+
 ### `No endpoints found for <model>`
 
-**Symptom:** the chatbot or `/llm/chat` shows `Error from OpenRouter: No endpoints found for <model>.`
+**Symptom:** the chatbot or `/llm/chat` shows `the model endpoint gave HTTP ...: No endpoints found for <model>.` The status of `/llm/chat` is 502.
 
-**Cause:** OpenRouter does not supply that model now. The earlier defaults `google/gemini-flash-1.5` and `minimax/minimax-m3.1-flash:free` are gone. The default model is now `z-ai/glm-5.3:free`.
+**Cause:** OpenRouter does not supply that model now. The earlier defaults `google/gemini-flash-1.5` and `minimax/minimax-m3.1-flash:free` are gone. For the default model of today, see [llm-and-chatbot.md](llm-and-chatbot.md#the-default-model).
 
 **Fix:** set a model that OpenRouter supplies. Use one of these methods:
 
-- Start the product with `-Dopenrouter.model=<model-id>`.
+- Start the product with `-Dopenrouter.model=<model-id>`, or set the environment variable `OPENROUTER_MODEL`.
 - In the chatbot, click **Settings** and set the model.
 - For `/llm/chat`, send the key `model` in the request.
 
-The chatbot reads the model in this order: `settings/chatbot.properties`, then `-Dopenrouter.model`, then the default. A model in `settings/chatbot.properties` thus overrides `-Dopenrouter.model`. To use the `-D` value, clear the model in the Settings dialog or in that file.
+The chatbot and `/llm/chat` read the model in this order: `settings/chatbot.properties`, `-Dopenrouter.model`, `OPENROUTER_MODEL`, then the default. A model in `settings/chatbot.properties` thus overrides the other values. To use the `-D` value, clear the model in the Settings dialog and click **Save**. In the chatbot, a model that you select in the list has priority over all of them until you save or close the window. See [Session model and saved model](llm-and-chatbot.md#session-model-and-saved-model).
+
+### `Not saved, and the earlier settings stay in use`
+
+**Symptom:** after **Save** or **Set Default**, the chatbot shows `Not saved, and the earlier settings stay in use: <cause>`. Or the Settings dialog opens with the text `The earlier settings stay in use: <cause>`.
+
+**Cause:** the write to `settings/chatbot.properties` failed, or the dialog cannot read the file. The cause contains the full path of the file.
+
+- `Cannot write the settings file ...: java.nio.file.AccessDeniedException: ...`: the file is read-only, or you do not have the permission to make a file in its folder. A save makes a new file and then replaces the old one. For a read-only file, the text ends with `the file is read-only`.
+- `Cannot read the settings file ...: Malformed \uxxxx encoding.`: a line of the file has `\u` with no 4 hexadecimal digits after it. An example is a Windows path such as `C:\users`. The chatbot does not replace such a file, because your other lines would be gone.
+
+**Fix:** change the permissions of the file and of its folder, or change the line in the file. Write `/` or `\\` in a Windows path. Then save again. To use a different model with no write, select it in the list: it applies to this run only.
 
 ### `Provider returned error`
 
-**Symptom:** the chatbot or `/llm/chat` shows `Error from OpenRouter: Provider returned error (...)`.
+**Symptom:** the chatbot or `/llm/chat` shows `the model endpoint gave HTTP ...: Provider returned error (...)`. The status of `/llm/chat` is 502.
 
-**Cause:** the provider of the model refused the request. The text in parentheses comes from the provider. Example: `z-ai/glm-5.3:free is temporarily rate-limited upstream`. All users of a free model share one limit.
+**Cause:** the provider of the model refused the request. The text in parentheses comes from the provider. Example: `<model> is temporarily rate-limited upstream`. All users of a free model share one limit.
 
 **Fix:** wait one minute and send the request again. On 2026-12-16, the same request passed one minute after three such errors. If the error continues, select a different model (see [`No endpoints found for <model>`](#no-endpoints-found-for-model)).
 
-For other `Error from OpenRouter: ...` messages, examine the API key, the model name and your OpenRouter credit balance.
+For other `the model endpoint gave HTTP ...` messages, examine the API key, the model name and your OpenRouter credit balance. For all texts and their causes, see [llm-and-chatbot.md](llm-and-chatbot.md#requests-to-the-model-endpoint).
 
 ## Problems in other documents
 

@@ -6,7 +6,7 @@ This file gives guidance to Claude Code (claude.ai/code) for the code in this re
 
 This project is an OSGi Declarative Services (DS) demo. Maven Tycho 5.0.4 builds it. It shows a
 service-oriented architecture with separate API contracts, implementations and consumers. The
-build makes a p2 repository and a product archive for each platform.
+build makes a p2 repository and a product archive for each platform (Windows and macOS).
 
 > **Security:** The HTTP surface (port 8080) has no authentication by design. It listens on **all network interfaces**, and so do the ECF ports 3288 and 3289. `-Dorg.apache.felix.http.host=127.0.0.1` limits port 8080 to this computer. [`SECURITY.md`](SECURITY.md) lists the known exposures (`/mcp`, `/llm/chat`, `ingest_documents`, `http_fetch`, the ECF ports). It also gives the checklist to complete before other people can connect.
 
@@ -44,9 +44,9 @@ apply to them. Before you commit a doc change, run
 | `docs/declarative-services.md` | DS components, hand-written `OSGI-INF` XML, binding flow |
 | `docs/rest-api.md` | REST endpoints, limits and errors |
 | `docs/webconsole-and-health-checks.md` | Felix WebConsole and health checks |
-| `docs/webconsole-terminal.md` | The Terminal page of the WebConsole: console output, Gogo commands, properties, limits, manual test procedure |
+| `docs/webconsole-terminal.md` | The Terminal page of the WebConsole: console output, Gogo commands, properties, limits, themes and fonts, tests, manual test procedure |
 | `docs/mcp-server.md` | MCP server, the 9 tools, MCP client, how to add a tool |
-| `docs/llm-and-chatbot.md` | LLM agent loop, `/llm/chat`, chatbot UI and its configuration |
+| `docs/llm-and-chatbot.md` | Model endpoint and its settings, LLM agent loop, `/llm/chat`, chatbot UI |
 | `docs/ecf-remote-services.md` | Narrative "how and why" of the ECF remote services, with the bugs and the lessons |
 | `docs/rag-design.md` | Narrative "how and why" of RAG, with the bugs and the lessons |
 | `docs/rag-reference.md` | RAG configuration reference and verification record |
@@ -82,7 +82,11 @@ Use the Maven Wrapper `./mvnw` for all builds. It pins the Maven version that CI
 # modules in the local repository only, so run "./mvnw clean install -DskipTests" one time before.
 ./mvnw verify -rf :distribution
 
-# Test the pde2tycho tool (plain Maven, not in the reactor). CI runs this as a second step.
+# Build the fat JAR and test its launcher (plain Maven, not in the reactor). It carries the built product,
+# so do the full build first. CI runs this as a second step.
+./mvnw -f fatjar clean package
+
+# Test the pde2tycho tool (plain Maven, not in the reactor). CI runs this as a third step.
 ./mvnw -f tools/pde2tycho verify
 ```
 
@@ -112,6 +116,9 @@ The list of test classes is in `docs/testing.md` (D.1).
 # One class: tier 1 with surefire -Dtest on the test phase. Tier 2 with -Dit.test.
 ./mvnw test   -pl com.kk.pde.ds.target,com.kk.pde.ds.api,com.kk.pde.ds.imp -Dtest=GreetHealthCheckTest
 ./mvnw verify -pl com.kk.pde.ds.target,com.kk.pde.ds.api,com.kk.pde.ds.imp -Dit.test=GreetServiceIT
+
+# Line editor and settings rules of the Terminal page (JavaScript, Node 22, no packages). The Maven build does not run it.
+node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
 ```
 
 - **Add tests to a bundle:** follow `docs/testing.md`. Tier 1 needs `src_test/` with `test="true"` in
@@ -128,8 +135,9 @@ The list of test classes is in `docs/testing.md` (D.1).
   OpenJDK when `JAVA_HOME` is not set. To get the CI JDK, run
   `JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw clean verify`. This JDK difference is why the parent pom pins ByteBuddy.
 - Expected log noise: a Mockito "self-attaching" warning, and one `The digest algorithms (sha-1) ...`
-  warning for each target bundle. Trust the `Tests run:` totals.
-- Bundles whose components open windows (`app`, `spike.master`, `spike.detail`) run their tests with
+  warning for each target bundle. `McpToolRegistryTest` and `IngestDocumentsToolTest` also write 5 stack traces on purpose.
+  Trust the `Tests run:` totals.
+- Bundles with Swing components (`app`, `chatbot`, `spike.master`, `spike.detail`) run their tests with
   `-Djava.awt.headless=true`.
 - Test libraries (JUnit, Mockito, ByteBuddy) are test-scope dependencies in the pom. They are not
   target-platform entries. They must never be in `distribution/target/products/**` or in a bundle jar.
@@ -144,7 +152,7 @@ Full detail: `docs/testing.md`. To apply the layout to a different project: `doc
   rule on `main` requires the 4 CI jobs (`build`, `docs`, `pde2tycho-windows`, `windows-docs`) to pass before a merge.
   The rule needs no review, blocks force pushes and deletion of `main`, and also applies to admins.
 - CI (`.github/workflows/build.yml`, Temurin 21) runs only for a pull request to `main` and a push to `main`.
-  Jobs: `build` (full build, pde2tycho tests, `run_sh_test.sh`), `docs` (`check-docs.sh`), `pde2tycho-windows`,
+  Jobs: `build` (on macOS: full build, fat JAR and its tests, pde2tycho tests, `run_sh_test.sh`, Node tests of the terminal page script), `docs` (on Linux: `check-docs.sh`), `pde2tycho-windows`,
   and `windows-docs` (4 parallel phases run the Windows commands of the docs through `.github/verify-windows/verify.ps1`).
   When you add a Windows check, change `expected` of its phase in the workflow. Details: `docs/build.md` (Continuous integration).
 - A change of the base branch of a pull request does not start CI. Push a commit (for example a merge of `main`).
@@ -169,11 +177,12 @@ com.kk.pde.ds.imp      → Greet implementation (service provider)
 com.kk.pde.ds.app      → App consumer (@Reference injection, starts Clock + Chatbot UI)
 com.kk.pde.ds.rest     → REST API via HTTP Whiteboard (@Reference injection)
 com.kk.pde.ds.webconsole.terminal → Terminal page for the Felix WebConsole (generic plugin: console output and Gogo commands)
-com.kk.pde.ds.mcp.api  → MCP tool contract (IMcpTool, IMcpToolRegistry)
+com.kk.pde.ds.mcp.api  → MCP tool contract (IMcpTool, ToolResult, IMcpToolRegistry)
 com.kk.pde.ds.mcp.server → MCP server (HTTP servlet + tool registry + 7 built-in tools)
 com.kk.pde.ds.mcp.client → MCP client (one-shot daemon thread, stops with the bundle: calls echo, greet, system_info via HTTP/JSON-RPC)
-com.kk.pde.ds.mcp.llm  → OpenRouter LLM bridge (agent loop with tool calls)
-com.kk.pde.ds.chatbot  → Swing chatbot UI (model selection, chat history, LLM integration)
+com.kk.pde.ds.openrouter → Model endpoint module (plain classes): settings, HTTP exchange, failures, default chat model
+com.kk.pde.ds.mcp.llm  → OpenRouter LLM bridge (conversations, turns with tool calls)
+com.kk.pde.ds.chatbot  → Swing chatbot UI (model selection, one conversation, Markdown)
 com.kk.pde.ds.rag      → Document Q&A (RAG): parse/chunk/embed/store + 2 tools
 com.kk.pde.ds.ecf.api      → IRemoteGreet contract (ECF remote service interface)
 com.kk.pde.ds.ecf.host     → RemoteGreetImpl exported as a remote service (ECF RSA)
@@ -184,7 +193,7 @@ com.kk.pde.ds.spike.detail → Spike detail component
 com.kk.pde.ds.feature  → Feature grouping all bundles
 distribution           → p2 repository + product builds
 settings/mcp.json      → MCP client config. The build copies it into the product. No code reads it.
-fatjar                 → Standalone fat-JAR launcher (built separately, not in the reactor)
+fatjar                 → Fat JAR: carries the built main product and starts it (built separately, not in the reactor)
 tools/pde2tycho        → PDE-workspace-to-Tycho migration CLI (plain Maven, not in the reactor)
 tools/doccheck          → Doc checks for CI: ASD-STE100 lint and relative links (check-docs.sh)
 ```
@@ -203,6 +212,7 @@ The MCP tool registry has 9 tools: 7 in `mcp.server` (`echo`, `greet`, `system_i
 | `distribution/com.kk.pde.ds.ecf.host.product`, `distribution/com.kk.pde.ds.ecf.consumer.product` | ECF host and ECF consumer products |
 | `distribution/com.kk.pde.ds.spike.master.product`, `distribution/com.kk.pde.ds.spike.detail.product` | Spike master and spike detail products |
 | `distribution/category.xml` | p2 repository category structure |
+| `distribution/scripts/launch-product.sh`, `distribution/scripts/launch-product.bat` | Launcher of the ECF and spike products. The 4 `run-ecf-*` and `run-spike-*` scripts give only the product, the label and the minimum Java version. Change a rule here, not in the scripts. `run.sh` and `run.bat` do not use it. |
 | `*/META-INF/MANIFEST.MF` | OSGi bundle metadata |
 | `*/OSGI-INF/*.xml` | DS component declarations (hand-written, see Conventions) |
 
@@ -225,7 +235,7 @@ WebConsole: http://localhost:8080/system/console (`admin` / `admin`). REST: `cur
 | REST endpoints | `docs/rest-api.md` |
 | WebConsole, health checks, Terminal page (start level 1, before Gogo) | `docs/webconsole-and-health-checks.md`, `docs/webconsole-terminal.md` |
 | MCP server, 9 tools, MCP client | `docs/mcp-server.md` |
-| LLM agent loop, chatbot, `openrouter.*` properties, default model | `docs/llm-and-chatbot.md` |
+| Model endpoint, LLM agent loop, chatbot, `openrouter.*` properties, `OPENROUTER_*` variables, default model | `docs/llm-and-chatbot.md` |
 | RAG: formats, OCR (Tesseract CLI), limits, `rag.*` properties, why no Tika | `docs/rag-reference.md`, `docs/rag-design.md` |
 | ECF remote services (ports 3288, 3289), EDEF, the pitfalls | `docs/ecf-remote-services.md` |
 | Spike (multi-frame / multi-JVM UI) | `docs/spike-isolation-results.md` |

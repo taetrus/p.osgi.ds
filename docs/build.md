@@ -33,6 +33,7 @@ Related documents:
 | **JDK to build** | 21 or newer. Tycho 5 runs on Java 21, and the tier-2 test runtime needs `JavaSE-17`. CI uses Temurin 21. |
 | **Java to run** | 8 or newer for the main product, 17 or newer for the ECF and spike products. All shipped bundles and the fat JAR launcher use Java 8 bytecode. |
 | **Maven** | Use the Maven Wrapper: `./mvnw`. On Windows, use `mvnw.cmd` in `cmd.exe` or `.\mvnw.cmd` in PowerShell. On Maven 3.10.2, the full build of this repository fails at `com.kk.pde.ds.chatbot`. The wrapper pins Maven 3.9.16, the version that CI uses. The wrapper reads the version from `.mvn/wrapper/maven-wrapper.properties`. Refer to [troubleshooting.md](troubleshooting.md#maven-310-cannot-build-this-repository). |
+| **Node** (optional) | CI uses Node 22. It is necessary only for the [tests of the Terminal page script](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings). The Maven build does not use it. |
 | **Internet** | Maven must download the target platform dependencies. |
 
 > **Local JDK note:** Homebrew `mvn` can use a different JDK than `java -version` shows. To use the same JDK as CI on macOS, set `JAVA_HOME=$(/usr/libexec/java_home -v 21)`.
@@ -72,22 +73,24 @@ For the test commands, see [testing.md](testing.md).
 
 Maven Tycho builds this Eclipse PDE / OSGi DS project without an IDE. Tycho resolves the target platform from Maven Central. Then it makes a p2 repository and runnable products for each platform.
 
-GitHub Actions runs the workflow on each push to `main` and on each pull request to `main`. The workflow is [.github/workflows/build.yml](../.github/workflows/build.yml). It has five jobs. The `build` job runs on `ubuntu-latest` and has these steps:
+GitHub Actions runs the workflow on each push to `main` and on each pull request to `main`. The workflow is [.github/workflows/build.yml](../.github/workflows/build.yml). It has five jobs. The project targets Windows and macOS, so the `build` job runs on macOS. The label is `macos-26-intel`, an x86_64 runner, and the macOS product is also for x86_64. Do not use `macos-latest`, an arm64 runner: on 2026-12-29, GitHub had no free arm64 runner for 4 of 9 runs. GitHub then cancels the job after 15 minutes. The job has these steps:
 
 1. Set up JDK 21 (Temurin) with `actions/setup-java@v6` and `cache: maven`. This step restores two caches: the Maven repository (`~/.m2/repository`) and the Maven distribution of the wrapper (`~/.m2/wrapper/dists`). The other jobs use the same step.
 2. Run `./mvnw --batch-mode --no-transfer-progress clean verify`.
-3. Run `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`. This step tests the PDE-to-Tycho migration tool, which is outside the Tycho reactor.
-4. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh` and the Java check of the ECF and spike scripts.
+3. Run `./mvnw --batch-mode --no-transfer-progress -f fatjar clean package`. This step builds the [fat JAR](fat-jar.md) from the product of step 2 and runs the tests of its launcher.
+4. Run `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`. This step tests the PDE-to-Tycho migration tool, which is outside the Tycho reactor.
+5. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh`, and the launcher and the 4 scripts of the ECF and spike products. It also tests that each shell script stops on a system that is not macOS.
+6. Set up Node 22 with `actions/setup-node@v7`. Then run `node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js`. This step tests the [line editor and the settings rules of the Terminal page](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings). The Maven build does not run these tests.
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
 
 The `windows-docs-phase` job runs the Windows commands of the docs on `windows-latest`. It runs each command exactly as the doc shows it, in `cmd.exe`, Windows PowerShell 5.1 and PowerShell 7. The job has 24 checks:
 
-- The full build with `.\mvnw.cmd` and `mvnw.cmd`, the fat JAR, and a build without tests.
+- The full build with `.\mvnw.cmd` and `mvnw.cmd`, the fat JAR with the tests of its launcher, and a build without tests.
 - The single-test commands of [testing.md](testing.md), in each shell.
 - A start of the product with `run.bat`, an HTTP request to `/api/greet` and a PowerShell call to the MCP server.
 - With the same product, the terminal commands of [webconsole-terminal.md](webconsole-terminal.md#check-the-terminal-on-windows), in each PowerShell. They send `exec` without and with the token, read the stream and look for `echo äöü` output.
-- The console log file of `run.bat`: the file of the running product, and `distribution/scripts_test/run_bat_test.ps1` with a fake `java.exe`. The charset of the Logback lines in the file. These three checks are not commands of the docs.
+- The console log file of `run.bat`: the file of the running product, and `distribution/scripts_test/run_bat_test.ps1` with a fake `java.exe`. This test script also tests the launcher and the 4 scripts of the ECF and spike products. The charset of the Logback lines in the file. These three checks are not commands of the docs.
 - A pde2tycho scan with `pde2tycho.bat`, and a build that continues from `distribution`.
 
 The harness script `.github/verify-windows/verify.ps1` finds each command by the text of its line in the doc. If you change such a line, change the anchor in the script too.
@@ -97,9 +100,9 @@ The job is a matrix of the four phases of `verify.ps1`. Each phase has its own W
 
 | Phase | Checks | Content |
 |-------|--------|---------|
-| `ps-build` | 4 | The full build in two shells, the fat JAR, the build without tests |
+| `ps-build` | 4 | The full build in two shells, the fat JAR with the tests of its launcher, the build without tests |
 | `tests` | 7 | The single-test commands |
-| `runtime` | 10 | The product start, the MCP call, the terminal commands, the console log file, the pde2tycho scan |
+| `runtime` | 11 | The product start, the MCP call, the terminal commands, the console log file, the pde2tycho scan |
 | `resume` | 2 | The install and the build that continues from `distribution` |
 
 The `runtime` phase first builds the product with the quick build, `clean package -DskipTests`. No phase uses files of a different phase. When you add a check to a phase, also change the number `expected` of that phase in the workflow. Each phase uploads its logs as the artifact `windows-docs-logs-<phase>`.
@@ -128,7 +131,6 @@ A branch protection rule on `main` makes 4 of the 5 jobs required. A pull reques
 | Output | Location |
 |--------|----------|
 | **p2 repository** | `distribution/target/repository/` |
-| **Linux archive** | `distribution/target/products/com.kk.pde.ds.product-linux.gtk.x86_64.tar.gz` |
 | **Windows archive** | `distribution/target/products/com.kk.pde.ds.product-win32.win32.x86_64.zip` |
 | **macOS archive** | `distribution/target/products/com.kk.pde.ds.product-macosx.cocoa.x86_64.tar.gz` |
 
@@ -140,7 +142,7 @@ java -jar plugins/org.eclipse.osgi_*.jar -configuration configuration -console -
 
 On macOS, the product is in an `.app` bundle. Run the command from `Eclipse.app/Contents/Eclipse`.
 
-The `run.sh` scripts in the two `.tar.gz` archives have mode 755. You do not have to make them executable.
+The `run.sh` script in the macOS archive has mode 755. You do not have to make it executable.
 
 Only the main product has archives. The ECF and spike products stay as materialized directories under `distribution/target/products/`. Their run scripts start them from there. For the run procedures, see [running.md](running.md).
 
@@ -161,7 +163,7 @@ The fat JAR is a separate build. See [fat-jar.md](fat-jar.md).
 </properties>
 ```
 
-The parent POM has 20 modules. It also sets the versions of the test libraries (JUnit 5.14.5, Mockito 5.14.2, ByteBuddy 1.18.17). The test libraries are test-scope dependencies only.
+The parent POM has 21 modules. It also sets the versions of the test libraries (JUnit 5.14.5, Mockito 5.14.2, ByteBuddy 1.18.17). The test libraries are test-scope dependencies only.
 
 ### Build plugins
 
@@ -179,17 +181,14 @@ The `maven-antrun-plugin` step runs in the `package` phase, after the products e
 
 1. It changes the bundle paths in each `config.ini` from `reference:file:` to `reference:file:../plugins/`. This lets `java -jar` start the product.
 2. It copies `settings/mcp.json`, `logback.xml`, the health check `*.config` files and `run.sh`/`run.bat` into the main product. On macOS, `settings/` is in `Eclipse.app/Contents/Eclipse`, next to `run.sh`. The Windows product also gets `console-charset.bat` and `console-tee.ps1`.
-3. It copies `logback.xml` and the related run scripts into the ECF and spike products. Their Windows products also get `console-charset.bat`. One Ant `macrodef` (`product-files`) does these copies for all 5 products.
-4. It sets mode 755 on the `.sh` scripts.
-5. It makes the three main product archives again, with the changed `config.ini`. The `.tar.gz` archives keep mode 755 on `run.sh`.
+3. It copies `logback.xml`, the related run script and the launcher (`launch-product.sh` or `launch-product.bat`) into the ECF and spike products. Their Windows products also get `console-charset.bat`. The Ant `macrodef` `product-files` does the copies that all 5 products need. The `macrodef` `launched-product-files` adds the launcher.
+4. It sets mode 755 on the `run*.sh` scripts. `launch-product.sh` does not need it, because the run scripts load that file.
+5. It makes the two main product archives, with the changed `config.ini`. The macOS archive keeps mode 755 on `run.sh`.
 
 ### Build environments
 
 ```xml
 <environments>
-    <environment>
-        <os>linux</os><ws>gtk</ws><arch>x86_64</arch>
-    </environment>
     <environment>
         <os>win32</os><ws>win32</ws><arch>x86_64</arch>
     </environment>
@@ -340,7 +339,7 @@ These faults have a fix only in a newer major line, or the fixed version did not
 
 [.github/dependabot.yml](../.github/dependabot.yml) makes GitHub open a pull request each week for new versions of the GitHub Actions and of the Maven poms (root, `fatjar`, `tools/pde2tycho`).
 It opens no pull request for a new major version. Do a major update by hand, after a plan. On 2026-12-17, after this rule, Dependabot closed its major-version pull requests for `actions/checkout` and `actions/upload-artifact` (#56, #57).
-Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Check them by hand, for example with the OSV database.
+Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Equinox is one of these bundles, also for the fat JAR, because `fatjar/pom.xml` has no version of it. Check them by hand, for example with the OSV database.
 
 ---
 
@@ -359,7 +358,7 @@ The `distribution/` module also has four more product files: `com.kk.pde.ds.ecf.
 | **Type** | bundles |
 | **Include Launchers** | false (the product uses the Equinox launcher) |
 | **Auto Include Requirements** | true |
-| **config.ini** | `configuration/config.ini` for Linux, macOS and Windows |
+| **config.ini** | `configuration/config.ini` for macOS and Windows |
 
 ### Launcher arguments
 
@@ -380,7 +379,7 @@ The `distribution/` module also has four more product files: `com.kk.pde.ds.ecf.
 | **1** | osgi, configadmin, metatype, webconsole.terminal | Core framework. The terminal bundle must start before the Gogo runtime (level 3). See [webconsole-terminal.md](webconsole-terminal.md#start-order). |
 | **2** | scr, service.component, service.component.annotations, util.function, util.promise, fileinstall, service.event, eventadmin, healthcheck.api, healthcheck.core | Services |
 | **3** | gogo.*, equinox.console, healthcheck.generalchecks, healthcheck.webconsoleplugin | Console and plugins |
-| **4** | api, imp, app, rest, mcp.api, mcp.server, mcp.client, mcp.llm, chatbot, rag | Application bundles (auto-start) |
+| **4** | api, imp, app, rest, mcp.api, mcp.server, mcp.client, openrouter, mcp.llm, chatbot, rag | Application bundles (auto-start) |
 | **4** | pdfbox, fontbox, commons-logging | RAG libraries (no auto-start) |
 
 Notes on the start levels:
@@ -390,17 +389,17 @@ Notes on the start levels:
 - `org.osgi.service.servlet` has a start-level entry, but it is not in the plugin list and not in the built product.
 - Tycho adds the requirements (Logback, slf4j) to the built `config.ini` at level 4 with no auto-start. commons-fileupload and commons-io have no `<configurations>` entry, so they also get level 4 with no auto-start.
 
-The fat JAR uses a different start-level table. See [fat-jar.md](fat-jar.md#start-levels).
+The fat JAR uses the same `config.ini` and thus the same start levels. See [fat-jar.md](fat-jar.md#start-levels).
 
 ### Included plugins
 
 `p2.product` lists the plugins below. Because `autoIncludeRequirements="true"`, Tycho also adds their requirements (for example Logback and slf4j) to the built product. Thus the `plugins/` directory contains more JARs than the list.
 
-**Application (11)**:
+**Application (12)**:
 
 - `com.kk.pde.ds.api`, `com.kk.pde.ds.imp`, `com.kk.pde.ds.app`, `com.kk.pde.ds.rest`
 - `com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server`, `com.kk.pde.ds.mcp.client`, `com.kk.pde.ds.mcp.llm`
-- `com.kk.pde.ds.chatbot`, `com.kk.pde.ds.rag`
+- `com.kk.pde.ds.openrouter`, `com.kk.pde.ds.chatbot`, `com.kk.pde.ds.rag`
 - `com.kk.pde.ds.webconsole.terminal` (start level 1, see [webconsole-terminal.md](webconsole-terminal.md#start-order))
 
 **RAG libraries**: `org.apache.pdfbox`, `org.apache.pdfbox.fontbox`, `org.apache.commons.commons-logging`
@@ -418,7 +417,7 @@ The fat JAR uses a different start-level table. See [fat-jar.md](fat-jar.md#star
 
 ```
 p.osgi.ds/
-├── pom.xml                           # Parent POM (Tycho build, 20 modules)
+├── pom.xml                           # Parent POM (Tycho build, 21 modules)
 ├── mvnw, mvnw.cmd                    # Maven Wrapper (use these, not the system mvn)
 ├── .mvn/wrapper/                     # Wrapper config (pins Maven 3.9.16)
 ├── .github/workflows/build.yml       # CI: 5 jobs on Temurin 21 (see Continuous integration)
@@ -474,7 +473,8 @@ p.osgi.ds/
 │   ├── pom.xml
 │   ├── META-INF/MANIFEST.MF          # Bundle-Activator: starts the output capture
 │   ├── OSGI-INF/                     # DS descriptor of TerminalPlugin
-│   ├── res/                          # Browser files (xterm.js 6.0.0 and add-ons, terminal.js, CSS, licenses)
+│   ├── res/                          # Browser files (xterm.js 6.0.0 and add-ons, terminal-logic.js, terminal.js, CSS, licenses)
+│   ├── res_test/                     # Node tests of terminal-logic.js (not shipped)
 │   ├── src/com/kk/pde/ds/webconsole/terminal/
 │   │   ├── Activator.java, TerminalRuntime.java  # Bundle start, shared parts
 │   │   ├── StdCapture.java, LineAssembler.java   # Capture of System.out and System.err
@@ -489,7 +489,10 @@ p.osgi.ds/
 │   ├── META-INF/MANIFEST.MF
 │   ├── src/com/kk/pde/ds/mcp/api/
 │   │   ├── IMcpTool.java             # Tool contract interface
-│   │   ├── IMcpToolRegistry.java     # Tool registry interface
+│   │   ├── ToolResult.java           # Text, failure mark and sources of one tool call
+│   │   ├── IMcpToolRegistry.java     # Tool registry interface: list the tools, call a tool by name
+│   │   ├── ToolInfo.java             # Name, description and input schema of a tool
+│   │   ├── UnknownToolException.java # No registered tool has that name
 │   │   └── Json.java                 # Shared hand-rolled JSON parser
 │   └── src_test/                     # JsonTest
 │
@@ -508,7 +511,7 @@ p.osgi.ds/
 │   │       ├── DateTimeTool.java     # date_time
 │   │       ├── BundleListTool.java   # bundle_list
 │   │       └── HttpFetchTool.java    # http_fetch
-│   └── src_test/                     # McpServletTest, CalculatorToolTest, HttpFetchToolTest
+│   └── src_test/                     # McpServletTest, McpToolRegistryTest, 3 test classes for the tools
 │
 ├── com.kk.pde.ds.mcp.client/         # MCP client bundle
 │   ├── pom.xml
@@ -518,14 +521,25 @@ p.osgi.ds/
 │   │   └── McpClient.java            # Protocol test client
 │   └── src_test/                     # McpClientTest
 │
+├── com.kk.pde.ds.openrouter/         # Model endpoint module (plain classes, no DS component)
+│   ├── pom.xml
+│   ├── META-INF/MANIFEST.MF
+│   ├── src/com/kk/pde/ds/openrouter/
+│   │   ├── ModelEndpoint.java        # Settings, HTTP exchange, default chat model
+│   │   ├── ModelEndpointException.java # A failure and its reason
+│   │   └── SavedSettings.java        # settings/chatbot.properties
+│   └── src_test/                     # 3 *Test classes and LocalModelEndpoint (a small server)
+│
 ├── com.kk.pde.ds.mcp.llm/            # LLM bridge bundle
 │   ├── pom.xml
 │   ├── META-INF/MANIFEST.MF
 │   ├── OSGI-INF/
 │   ├── src/com/kk/pde/ds/mcp/llm/
-│   │   ├── OpenRouterAgent.java      # Agent loop with tool calls
+│   │   ├── Conversation.java         # The messages of a conversation, one turn at a time
+│   │   ├── TurnResult.java           # An answer with its sources, or a failure with its cause
+│   │   ├── OpenRouterAgent.java      # The steps of a turn, with tool calls
 │   │   └── LlmChatServlet.java       # HTTP endpoint for LLM chat
-│   └── src_test/                     # OpenRouterAgentTest
+│   └── src_test/                     # 3 *Test classes and LocalModelEndpoint (a small server)
 │
 ├── com.kk.pde.ds.chatbot/            # Chatbot UI bundle
 │   ├── pom.xml
@@ -533,24 +547,25 @@ p.osgi.ds/
 │   ├── OSGI-INF/
 │   ├── lib/                          # Embedded commonmark 0.21.0 (+ GFM tables)
 │   ├── src/com/kk/pde/ds/chatbot/
-│   │   ├── ChatService.java          # DS component (history, model)
-│   │   ├── ChatConfig.java           # settings/chatbot.properties
+│   │   ├── ChatService.java          # DS component (conversation, settings)
+│   │   ├── ChatConfig.java           # The session model and the saved settings
 │   │   ├── ChatFrame.java            # Main window (JFrame)
 │   │   ├── ChatPanel.java            # Message display (styled)
 │   │   ├── InputPanel.java           # Text input + buttons
 │   │   ├── SettingsDialog.java       # API key / model / base URL editor
-│   │   ├── ModelFetcher.java         # /v1/models query (tool-capable models only)
+│   │   ├── ModelSelector.java        # The list of models in the window
+│   │   ├── ModelFetcher.java         # Model list (tool-capable models only)
 │   │   ├── MarkdownStyler.java       # Markdown rendering of replies
 │   │   └── DarkTheme.java            # Swing dark theme
-│   └── src_test/                     # ChatConfigTest, MarkdownStylerTest
+│   └── src_test/                     # 6 *Test classes
 │
 ├── com.kk.pde.ds.rag/                # Document Q&A (RAG) bundle
 │   ├── OSGI-INF/
 │   ├── src/com/kk/pde/ds/rag/
-│   │   ├── api/                      # DocumentParser, TextChunker, EmbeddingClient, VectorStore, OcrEngine, ...
+│   │   ├── api/                      # DocumentParser, TextChunker, EmbeddingClient, VectorStore, SearchResult, OcrEngine, ...
 │   │   ├── internal/                 # Implementations (PDFBox parser, chunker, embeddings, OCR, ...)
 │   │   └── tool/                     # DocumentSearchTool, IngestDocumentsTool
-│   └── src_test/                     # 5 *Test classes and Fakes (no network, no Tesseract)
+│   └── src_test/                     # 8 *Test classes, Fakes and LocalModelEndpoint (a small server)
 │
 ├── com.kk.pde.ds.ecf.api/            # IRemoteGreet contract
 ├── com.kk.pde.ds.ecf.host/           # RemoteGreetImpl, exported over ECF
@@ -568,7 +583,8 @@ p.osgi.ds/
 │   ├── pom.xml                       # Plain Maven (not Tycho)
 │   ├── run.sh                        # Build + run convenience script
 │   ├── src/assembly/fatjar.xml       # Assembly descriptor
-│   └── src/main/java/.../Main.java   # Embedded Equinox launcher
+│   ├── src/main/java/.../Main.java   # Unpacks and starts the product in the JAR
+│   └── src/test/                     # Tests of the launcher with a small product
 │
 ├── tools/pde2tycho/                  # PDE-to-Tycho migration CLI (plain Maven, not in the reactor)
 │
@@ -585,11 +601,12 @@ p.osgi.ds/
     │   ├── logback.xml               # Logging configuration
     │   └── configs/                  # Health check configs
     │       └── *.config                 # 6 health check files
-    ├── scripts_test/                 # Tests of run.sh and the .bat files (not shipped)
-    └── scripts/                      # 10 launchers (.sh and .bat for each)
+    ├── scripts_test/                 # Tests of the .sh and .bat files (not shipped)
+    └── scripts/                      # 5 run scripts and their helpers
         ├── run.sh / run.bat                            # Main product
         ├── console-tee.ps1                             # Console log file on Windows
         ├── console-charset.bat                         # Code page of the console, for the .bat files
+        ├── launch-product.sh / launch-product.bat      # Launcher of the 4 scripts below
         ├── run-ecf-host.sh / run-ecf-host.bat
         ├── run-ecf-consumer.sh / run-ecf-consumer.bat
         ├── run-spike-master.sh / run-spike-master.bat
@@ -629,13 +646,14 @@ The tables below give the purpose of the important files. The tree in [Project s
 
 | File | Purpose |
 |------|---------|
-| `distribution/scripts/run.sh` | Linux/macOS launcher for the main product |
+| `distribution/scripts/run.sh` | macOS launcher for the main product |
 | `distribution/scripts/run.bat` | Windows launcher for the main product |
 | `distribution/scripts/console-tee.ps1` | Writes the console log file for `run.bat` |
-| `distribution/scripts/console-charset.bat` | Finds the code page of the Windows console for the `.bat` launchers. The build copies it into each Windows product. |
-| `distribution/scripts_test/` | Tests of the console log file, of the console charset and of the Java check: `run_sh_test.sh` and `run_bat_test.ps1` |
-| `distribution/scripts/run-ecf-{host,consumer}.{sh,bat}` | ECF host and consumer launchers |
-| `distribution/scripts/run-spike-{master,detail}.{sh,bat}` | Spike master and detail launchers |
+| `distribution/scripts/console-charset.bat` | Finds the code page of the Windows console for `run.bat` and `launch-product.bat`. The build copies it into each Windows product. |
+| `distribution/scripts/launch-product.{sh,bat}` | The launcher of the ECF and spike products, one file for each system. Refer to [running.md](running.md#scripts-of-the-ecf-and-spike-products). |
+| `distribution/scripts/run-ecf-{host,consumer}.{sh,bat}` | Start the ECF host and consumer products through the launcher |
+| `distribution/scripts/run-spike-{master,detail}.{sh,bat}` | Start the spike master and detail products through the launcher |
+| `distribution/scripts_test/` | `run_sh_test.sh` and `run_bat_test.ps1`. They test the console log file, the launcher, the Java check, the console charset (Windows) and the system check (shell scripts). |
 
 ### Application sources
 
@@ -669,13 +687,15 @@ The tables below give the purpose of the important files. The tree in [Project s
 
 | Metric | Count |
 |--------|-------|
-| Maven modules | 20 in the root pom. The reactor has 21 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
-| Application bundles | 17 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 221 in 36 classes across 11 bundles: 208 plain-JVM (`*Test`) and 13 in-framework (`*IT`). JUnit 5 and Mockito. |
+| Maven modules | 21 in the root pom. The reactor has 22 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
+| Application bundles | 18 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, openrouter, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
+| Tests | 401 in 49 classes across 12 bundles: 388 plain-JVM (`*Test`) and 13 in-framework (`*IT`). On macOS, one of them is skipped, because it needs a Windows file system. JUnit 5 and Mockito. |
+| Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
+| Tests of the terminal page script | 44 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |
 | Health checks | 7 (1 custom and 6 file-based) |
-| Launcher scripts | 10 (`run`, `run-ecf-host/consumer`, `run-spike-master/detail`, each as `.sh` and `.bat`) |
-| Products | 5 (main, ecf.host, ecf.consumer, spike.master, spike.detail), each for Linux, Windows and macOS |
+| Run scripts | 10 (`run`, `run-ecf-host/consumer`, `run-spike-master/detail`, each as `.sh` and `.bat`). The 8 ECF and spike scripts use 2 launchers (`launch-product.sh` and `launch-product.bat`). |
+| Products | 5 (main, ecf.host, ecf.consumer, spike.master, spike.detail), each for Windows and macOS |
 | Start levels | 5 (0 to 4) |
 | Target dependencies | 49 Maven coordinates in the `.target` file |

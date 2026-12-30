@@ -43,13 +43,30 @@ Set each value as a JVM system property (`-D<property>=<value>`). Some values al
 accept an environment variable. A system property has priority over the environment
 variable.
 
-The embeddings client uses the same `openrouter.*` properties as the chat client.
-Thus the embeddings endpoint uses the same base URL and API key.
+The embeddings client sends its requests through the
+[model endpoint module](llm-and-chatbot.md#requests-to-the-model-endpoint), as the chat does. Thus the
+API key and the base URL are the same as for the chat, and they come from the same sources in the same
+sequence: the saved setting of the chat window, the system property, the environment variable, the
+default. Refer to [llm-and-chatbot.md](llm-and-chatbot.md#precedence).
+
+- The client reads the saved settings again for each search and for each file of an ingest. Thus a
+  setting that you save applies to the next search, and you do not have to start the product again. All
+  requests of one file use the same endpoint.
+- The embeddings and the chat cannot use two different base URLs. If you select a local server for the chat,
+  this server must also have the embedding model. Set `openrouter.embeddings.model` to its name.
+- The model of the chat (`openrouter.model`, `OPENROUTER_MODEL` and the saved model) does not change the
+  embedding model.
+- After a change of the base URL or of the embedding model, the store keeps the earlier vectors. Ingest the documents
+  again. A search finds out only one case by itself: the new vectors have a different length. Refer to
+  [Passages from a different embedding model](#passages-from-a-different-embedding-model).
+
+Before 2026-12-29, the client did not use the saved settings and `OPENROUTER_BASE_URL`, and it always
+needed a key.
 
 | Property | Env var | Default | Purpose |
 |----------|---------|---------|---------|
-| `openrouter.api.key` | `OPENROUTER_API_KEY` | none | API key. Required. |
-| `openrouter.base.url` | none | `https://openrouter.ai/api/v1` | The client sends embeddings requests to `{base}/embeddings`. |
+| `openrouter.api.key` | `OPENROUTER_API_KEY` | none | API key. Only OpenRouter needs a key. |
+| `openrouter.base.url` | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | The client sends embeddings requests to `{base}/embeddings`. |
 | `openrouter.embeddings.model` | `OPENROUTER_EMBEDDINGS_MODEL` | `intfloat/multilingual-e5-large` | Embedding model. |
 | `rag.docs.dir` | none | none | Folder to ingest at startup. The ingestion includes subfolders. |
 | `rag.embedding.query.prefix` | none | `query: ` | E5 query role prefix. Set it to an empty value for a model that is not E5. |
@@ -80,7 +97,16 @@ Thus the embeddings endpoint uses the same base URL and API key.
 - Two files with the same relative name in different folders, for example two `README.md`
   files, are two documents. The citation shows only the relative name, for example
   `README.md (chunk 1)`.
-- When the bundle stops, the `-Drag.docs.dir` ingest stops after the current file.
+- The ingestion stores a file completely or not at all. If a file fails, the old chunks of that
+  file stay in the store.
+- The ingestion does not store a file with no text, for example an empty file or a scan with no OCR. It is not a
+  failed file. The result counts it (`1 with no text`) and names it: `~ empty.txt -> no text, so it is not stored`.
+- If the store has chunks of an earlier version of such a file, they go away. The result then says
+  `~ empty.txt -> no text, so its 3 earlier chunk(s) are removed`.
+- When the bundle stops, the `-Drag.docs.dir` ingest stops after the current file. The log then names the files
+  that the ingest did not process, after `Stopped: the ingest was interrupted.`
+- When the model endpoint fails, the ingest stops. Refer to
+  [Failures of the model endpoint](#failures-of-the-model-endpoint).
 - The parser has these limits against a hostile or broken file:
 
   | Limit | Value |
@@ -139,7 +165,7 @@ For server runs, set `-Djava.awt.headless=true`. PDFBox and ImageIO use AWT.
    ```bash
    ./mvnw clean verify
    ```
-2. Set the API key:
+2. Set the API key. A local server does not need a key:
    ```bash
    export OPENROUTER_API_KEY=your_key
    ```
@@ -160,6 +186,9 @@ For server runs, set `-Djava.awt.headless=true`. PDFBox and ImageIO use AWT.
    DocumentIngestionService - Auto-ingesting documents from /path/to/your/documents
    DocumentIngestionService - Auto-ingest complete: Ingested N file(s), 0 failed, M chunk(s) added.
    ```
+   If the path does not exist, if a file failed and no file was stored, or if the ingest stopped before the last
+   file, the log shows a warning. The warning starts with `Auto-ingest did not complete:` and gives the full
+   result with the names of the files.
 5. In the chatbot, ask a question about your documents. The model calls
    `document_search`. The answer includes citations such as `report.pdf (chunk 3)`.
 6. Make sure that the answer ends with a **References** footer that lists the source
@@ -175,7 +204,7 @@ or send JSON-RPC requests to the MCP server at `http://localhost:8080/mcp`.
 |------|----------|----------|---------|-------------|
 | `ingest_documents` | `path` | yes | none | A file or a folder to ingest. |
 | `document_search` | `query` | yes | none | The search text. |
-| `document_search` | `top_k` | no | `5` | Number of passages to return. A value above 20 gives 20. A value below 1, or a value that is not a number, gives 5. |
+| `document_search` | `top_k` | no | `5` | Number of passages to return. An integer above 20 gives 20, and an integer below 1 gives 5. `5` and `5.0` are integers. Each other value is a failure. |
 
 To ingest a folder, use this request:
 
@@ -201,7 +230,77 @@ curl -s -X POST http://localhost:8080/mcp -H "Content-Type: application/json" -d
 The value of `top_k` can be a JSON number or a string. The MCP server changes each
 argument to a string before it calls the tool.
 
+An `ingest_documents` call fails (`isError: true`) in these cases:
+
+- The `path` argument is missing.
+- The path does not exist.
+- A file failed, and no file was stored. Files with no text do not change this rule.
+
+If the ingest stored some files, the call is not a failure. The text names each failed file and
+the cause. If the path contains no supported document, the call is also not a failure.
+
+A `document_search` call fails in these cases:
+
+- The `query` argument is missing.
+- The `top_k` argument is not an integer: `Error: 'top_k' must be an integer, not 'abc'`.
+- The embedding request for the query failed. The text gives the cause, for example
+  `Error: the document search failed: the model endpoint gave HTTP 401: ...`.
+- The store has passages, but all of them are from a different embedding model. Refer to
+  [Passages from a different embedding model](#passages-from-a-different-embedding-model).
+
+An empty document store and a search with no hits are not failures. The tool result also has the
+names of the source documents. The chat shows them in the
+[References footer](llm-and-chatbot.md#references-footer).
+
 For the general MCP test procedure, see [mcp-server-testing.md](mcp-server-testing.md).
+
+## Failures of the model endpoint
+
+The embeddings client reports each failed request with its cause. The model endpoint module gives
+the text. For all texts and their causes, refer to
+[llm-and-chatbot.md](llm-and-chatbot.md#requests-to-the-model-endpoint). The client adds one text of its own:
+`the model endpoint gave no usable answer: ...`. It shows that the answer is correct JSON, but does not have
+one vector for each input.
+
+An ingest stops at the first of these failures, because the next file would fail in the same way.
+The files that are already stored stay in the store. The result names the files that the ingest did
+not process:
+
+```
+Ingested 1 file(s), 1 failed, 2 not processed, 1 chunk(s) added.
++ a.txt -> 1 chunk(s)
+  ! b.txt -> the model endpoint gave HTTP 503: overloaded
+  Stopped: the next file would fail in the same way. These files were not processed:
+  - c.txt
+  - d.txt
+Knowledge base now holds 1 chunk(s).
+```
+
+HTTP 400 and HTTP 413 are different. The endpoint then refuses the text of one file, for example
+because it is too long. Only that file fails, and the ingest continues with the next file. This rule uses
+only the HTTP status. An answer with HTTP 200 and an `error` field stops the ingest.
+
+> **Note:** The client cannot see why the endpoint gives HTTP 400. If the cause is not the text of
+> the file, for example an unknown model, then each file fails and the ingest does not stop.
+
+The client sends a maximum of 16 chunks in one request. After a failed request, it sends no more
+requests for that file.
+
+## Passages from a different embedding model
+
+A search can compare the query only with vectors of the same length. After a change of the base URL or of
+the embedding model, the stored vectors can have a different length:
+
+| Stored passages | Result of `document_search` |
+|-----------------|-----------------------------|
+| None has the length of the query | A failure: `Error: the document search failed: the 12 stored passage(s) are from a different embedding model. Ingest the documents again` |
+| Only some have the length of the query | The passages that fit. Then this text: `The search left out 3 stored passage(s), because they are from a different embedding model. Ingest their documents again.` |
+
+An ingest of the same files replaces their passages. The passages of a file that does not exist now stay until the
+product stops, because the store is only in memory.
+
+If the two models give vectors of the same length, the search cannot see the difference. The scores then have no
+meaning, and there is no warning.
 
 ## Network access
 
@@ -210,7 +309,8 @@ configured embeddings endpoint.
 
 The default `openrouter.base.url` is `https://openrouter.ai/api/v1`, a public internet
 address. For an airgapped installation, set `openrouter.base.url` to an internal
-endpoint. Then the RAG components do not connect to the public internet.
+endpoint. Make sure that the saved settings of the chat window do not have a different base URL, because a
+saved setting has priority. Then the RAG components do not connect to the public internet.
 
 Other bundles can also connect to the network. For example, the `http_fetch` MCP tool
 in `com.kk.pde.ds.mcp.server` can send HTTP requests to URLs. For the known exposures, see
@@ -292,5 +392,29 @@ the RAG bundle. The OCR engine came later, in commit `27e7bfa` on 2026-07-08.
   - `top_k` `50` returned the passages with no error.
   - A bundle stop during a `-Drag.docs.dir` ingest of 3000 files ended the ingest after 469 files.
   - Not tested on the product: the size and pixel limits, the OCR changes (no Tesseract run).
+- **2026-12-29 (issue #87):** the failures of the model endpoint, on the macOS product with Java 21
+  and a mock embeddings server:
+  - `document_search` gave `isError: true` with the cause for HTTP 401, for a closed connection and
+    for a refused connection.
+  - `ingest_documents` stopped at HTTP 503 and named the files that it did not process. It
+    continued after HTTP 413.
+  - A `-Drag.docs.dir` ingest wrote `Auto-ingest did not complete` for HTTP 503 and for a missing key.
+  - Not tested: a real model endpoint, and the product on Windows.
+- **2026-12-29 (issue #91):** embeddings through the model endpoint module, on the macOS product and on the
+  fat JAR, with Java 21 and a mock model endpoint:
+  - With `OPENROUTER_BASE_URL` and no key, `ingest_documents` stored one file, and `document_search` found it.
+    The requests had no `Authorization` header.
+  - A key that was written to the settings file while the product ran was in the next search request.
+  - With no key and the default address, the ingest failed with the text for the missing key.
+  - Not tested: a real model endpoint, LM Studio, and Windows.
+- **2026-12-30 (issue #82, corrections of the review):** the macOS product with Java 21, headless, and a mock model
+  endpoint:
+  - A folder with one empty file and one good file, and HTTP 503 from the endpoint: `ingest_documents` gave
+    `isError: true`, with `0 file(s), 1 failed, 1 with no text`. With no fault, it stored the good file.
+  - The mock then gave longer vectors. `document_search` gave `isError: true`, and named the passages from a
+    different embedding model. After the ingest of a new file, it gave the new passage and the number that it left out.
+  - A stored file that was empty at the next ingest had no passages in the store after it.
+  - `top_k` `abc` gave `isError: true`.
+  - Not tested on the product: an interrupted ingest, a real model endpoint, and Windows.
 - **Not verified at runtime:** the current count of 8 DS components. That count comes
   from the `OSGI-INF/*.xml` descriptors in the source, not from a runtime check.

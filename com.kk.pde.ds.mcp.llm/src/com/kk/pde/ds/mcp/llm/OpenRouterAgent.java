@@ -1,19 +1,12 @@
 package com.kk.pde.ds.mcp.llm;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
@@ -21,42 +14,54 @@ import org.osgi.service.component.annotations.Reference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.kk.pde.ds.mcp.api.IMcpTool;
 import com.kk.pde.ds.mcp.api.IMcpToolRegistry;
 import com.kk.pde.ds.mcp.api.Json;
+import com.kk.pde.ds.mcp.api.ToolInfo;
+import com.kk.pde.ds.mcp.api.ToolResult;
+import com.kk.pde.ds.mcp.api.UnknownToolException;
+import com.kk.pde.ds.mcp.llm.TurnResult.Cause;
+import com.kk.pde.ds.openrouter.ModelEndpoint;
+import com.kk.pde.ds.openrouter.ModelEndpointException;
+import com.kk.pde.ds.openrouter.SavedSettings;
 
 /**
- * Bridges the OSGi MCP tool registry to the OpenRouter API (OpenAI-compatible).
+ * Bridges the OSGi MCP tool registry to the {@link ModelEndpoint}.
  *
- * Reads available tools directly from IMcpToolRegistry via OSGi @Reference —
+ * Lists and calls the tools through IMcpToolRegistry via OSGi @Reference —
  * no HTTP call to the MCP server needed; tool execution happens in-process.
  *
- * Agent loop:
- *  1. Sends user message + tools to OpenRouter chat completions
+ * It runs the steps of a turn. Each step is one request to the model endpoint:
+ *  1. Sends the messages + tools to the model endpoint (chat completions)
  *  2. If model responds with tool_calls: executes the tool via the registry,
- *     appends the result to the conversation, and repeats
+ *     appends the result to the messages, and does the next step
  *  3. If model responds with stop: returns the final text answer
  *
- * Configuration via system properties (set with -D at startup):
- *   openrouter.api.key   — required; your OpenRouter API key
- *   openrouter.model     — optional; model ID (default: z-ai/glm-5.3:free)
- *   openrouter.base.url  — optional; API base URL (default: https://openrouter.ai/api/v1)
+ * A {@link Conversation} owns the messages, and it decides which messages stay after the turn.
+ * ModelEndpoint owns the settings (API key, model, base URL), the HTTP exchange and the failures.
  */
 @Component(service = OpenRouterAgent.class)
 public class OpenRouterAgent {
 
 	private static final Logger LOG = LoggerFactory.getLogger(OpenRouterAgent.class);
-	private static final String DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
-	private static final String DEFAULT_MODEL = "z-ai/glm-5.3:free";
-	private static final int MAX_TURNS = 10;
+	private static final int MAX_STEPS = 10;
 
-	/** Name of the RAG retrieval tool whose results carry document citations. */
-	private static final String DOC_SEARCH_TOOL = "document_search";
+	/** The model wrote the arguments, so the start of them is sufficient to find the fault. */
+	private static final int MAX_SHOWN_ARGUMENT_CHARS = 200;
 
-	/** A citation line emitted by document_search, e.g. "[1] report.pdf (chunk 2)  (score 0.812)". */
-	private static final Pattern CITATION_LINE = Pattern.compile("^\\s*\\[\\d+\\]\\s+(.*)$");
+	/** The name of this application for the model endpoint. */
+	private static final String TITLE = "OSGi MCP Bridge";
 
+	private final File settingsFile;
 	private IMcpToolRegistry registry;
+
+	public OpenRouterAgent() {
+		this(SavedSettings.FILE);
+	}
+
+	/** Use a specific settings file. Package-private so that a test can use a temporary file. */
+	OpenRouterAgent(File settingsFile) {
+		this.settingsFile = settingsFile;
+	}
 
 	@Activate
 	public void activate() {
@@ -68,95 +73,55 @@ public class OpenRouterAgent {
 		this.registry = registry;
 	}
 
-	/**
-	 * Run an agent conversation using the ambient credentials
-	 * ({@code -Dopenrouter.*} / {@code OPENROUTER_API_KEY}). Tools are auto-discovered
-	 * from the OSGi registry.
-	 */
-	public String chat(String userMessage, String modelOverride) {
-		return chat(userMessage, modelOverride, null, null);
+	/** Make an empty conversation, for example for a chat window. */
+	public Conversation newConversation() {
+		return new Conversation(this);
 	}
 
 	/**
-	 * Run an agent conversation with an explicit key and base URL (e.g. from the
-	 * Swing chatbot's saved settings). Passing them as arguments — rather than
-	 * mutating shared instance state — keeps concurrent callers (the Swing UI and the
-	 * {@code /llm/chat} servlet, which share this DS singleton) isolated from one another.
+	 * Run a conversation of one turn, for {@code /llm/chat}. It reads the saved settings each
+	 * time, so a setting that the user saves in the chat window applies to the next call.
 	 *
-	 * @param apiKey   key to use, or null/empty to fall back to system property / env var
-	 * @param baseUrl  base URL to use, or null/empty to fall back to system property / default
+	 * @param modelOverride model ID for this call, or null/blank for the model of the settings
 	 */
-	public String chat(String userMessage, String modelOverride, String apiKey, String baseUrl) {
-		String model = (modelOverride != null && !modelOverride.isEmpty())
-			? modelOverride
-			: System.getProperty("openrouter.model", DEFAULT_MODEL);
-
-		List<String> messages = new ArrayList<String>();
-		messages.add(Json.stringify(userMessageJson(userMessage)));
-
-		return chatWithHistory(messages, model, apiKey, baseUrl);
+	public TurnResult chat(String userMessage, String modelOverride) {
+		return newConversation().send(userMessage, modelOverride, new ModelEndpoint(SavedSettings.read(settingsFile)));
 	}
 
 	/**
-	 * Run an agent conversation with externally-managed message history and explicit
-	 * credentials. The caller provides the full message list (including prior
-	 * user/assistant messages); new messages from tool-call loops are appended to it.
+	 * Run the steps of one turn, for {@link Conversation}.
 	 *
-	 * @param messages     mutable list of JSON message strings (caller retains reference)
-	 * @param model        model ID to use
-	 * @param apiKeyOverride key to use, or null/empty to fall back to system property / env var
-	 * @param baseUrlOverride base URL to use, or null/empty to fall back to system property / default
-	 * @return final text answer from the LLM, or error string
+	 * @param messages the messages of the conversation, each as JSON. The last one is the new message of
+	 *                 the user. This method appends the messages of the model and of the tools.
 	 */
-	public String chatWithHistory(List<String> messages, String model,
-			String apiKeyOverride, String baseUrlOverride) {
-		String apiKey = resolveApiKey(apiKeyOverride);
-		if (apiKey.isEmpty()) {
-			return "Error: No API key found. Set OPENROUTER_API_KEY env var "
-				+ "or start with -Dopenrouter.api.key=your_key";
-		}
-		String baseUrl = resolveBaseUrl(baseUrlOverride);
+	TurnResult runTurn(List<String> messages, String modelOverride, ModelEndpoint endpoint) {
+		String override = modelOverride == null ? "" : modelOverride.trim();
+		String model = override.isEmpty() ? endpoint.getModel() : override;
 
-		if (model == null || model.isEmpty()) {
-			model = System.getProperty("openrouter.model", DEFAULT_MODEL);
-		}
+		List<ToolInfo> tools = registry.listTools();
+		String toolsJson = buildToolsJson(tools);
+		LOG.info("Turn starts: model={}, messages={}, tools={}",
+			model, messages.size(), tools.size());
 
-		String toolsJson = buildToolsJson();
-		LOG.info("Chat with history: model={}, messages={}, tools={}",
-			model, messages.size(), registry.getTools().size());
+		// The sources of all tool results of this turn (insertion-ordered, deduped).
+		Set<String> sources = new LinkedHashSet<String>();
 
-		// Documents cited via document_search during this answer (insertion-ordered, deduped).
-		Set<String> referencedDocs = new LinkedHashSet<String>();
-
-		for (int turn = 0; turn < MAX_TURNS; turn++) {
+		for (int step = 1; step <= MAX_STEPS; step++) {
 			String requestBody = buildRequest(model, messages, toolsJson);
-			String response = post(apiKey, baseUrl, requestBody);
-
-			if (response == null) {
-				return "Error: failed to reach OpenRouter API";
-			}
-
-			LOG.debug("OpenRouter response (turn {}): {}", turn, response);
-
-			Object root;
+			Object response;
 			try {
-				root = Json.parse(response);
-			} catch (Json.JsonException e) {
-				LOG.error("Failed to parse OpenRouter response: {}", e.getMessage());
-				return "Error: unexpected response format from OpenRouter";
+				response = endpoint.post("/chat/completions", TITLE, requestBody);
+			} catch (ModelEndpointException e) {
+				return TurnResult.failure(e.getReason() == ModelEndpointException.Reason.NO_KEY
+					? Cause.NO_KEY : Cause.ENDPOINT, e.getMessage());
+			}
+			if (LOG.isDebugEnabled()) {
+				LOG.debug("Answer of the model endpoint (step {}): {}", step, Json.stringify(response));
 			}
 
-			List<Object> choices = Json.asList(Json.get(root, "choices"));
+			List<Object> choices = Json.asList(Json.get(response, "choices"));
 			if (choices == null || choices.isEmpty()) {
-				Object errorBlock = Json.get(root, "error");
-				if (errorBlock != null) {
-					// "Provider returned error" alone does not say why. The provider's own
-					// text, for example a rate limit, is in error.metadata.raw.
-					String detail = Json.getString(Json.get(errorBlock, "metadata"), "raw");
-					return "Error from OpenRouter: " + Json.getString(errorBlock, "message")
-						+ (detail != null && !detail.isEmpty() ? " (" + detail + ")" : "");
-				}
-				return "Error: unexpected response format from OpenRouter";
+				return failure(Cause.NO_ANSWER, "unexpected response format from the model endpoint");
 			}
 
 			Object firstChoice = choices.get(0);
@@ -173,118 +138,90 @@ public class OpenRouterAgent {
 
 				for (Object call : toolCalls) {
 					String callId = Json.getString(call, "id");
-					Object function = Json.get(call, "function");
-					String toolName = Json.getString(function, "name");
-					Map<String, String> args = parseArguments(function);
-
-					LOG.info("Tool call: {} args={}", toolName, Json.stringify(args));
-
-					String toolResult = executeTool(toolName, args);
-					LOG.info("Tool result for {}: {}", toolName, toolResult);
-
-					if (DOC_SEARCH_TOOL.equals(toolName)) {
-						collectDocumentReferences(toolResult, referencedDocs);
-					}
-
-					messages.add(Json.stringify(toolMessage(callId, toolResult)));
+					messages.add(Json.stringify(toolMessage(callId, callTool(Json.get(call, "function"), sources))));
 				}
 				continue;
 			}
 			if ("tool_calls".equals(finishReason)) {
-				return "Error: tool_calls array is empty";
+				return failure(Cause.NO_ANSWER, "tool_calls array is empty");
 			}
 
+			// The model can stop early, for example "length" (no tokens left) or "content_filter".
+			boolean stoppedEarly = finishReason != null && !"stop".equals(finishReason);
 			String content = Json.getString(message, "content");
-			if (content != null) {
-				messages.add(Json.stringify(assistantMessage(content)));
-			}
-			if ("stop".equals(finishReason) || finishReason == null) {
-				String answer = content != null ? content : "(no content in response)";
-				return appendReferences(answer, referencedDocs);
-			}
-
-			// The model stopped early, for example "length" (no tokens left) or
-			// "content_filter". Keep the partial text and say why it ended.
-			LOG.warn("Model stopped early: finish_reason={}", finishReason);
 			if (content == null || content.trim().isEmpty()) {
-				return "Error: the model stopped (finish_reason=" + finishReason + ") with no answer";
+				return failure(Cause.NO_ANSWER, stoppedEarly
+					? "the model stopped (finish_reason=" + finishReason + ") with no answer"
+					: "the model gave an answer with no text");
 			}
-			return appendReferences(content + "\n\n(The model stopped early: finish_reason=" + finishReason + ")",
-				referencedDocs);
+			// Only the words of the model go into the conversation, without the note and the footer. The
+			// next request must not show the model a text of this application as its own.
+			messages.add(Json.stringify(assistantMessage(content)));
+			if (stoppedEarly) {
+				// Keep the partial text and say why it ended.
+				LOG.warn("Model stopped early: finish_reason={}", finishReason);
+				content += "\n\n(The model stopped early: finish_reason=" + finishReason + ")";
+			}
+			return answerWithReferences(content, sources);
 		}
 
-		return "Error: maximum turns (" + MAX_TURNS + ") reached without a final answer";
+		return failure(Cause.STEP_LIMIT, "maximum steps (" + MAX_STEPS + ") reached without a final answer");
 	}
 
-	private String executeTool(String toolName, Map<String, String> args) {
-		IMcpTool tool = registry.getTool(toolName);
-		if (tool == null) {
-			return "Error: unknown tool '" + toolName + "'";
+	/** Log the failure. ModelEndpoint logs its own failures. */
+	private static TurnResult failure(Cause cause, String text) {
+		LOG.warn("Turn failed: {}", text);
+		return TurnResult.failure(cause, text);
+	}
+
+	/**
+	 * Call the tool and add its sources to {@code sources}. Returns the text for the model. This
+	 * is also the text of a failed call, of an unknown tool or of arguments that are not valid, so that
+	 * the model can try again.
+	 */
+	private String callTool(Object function, Set<String> sources) {
+		String toolName = Json.getString(function, "name");
+		Map<String, Object> args = argumentsObject(function);
+		if (args == null) {
+			Object sent = Json.get(function, "arguments");
+			String text = sent instanceof String ? (String) sent : Json.stringify(sent);
+			LOG.warn("Tool {} did not run: its arguments are not a JSON object", Json.stringify(toolName));
+			return "Error: the arguments are not a valid JSON object, so the tool '" + toolName + "' did not run. "
+				+ "The arguments start with: " + text.substring(0, Math.min(text.length(), MAX_SHOWN_ARGUMENT_CHARS));
 		}
 		try {
-			return tool.execute(args);
-		} catch (Exception e) {
-			LOG.error("Tool execution failed: {}", toolName, e);
-			return "Error executing tool '" + toolName + "': " + e.getMessage();
+			// Scalars become their text. A nested value becomes JSON, for a tool that wants structured input.
+			ToolResult result = registry.callTool(toolName, Json.toStringMap(args));
+			sources.addAll(result.getSources());
+			return result.getText();
+		} catch (UnknownToolException e) {
+			return "Error: unknown tool '" + toolName + "'";
 		}
 	}
 
 	/**
-	 * Pull source document names out of a document_search result and add them to
-	 * {@code out} (deduped, insertion-ordered). The tool emits one citation line per
-	 * hit: {@code "[1] report.pdf (chunk 2)  (score 0.812)"}. We strip the
-	 * {@code "[n] "} prefix, then strip the trailing {@code "  (score …)"} and the
-	 * trailing {@code " (location)"} group, leaving the source filename.
-	 *
-	 * <p>Coupled to {@code DocumentSearchTool.execute}'s output format. The stripping
-	 * is deliberately tolerant (it removes trailing parenthesised groups rather than
-	 * matching "chunk"/"score" literals), so wording tweaks there won't break it. If
-	 * that citation line is ever redesigned, update this method.</p>
+	 * The result with a References footer after the answer. The footer lists the sources of the tool
+	 * results, or "none" when the answer used no documents. It never goes into the conversation.
 	 */
-	private void collectDocumentReferences(String toolResult, Set<String> out) {
-		if (toolResult == null || toolResult.isEmpty()) {
-			return;
-		}
-		for (String line : toolResult.split("\n")) {
-			Matcher m = CITATION_LINE.matcher(line);
-			if (!m.matches()) {
-				continue;
-			}
-			String rest = m.group(1).trim();                 // "report.pdf (chunk 2)  (score 0.812)"
-			rest = rest.replaceFirst("\\s*\\([^()]*\\)\\s*$", ""); // drop "  (score 0.812)"
-			rest = rest.replaceFirst("\\s*\\([^()]*\\)\\s*$", ""); // drop " (chunk 2)"
-			String source = rest.trim();
-			if (!source.isEmpty()) {
-				out.add(source);
-			}
-		}
-	}
-
-	/**
-	 * Append a References footer to the answer. Lists the cited document names, or
-	 * "none" when the answer used no documents. Added to the returned text only —
-	 * never to the conversation history.
-	 */
-	private String appendReferences(String answer, Set<String> docs) {
-		StringBuilder sb = new StringBuilder(answer == null ? "" : answer);
+	private static TurnResult answerWithReferences(String answer, Set<String> sources) {
+		StringBuilder sb = new StringBuilder(answer);
 		sb.append("\n\n---\n**References:** ");
-		if (docs.isEmpty()) {
+		if (sources.isEmpty()) {
 			sb.append("none");
 		} else {
 			sb.append("\n");
-			for (String doc : docs) {
-				sb.append("- ").append(doc).append("\n");
+			for (String source : sources) {
+				sb.append("- ").append(source).append("\n");
 			}
 		}
-		return sb.toString();
+		return TurnResult.answer(sb.toString(), sources);
 	}
 
-	private String buildToolsJson() {
+	private String buildToolsJson(List<ToolInfo> tools) {
 		StringBuilder sb = new StringBuilder("[");
-		List<IMcpTool> tools = registry.getTools();
 		for (int i = 0; i < tools.size(); i++) {
 			if (i > 0) sb.append(",");
-			IMcpTool tool = tools.get(i);
+			ToolInfo tool = tools.get(i);
 			sb.append("{\"type\":\"function\",\"function\":{");
 			sb.append("\"name\":\"").append(Json.escape(tool.getName())).append("\",");
 			sb.append("\"description\":\"").append(Json.escape(tool.getDescription())).append("\",");
@@ -311,51 +248,38 @@ public class OpenRouterAgent {
 	}
 
 	/**
-	 * Extract tool-call arguments into a flat string map for {@link IMcpTool#execute},
-	 * handling both formats models emit: {@code "arguments":"{...}"} (a JSON string, the
-	 * OpenAI standard) and {@code "arguments":{...}} (a JSON object, which several
-	 * OpenRouter models produce). Scalars become their textual form; nested values are
-	 * re-serialized to JSON so a tool that opts into structured input still gets it.
+	 * The arguments of a tool call, or null if they are not a JSON object. Models send two forms:
+	 * {@code "arguments":"{...}"} (a JSON string, the OpenAI standard) and {@code "arguments":{...}} (a JSON
+	 * object, which several OpenRouter models produce). No text and {@code null} mean "no arguments".
 	 */
-	private Map<String, String> parseArguments(Object function) {
-		return Json.toStringMap(argumentsObject(function));
-	}
-
-	/** Normalize a function's {@code arguments} (string- or object-form) to a map. */
-	private Map<String, Object> argumentsObject(Object function) {
+	private static Map<String, Object> argumentsObject(Object function) {
 		Object args = Json.get(function, "arguments");
-		if (args instanceof Map) {
-			return Json.asObject(args);
-		}
 		if (args instanceof String) {
-			String s = ((String) args).trim();
-			if (!s.isEmpty()) {
-				try {
-					Map<String, Object> parsed = Json.asObject(Json.parse(s));
-					if (parsed != null) {
-						return parsed;
-					}
-				} catch (Json.JsonException ignored) {
-					// malformed arguments — fall through to empty
-				}
+			String text = ((String) args).trim();
+			try {
+				args = text.isEmpty() ? null : Json.parse(text);
+			} catch (Json.JsonException e) {
+				return null;
 			}
 		}
-		return new LinkedHashMap<String, Object>();
+		return args == null ? new LinkedHashMap<String, Object>() : Json.asObject(args);
 	}
 
 	/**
 	 * Build the assistant message that echoes every tool call the model requested.
 	 * Arguments are re-serialized to a JSON string, the format the OpenAI/OpenRouter
-	 * protocol expects on the assistant turn.
+	 * protocol expects on the assistant turn. Arguments that are not valid become "{}": an
+	 * endpoint can parse them and refuse the request. The tool message has the start of the original.
 	 */
 	private String buildAssistantToolCallsMessage(List<Object> toolCalls) {
 		List<Object> normalized = new ArrayList<Object>();
 		for (Object call : toolCalls) {
+			Map<String, Object> args = argumentsObject(Json.get(call, "function"));
 			Map<String, Object> function = new LinkedHashMap<String, Object>();
 			function.put("name", Json.getString(call, "name") != null
 				? Json.getString(call, "name")
 				: Json.getString(Json.get(call, "function"), "name"));
-			function.put("arguments", Json.stringify(argumentsObject(Json.get(call, "function"))));
+			function.put("arguments", args == null ? "{}" : Json.stringify(args));
 
 			Map<String, Object> entry = new LinkedHashMap<String, Object>();
 			entry.put("id", Json.getString(call, "id"));
@@ -368,13 +292,6 @@ public class OpenRouterAgent {
 		msg.put("content", null);
 		msg.put("tool_calls", normalized);
 		return Json.stringify(msg);
-	}
-
-	private Map<String, Object> userMessageJson(String content) {
-		Map<String, Object> msg = new LinkedHashMap<String, Object>();
-		msg.put("role", "user");
-		msg.put("content", content);
-		return msg;
 	}
 
 	private Map<String, Object> assistantMessage(String content) {
@@ -390,79 +307,5 @@ public class OpenRouterAgent {
 		msg.put("tool_call_id", callId);
 		msg.put("content", content);
 		return msg;
-	}
-
-	/**
-	 * Resolve the API key. Priority: explicit override &rarr; {@code -Dopenrouter.api.key}
-	 * &rarr; {@code OPENROUTER_API_KEY} env var.
-	 */
-	private String resolveApiKey(String override) {
-		if (override != null && !override.isEmpty()) {
-			return override;
-		}
-		String key = System.getProperty("openrouter.api.key", "");
-		if (key.isEmpty()) {
-			String envKey = System.getenv("OPENROUTER_API_KEY");
-			if (envKey != null && !envKey.isEmpty()) {
-				key = envKey;
-			}
-		}
-		return key;
-	}
-
-	/**
-	 * Resolve the API base URL. Priority: explicit override (e.g. the Swing chatbot's
-	 * saved setting) &rarr; {@code -Dopenrouter.base.url} system property &rarr; built-in
-	 * default. Mirrors the embeddings client and ChatConfig. A trailing slash is tolerated.
-	 */
-	private String resolveBaseUrl(String override) {
-		String base = (override != null && !override.isEmpty())
-			? override
-			: System.getProperty("openrouter.base.url", DEFAULT_BASE_URL);
-		return base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
-	}
-
-	/** One chat-completions request. Package-private so that a test can replace the HTTP call. */
-	String post(String apiKey, String baseUrl, String jsonBody) {
-		HttpURLConnection conn = null;
-		try {
-			URL url = new URL(baseUrl + "/chat/completions");
-			conn = (HttpURLConnection) url.openConnection();
-			conn.setRequestMethod("POST");
-			conn.setRequestProperty("Content-Type", "application/json");
-			conn.setRequestProperty("Authorization", "Bearer " + apiKey);
-			conn.setRequestProperty("HTTP-Referer", "http://localhost:8080");
-			conn.setRequestProperty("X-Title", "OSGi MCP Bridge");
-			conn.setDoOutput(true);
-			conn.setConnectTimeout(10000);
-			conn.setReadTimeout(60000);
-
-			OutputStream os = conn.getOutputStream();
-			os.write(jsonBody.getBytes("UTF-8"));
-			os.flush();
-			os.close();
-
-			int status = conn.getResponseCode();
-			java.io.InputStream stream = (status >= 200 && status < 300)
-				? conn.getInputStream() : conn.getErrorStream();
-			if (stream == null) {
-				// No response body (e.g. some 4xx / proxy failures) — getErrorStream()
-				// returns null here; avoid the NPE that would escape the IOException catch.
-				LOG.error("OpenRouter returned HTTP {} with no body", status);
-				return null;
-			}
-			BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"));
-			StringBuilder sb = new StringBuilder();
-			String line;
-			while ((line = reader.readLine()) != null) sb.append(line);
-			reader.close();
-			return sb.toString();
-
-		} catch (IOException e) {
-			LOG.error("HTTP POST to OpenRouter failed: {}", e.getMessage());
-			return null;
-		} finally {
-			if (conn != null) conn.disconnect();
-		}
 	}
 }

@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.kk.pde.ds.mcp.api.IMcpTool;
+import com.kk.pde.ds.mcp.api.ToolResult;
 
 @Component(service = IMcpTool.class)
 public class CalculatorTool implements IMcpTool {
@@ -39,13 +40,13 @@ public class CalculatorTool implements IMcpTool {
 	}
 
 	@Override
-	public String execute(Map<String, String> arguments) {
+	public ToolResult execute(Map<String, String> arguments) {
 		String aStr = arguments.get("a");
 		String bStr = arguments.get("b");
 		String op = arguments.get("operation");
 
 		if (aStr == null || bStr == null || op == null) {
-			return "Error: a, b, and operation are all required";
+			return ToolResult.failure("Error: a, b, and operation are all required");
 		}
 
 		double a, b;
@@ -53,7 +54,7 @@ public class CalculatorTool implements IMcpTool {
 			a = Double.parseDouble(aStr);
 			b = Double.parseDouble(bStr);
 		} catch (NumberFormatException e) {
-			return "Error: invalid number: " + e.getMessage();
+			return ToolResult.failure("Error: invalid number: " + e.getMessage());
 		}
 
 		double result;
@@ -69,19 +70,19 @@ public class CalculatorTool implements IMcpTool {
 				break;
 			case "divide":
 				if (b == 0) {
-					return "Error: division by zero";
+					return ToolResult.failure("Error: division by zero");
 				}
 				result = a / b;
 				break;
 			default:
-				return "Error: unknown operation '" + op + "'. Use: add, subtract, multiply, divide";
+				return ToolResult.failure("Error: unknown operation '" + op + "'. Use: add, subtract, multiply, divide");
 		}
 
 		// Show a whole number without ".0", but only while a long holds it exactly:
 		// (long) 1e20 would give Long.MAX_VALUE.
 		if (result == Math.floor(result) && Math.abs(result) < 1e15) {
-			return String.valueOf((long) result);
+			return ToolResult.ok(String.valueOf((long) result));
 		}
-		return String.valueOf(result);
+		return ToolResult.ok(String.valueOf(result));
 	}
 }

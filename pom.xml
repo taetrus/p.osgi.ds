@@ -138,11 +138,6 @@
 					<pomDependencies>consider</pomDependencies>
 					<environments>
 						<environment>
-							<os>linux</os>
-							<ws>gtk</ws>
-							<arch>x86_64</arch>
-						</environment>
-						<environment>
 							<os>win32</os>
 							<ws>win32</ws>
 							<arch>x86_64</arch>
@@ -270,6 +265,7 @@
 		<module>com.kk.pde.ds.mcp.api</module>
 		<module>com.kk.pde.ds.mcp.server</module>
 		<module>com.kk.pde.ds.mcp.client</module>
+		<module>com.kk.pde.ds.openrouter</module>
 		<module>com.kk.pde.ds.mcp.llm</module>
 		<module>com.kk.pde.ds.chatbot</module>
 		<module>com.kk.pde.ds.rag</module>

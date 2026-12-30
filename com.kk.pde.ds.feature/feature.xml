@@ -66,6 +66,13 @@
 		unpack="false"/>
 
 	<plugin
+		id="com.kk.pde.ds.openrouter"
+		download-size="0"
+		install-size="0"
+		version="0.0.0"
+		unpack="false"/>
+
+	<plugin
 		id="com.kk.pde.ds.mcp.llm"
 		download-size="0"
 		install-size="0"

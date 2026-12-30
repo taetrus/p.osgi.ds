@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 
 import com.kk.pde.ds.rag.api.Chunk;
 import com.kk.pde.ds.rag.api.ScoredChunk;
+import com.kk.pde.ds.rag.api.SearchResult;
 import com.kk.pde.ds.rag.api.VectorStore;
 
 /**
@@ -72,18 +73,11 @@ public class InMemoryVectorStore implements VectorStore {
 
 	@Override
 	public void addAll(List<Chunk> chunks, List<float[]> embeddings) {
-		if (chunks == null || embeddings == null) {
-			return;
-		}
-		int n = Math.min(chunks.size(), embeddings.size());
+		requireVectors(chunks, embeddings);
 		lock.writeLock().lock();
 		try {
-			for (int i = 0; i < n; i++) {
-				Chunk chunk = chunks.get(i);
-				float[] vec = embeddings.get(i);
-				if (chunk != null && vec != null && vec.length != 0) {
-					entries.add(new Entry(chunk, vec));
-				}
+			for (int i = 0; i < chunks.size(); i++) {
+				entries.add(new Entry(chunks.get(i), embeddings.get(i)));
 			}
 		} finally {
 			lock.writeLock().unlock();
@@ -91,41 +85,50 @@ public class InMemoryVectorStore implements VectorStore {
 	}
 
 	@Override
-	public void replaceSource(String documentKey, List<Chunk> chunks, List<float[]> embeddings) {
+	public int replaceSource(String documentKey, List<Chunk> chunks, List<float[]> embeddings) {
 		if (documentKey == null) {
-			return;
+			return 0;
 		}
+		requireVectors(chunks, embeddings); // before the old chunks go away
 		// One write lock for the remove and the add, so a search never sees the document missing.
 		lock.writeLock().lock();
 		try {
+			int before = entries.size();
 			Iterator<Entry> it = entries.iterator();
 			while (it.hasNext()) {
 				if (documentKey.equals(it.next().chunk.getDocumentKey())) {
 					it.remove();
 				}
 			}
+			int removed = before - entries.size();
 			addAll(chunks, embeddings); // ReentrantReadWriteLock: this thread may lock again
+			return removed;
 		} finally {
 			lock.writeLock().unlock();
 		}
 	}
 
 	@Override
-	public List<ScoredChunk> search(float[] queryEmbedding, int topK) {
+	public SearchResult search(float[] queryEmbedding, int topK) {
 		List<ScoredChunk> results = new ArrayList<ScoredChunk>();
+		int leftOut = 0;
 		if (queryEmbedding == null || queryEmbedding.length == 0) {
-			return results;
+			return new SearchResult(results, leftOut);
 		}
 		double queryNorm = l2norm(queryEmbedding);
 		if (queryNorm == 0.0) {
-			return results;
+			return new SearchResult(results, leftOut);
 		}
 
 		lock.readLock().lock();
 		try {
 			for (Entry e : entries) {
-				if (e.vector.length != queryEmbedding.length || e.norm == 0.0) {
-					continue; // dimension mismatch (e.g. model changed) or zero vector
+				if (e.vector.length != queryEmbedding.length) {
+					leftOut++; // for example, the embedding model changed after the ingest
+					continue;
+				}
+				if (e.norm == 0.0) {
+					continue;
 				}
 				double dot = 0.0;
 				for (int i = 0; i < queryEmbedding.length; i++) {
@@ -146,7 +149,7 @@ public class InMemoryVectorStore implements VectorStore {
 		});
 
 		int limit = topK > 0 ? Math.min(topK, results.size()) : results.size();
-		return new ArrayList<ScoredChunk>(results.subList(0, limit));
+		return new SearchResult(results.subList(0, limit), leftOut);
 	}
 
 	@Override
@@ -166,6 +169,18 @@ public class InMemoryVectorStore implements VectorStore {
 			entries.clear();
 		} finally {
 			lock.writeLock().unlock();
+		}
+	}
+
+	/** Refuse a batch with a missing vector: the document would be stored only in part. */
+	private static void requireVectors(List<Chunk> chunks, List<float[]> embeddings) {
+		if (chunks.size() != embeddings.size()) {
+			throw new IllegalArgumentException(embeddings.size() + " vectors for " + chunks.size() + " chunks");
+		}
+		for (int i = 0; i < embeddings.size(); i++) {
+			if (embeddings.get(i) == null || embeddings.get(i).length == 0) {
+				throw new IllegalArgumentException("no vector for " + chunks.get(i).getLocation());
+			}
 		}
 	}
 

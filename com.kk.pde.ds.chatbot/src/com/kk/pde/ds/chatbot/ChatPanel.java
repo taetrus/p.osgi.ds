@@ -17,9 +17,11 @@ import javax.swing.text.StyledDocument;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.kk.pde.ds.mcp.llm.TurnResult;
+
 /**
  * Panel that displays chat messages with styled formatting.
- * User messages are blue, assistant messages are dark, system/tool messages are gray.
+ * User messages are blue, answers are light gray, failures are red, system messages are dimmed.
  */
 public class ChatPanel extends JScrollPane {
 
@@ -30,9 +32,11 @@ public class ChatPanel extends JScrollPane {
 	private final Style userStyle;
 	private final Style assistantStyle;
 	private final Style systemStyle;
+	private final Style failureStyle;
 	private final Style labelStyle;
 	private final Style userLabelStyle;
 	private final Style assistantLabelStyle;
+	private final Style failureLabelStyle;
 
 	public ChatPanel() {
 		textPane = new JTextPane();
@@ -68,6 +72,11 @@ public class ChatPanel extends JScrollPane {
 		StyleConstants.setFontSize(systemStyle, 12);
 		StyleConstants.setItalic(systemStyle, true);
 
+		// Failure style (light red)
+		failureStyle = doc.addStyle("failure", null);
+		StyleConstants.setForeground(failureStyle, new Color(255, 160, 150));
+		StyleConstants.setFontSize(failureStyle, 14);
+
 		// Label style (role indicators) — created once, not per message
 		labelStyle = doc.addStyle("label", null);
 		StyleConstants.setFontSize(labelStyle, 11);
@@ -79,6 +88,9 @@ public class ChatPanel extends JScrollPane {
 		assistantLabelStyle = doc.addStyle("assistantLabel", labelStyle);
 		StyleConstants.setForeground(assistantLabelStyle, new Color(100, 200, 120));
 
+		failureLabelStyle = doc.addStyle("failureLabel", labelStyle);
+		StyleConstants.setForeground(failureLabelStyle, new Color(240, 90, 80));
+
 		setViewportView(textPane);
 		setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS);
 		setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -89,6 +101,24 @@ public class ChatPanel extends JScrollPane {
 	/** Append a user message to the display. */
 	public void addUserMessage(final String message) {
 		appendStyledMessage("\nYou:\n", userLabelStyle, message + "\n", userStyle);
+	}
+
+	/** Append the result of a turn: an answer of the model, or a failure. */
+	public void addResult(TurnResult result) {
+		if (result.isFailure()) {
+			addFailure(result.getText());
+		} else {
+			addAssistantMessage(result.getText());
+		}
+	}
+
+	/**
+	 * Append the cause of a failed turn, as plain text. The message of the user stays visible above it, but it
+	 * is not in the conversation. The panel says that, so that the user knows what to do.
+	 */
+	public void addFailure(String cause) {
+		appendStyledMessage("\nFailed:\n", failureLabelStyle,
+			cause + "\nYour message is not in the conversation. You can send it again.\n", failureStyle);
 	}
 
 	/**
@@ -128,7 +158,7 @@ public class ChatPanel extends JScrollPane {
 		}.execute();
 	}
 
-	/** Append a system/status message (tool calls, errors, etc.). */
+	/** Append a system/status message, for example the result of the connection test. */
 	public void addSystemMessage(final String message) {
 		final Runnable task = new Runnable() {
 			@Override

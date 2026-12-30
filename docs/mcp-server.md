@@ -6,6 +6,7 @@ gives the protocol, the 9 tools, the limits, and the procedure to add a tool.
 - [Overview](#overview)
 - [Architecture](#architecture)
 - [Protocol](#protocol)
+- [Tool results](#tool-results)
 - [Tools](#tools)
 - [Request limits](#request-limits)
 - [MCP client bundle](#mcp-client-bundle)
@@ -27,7 +28,7 @@ or Node. This server runs in Equinox, and each tool is an OSGi DS component.
 
 | Bundle | Contents |
 |--------|----------|
-| `com.kk.pde.ds.mcp.api` | The contract: `IMcpTool`, `IMcpToolRegistry`, and the hand-written `Json` class. |
+| `com.kk.pde.ds.mcp.api` | The contract: `IMcpTool`, `ToolResult`, `IMcpToolRegistry`, `ToolInfo` and `UnknownToolException`. Also the hand-written `Json` class. |
 | `com.kk.pde.ds.mcp.server` | `McpServlet`, `McpToolRegistry`, and 7 tools. |
 | `com.kk.pde.ds.rag` | 2 more tools: `document_search` and `ingest_documents`. |
 | `com.kk.pde.ds.mcp.client` | `McpClient`, a demo client that calls the server at startup. |
@@ -51,11 +52,16 @@ IMcpTool (service interface, com.kk.pde.ds.mcp.api)
 - `McpToolRegistry` collects all `IMcpTool` services. Its reference has the cardinality
   `0..n` and the policy `dynamic`. Thus a tool can start or stop at runtime, and the
   registry does not restart.
+- `IMcpToolRegistry` has two operations. `listTools()` gives the name, the description and the
+  input schema of each tool. `callTool(name, arguments)` calls a tool. No operation gives a
+  tool object to a caller.
 - The registry finds a tool by the value of `getName()`. If two tools have the same name,
-  the registry returns the first tool that it received.
+  the registry calls the first tool that it received.
+- The registry handles the exceptions of a tool and writes the log lines of each call (refer
+  to [Tool results](#tool-results)).
 - `McpServlet` registers through the OSGi HTTP Whiteboard with the pattern `/mcp`. Felix
   HTTP Jetty serves it on port 8080.
-- `OpenRouterAgent` reads the same registry. It calls the tools in-process, not through
+- `OpenRouterAgent` uses the same registry. It calls the tools in-process, not through
   HTTP.
 
 ## Protocol
@@ -77,14 +83,15 @@ The response keeps the JSON type of the request `id` (string, number or `null`).
 The servlet reads the body as UTF-8 when the request does not name a charset. Thus `curl -d` without `Content-Type` also sends letters such as `ğüşıöç` correctly.
 
 For `tools/call`, send `params.name` and `params.arguments`. The servlet changes each
-argument value to a string before it calls `IMcpTool.execute(Map<String, String>)`:
+argument value to a string before it calls the tool:
 
 - A number becomes its text. `5` and `"5"` give the same value `"5"`.
 - A nested object or array becomes its JSON text.
 
-If the tool throws an exception, the result has `isError: true` and the text
-`Error: <message>`. Most tools do not throw. They return a text that starts with `Error:`,
-and then `isError` is `false`.
+A failed tool call is a result with `isError: true`. An unknown tool is a JSON-RPC error,
+because no tool ran. The
+[MCP specification](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
+has the same rule.
 
 ### Error codes
 
@@ -100,21 +107,65 @@ and then `isError` is `false`.
 
 All other errors use HTTP status 200 with a JSON-RPC `error` object.
 
+## Tool results
+
+Each tool call gives a tool result (`ToolResult`). It has three parts:
+
+| Part | Contents | MCP client | Chat loop |
+|------|----------|------------|-----------|
+| Text | The answer, or the cause of the failure | `content[0].text` | The model gets the text, also after a failure. Thus it can correct the arguments and try again. |
+| Failure mark | `true` if the call failed | `isError` | Not used. The text must say that the call failed. |
+| Sources | The names of the documents that the result used. Only `document_search` reports sources. | Not in the response. The text has the citations. | The [References footer](llm-and-chatbot.md#references-footer) |
+
+These calls are failures:
+
+- An argument is missing or invalid.
+- `calculator` divides by zero.
+- `http_fetch` gets no answer, for example because the connection is refused, or because the server does not
+  use HTTP.
+- `document_search` cannot embed the query, because the request to the model endpoint fails.
+- `document_search` finds only passages from a [different embedding model](rag-reference.md#passages-from-a-different-embedding-model).
+- `ingest_documents` gets a path that does not exist, or a file fails and no file is stored.
+- The tool throws an exception. The text is then `Error: <message>`.
+- The tool returns `null`.
+- The tool is for a different version of the tool contract. The text names the tool and the version that it needs:
+  `Error: the tool '<name>' does not fit this product. A tool needs version 2.0 of the package com.kk.pde.ds.mcp.api (...)`.
+
+These calls are not failures:
+
+- `document_search` finds nothing, or the document store is empty.
+- `ingest_documents` stores some files, and other files fail. The text names each failed file
+  and the cause. If the model endpoint stopped the ingest, the text also names the files that the
+  tool did not process.
+- `ingest_documents` finds no supported document in a path that exists, or only files with no text.
+- `http_fetch` gets an HTTP status. This includes 404 and 500, and a response that ends before
+  the body is complete.
+
+The registry writes these log lines. It writes the arguments and the texts as JSON, so that each
+call stays on one line:
+
+| Level | Line |
+|-------|------|
+| `INFO` | `Tool call: <name> args=<arguments>` |
+| `DEBUG` | `Tool result of <name>: <text>` |
+| `WARN` | `Tool call failed: <name>: <text>`, or `Unknown tool: <name>` |
+| `ERROR` | `Tool call failed: <name>` with the stack trace, when the tool threw an exception or is for a different version of the contract |
+
 ## Tools
 
 The server has 9 tools when all bundles of the main product are active.
 
 | Tool | Bundle | Arguments | Result and limits |
 |------|--------|-----------|-------------------|
-| `echo` | `mcp.server` | `message` (required) | `Echo: <message>`. Without `message`: `Echo: (empty)`. |
+| `echo` | `mcp.server` | `message` (required) | `Echo: <message>`. |
 | `greet` | `mcp.server` | `name` (optional) | Calls `IGreet.greet()`, which writes a log line. Returns `Hello, <name>!`, or `Hello from OSGi MCP!` without `name`. |
 | `system_info` | `mcp.server` | none | Java version, OS name and version, CPU architecture, total heap and free heap in MB. |
-| `calculator` | `mcp.server` | `a`, `b`, `operation` (all required) | `operation` is `add`, `subtract`, `multiply` or `divide`. A whole result shows no decimal point. Division by zero gives `Error: division by zero`. |
+| `calculator` | `mcp.server` | `a`, `b`, `operation` (all required) | `operation` is `add`, `subtract`, `multiply` or `divide`. A whole result shows no decimal point. Division by zero is a failure with the text `Error: division by zero`. |
 | `date_time` | `mcp.server` | `format` (optional) | The current date and time. The default pattern is `yyyy-MM-dd HH:mm:ss z`. `format` is a `SimpleDateFormat` pattern. |
 | `bundle_list` | `mcp.server` | `filter` (optional) | One line for each bundle: ID, symbolic name, version and state. `filter` is a substring of the symbolic name. Case is not important. |
 | `http_fetch` | `mcp.server` | `url` (required) | Sends a GET request. The tool accepts only `http://` and `https://` URLs. The connect and read timeouts are 5 s each. The tool returns the status and a maximum of 4096 characters of the body. It does not follow a redirect: it returns the status and the `Location` header. |
-| `document_search` | `rag` | `query` (required), `top_k` (optional) | The best passages with citation and score. `top_k` is 5 by default. A value above 20 gives 20. A value below 1 gives 5. Each passage is a maximum of 800 characters. |
-| `ingest_documents` | `rag` | `path` (required) | Ingests a file, or a folder and its subfolders. Returns the result and the new chunk count. |
+| `document_search` | `rag` | `query` (required), `top_k` (optional) | The best passages with citation and score. `top_k` is an integer, 5 by default. A value above 20 gives 20, and a value below 1 gives 5. Each passage is a maximum of 800 characters. |
+| `ingest_documents` | `rag` | `path` (required) | Ingests a file, or a folder and its subfolders. Returns the result of each file and the new chunk count. |
 
 For the RAG tools, refer to [rag-reference.md](rag-reference.md). For a test procedure for
 each tool, refer to [mcp-server-testing.md](mcp-server-testing.md).
@@ -167,16 +218,15 @@ Claude Code or an IDE. It tells that client where the server is:
 No code in this project reads the file. `distribution/pom.xml` copies it into each
 product:
 
-- On Linux and Windows, it goes to `<product>/settings/`.
-- On macOS, it goes to `macosx/cocoa/x86_64/settings/`. This folder is outside
-  `Eclipse.app/Contents/Eclipse`.
+- On Windows, it goes to `win32/win32/x86_64/settings/`.
+- On macOS, it goes to `macosx/cocoa/x86_64/Eclipse.app/Contents/Eclipse/settings/`.
 
 ## Try it
 
 1. Start the main product. Refer to [running.md](running.md).
 2. List the tools.
 
-   macOS and Linux:
+   macOS:
 
    ```bash
    curl -s -X POST http://localhost:8080/mcp -H 'Content-Type: application/json' \
@@ -191,7 +241,7 @@ product:
 
 3. Call the tool `echo`.
 
-   macOS and Linux:
+   macOS:
 
    ```bash
    curl -s -X POST http://localhost:8080/mcp -H 'Content-Type: application/json' \
@@ -221,11 +271,19 @@ Use `EchoTool` in `com.kk.pde.ds.mcp.server` as the model.
 3. Make sure that `Import-Package` contains these packages:
 
    ```
-   com.kk.pde.ds.mcp.api,
+   com.kk.pde.ds.mcp.api;version="[2.0,3)",
    org.osgi.service.component.annotations;version="1.5.1";resolution:=optional
    ```
 
    If the class writes log lines, also import `org.slf4j;version="1.7.32"`.
+
+   Do not omit the version range. It is the only protection against a different version of the contract:
+
+   - With the range, the framework refuses a bundle that does not fit. For example, a bundle with the range
+     `[1.0,2)` is for the old contract, in which `execute` returned a `String`. The framework does not resolve
+     such a bundle. The error message is `Unresolved requirement: Import-Package: com.kk.pde.ds.mcp.api`.
+   - With no range, the framework starts each such bundle, and the tool is in the tool list. The fault shows only
+     when a client calls the tool: each call fails with `Error: the tool '<name>' does not fit this product. ...`.
 
 4. Make sure that the `Service-Component` header includes the new XML file. The value
    `OSGI-INF/*.xml` includes all files. Some bundles list each file by name.
@@ -241,6 +299,7 @@ Use `EchoTool` in `com.kk.pde.ds.mcp.server` as the model.
    import org.osgi.service.component.annotations.Component;
 
    import com.kk.pde.ds.mcp.api.IMcpTool;
+   import com.kk.pde.ds.mcp.api.ToolResult;
 
    @Component(service = IMcpTool.class)
    public class UpperCaseTool implements IMcpTool {
@@ -262,15 +321,22 @@ Use `EchoTool` in `com.kk.pde.ds.mcp.server` as the model.
        }
 
        @Override
-       public String execute(Map<String, String> arguments) {
+       public ToolResult execute(Map<String, String> arguments) {
            String text = arguments.get("text");
            if (text == null || text.isEmpty()) {
-               return "Error: text is required";
+               return ToolResult.failure("Error: text is required");
            }
-           return text.toUpperCase();
+           return ToolResult.ok(text.toUpperCase());
        }
    }
    ```
+
+   - Use `ToolResult.failure(text)` for each call that cannot do its work. Do not return such a
+     text with `ToolResult.ok(text)`. The model gets only the text, so start it with `Error:`
+     and say what is incorrect.
+   - You do not have to catch exceptions. The registry makes a failure from each exception.
+   - If the tool answers from documents, use `ToolResult.ok(text, sources)`. The chat then
+     shows the document names in its References footer.
 
 7. Write the file `OSGI-INF/com.example.tools.UpperCaseTool.xml`:
 
@@ -291,8 +357,9 @@ Use `EchoTool` in `com.kk.pde.ds.mcp.server` as the model.
 10. Build the project with `./mvnw clean verify`.
 11. Start the product.
 12. Send `tools/list` to `/mcp`. Make sure that the result contains `upper_case`.
+13. Call `upper_case` with no arguments. Make sure that the result has `"isError":true`.
 
-**Note:** `OpenRouterAgent` reads the same registry. Thus the LLM can also call the new
+**Note:** `OpenRouterAgent` uses the same registry. Thus the LLM can also call the new
 tool. No other change is necessary.
 
 **Caution:** Validate each argument in `execute`. The LLM and each HTTP client can send

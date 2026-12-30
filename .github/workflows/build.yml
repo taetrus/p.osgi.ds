@@ -14,7 +14,10 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # The project targets Windows and macOS. This job is the build on macOS, and the windows-docs
+    # phases build on Windows. The branch protection of main requires the name "build". Do not use
+    # macos-latest (arm64): GitHub had no free runner for 4 of 9 runs on 2026-12-29.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 
@@ -28,11 +31,22 @@ jobs:
       - name: Build and verify
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
 
+      - name: Build the fat JAR and run its tests (outside the Tycho reactor)
+        run: ./mvnw --batch-mode --no-transfer-progress -f fatjar clean package
+
       - name: Test pde2tycho (migration tool, outside the Tycho reactor)
         run: ./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify
 
-      - name: Test the console log file of run.sh
+      - name: Test the shell scripts (console log file, launcher of the ECF and spike products)
         run: bash distribution/scripts_test/run_sh_test.sh
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Test the script of the terminal page (Node test runner, no packages)
+        run: node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
 
   docs:
     # Documentation check: ASD-STE100 style (0 hard violations) and relative links.

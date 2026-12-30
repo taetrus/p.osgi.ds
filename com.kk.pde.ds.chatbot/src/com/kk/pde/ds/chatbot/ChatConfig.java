@@ -1,206 +1,154 @@
 package com.kk.pde.ds.chatbot;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.util.Properties;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.kk.pde.ds.openrouter.ModelEndpoint;
+import com.kk.pde.ds.openrouter.SavedSettings;
+
 /**
- * Manages chatbot configuration with file-based persistence.
+ * The settings of the chat window: the session model and the saved settings.
  *
- * <p>On first use, if no config file exists, one is created with default values.
- * Settings are saved to {@code settings/chatbot.properties} relative to the
- * working directory (the product root).
+ * <p>The <em>session model</em> is the model that the user selected in the list, for this run only. It never
+ * goes into the file. The <em>saved settings</em> are the values in the file,
+ * {@code settings/chatbot.properties} relative to the working directory (the product root).
+ * {@link SavedSettings} knows the file. {@link ModelEndpoint} knows the source of a value that the user did
+ * not save: {@code -D} property, environment variable, default.</p>
  *
- * <p>Resolution priority for each setting:
- * <ol>
- *   <li>Saved file value (if non-empty)</li>
- *   <li>System property ({@code -D})</li>
- *   <li>Environment variable (API key only)</li>
- *   <li>Code default</li>
- * </ol>
+ * <p>{@link #save} applies and stores an edit in one operation. All threads can use one instance.</p>
  */
 public final class ChatConfig {
 
 	private static final Logger LOG = LoggerFactory.getLogger(ChatConfig.class);
 
-	// Code defaults
-	public static final String DEFAULT_MODEL = "z-ai/glm-5.3:free";
-	public static final String DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
-
-	// Property keys
-	private static final String KEY_API_KEY = "api.key";
-	private static final String KEY_MODEL = "model";
-	private static final String KEY_BASE_URL = "base.url";
-
-	private static final String CONFIG_DIR = "settings";
-	private static final String CONFIG_FILE = "chatbot.properties";
-
-	private final Properties props = new Properties();
 	private final File configFile;
 
+	/** The values of the file at the last read or write that had no failure. */
+	private SavedSettings saved;
+
+	/** The session model, or "" if the user selected none. */
+	private String sessionModel = "";
+
 	public ChatConfig() {
-		this(new File(CONFIG_DIR, CONFIG_FILE));
+		this(SavedSettings.FILE);
 	}
 
 	/** Use a specific settings file. Package-private so tests can use a temporary file. */
 	ChatConfig(File configFile) {
-		this.configFile = configFile;
-		load();
-	}
-
-	/**
-	 * Load configuration from file. If the file doesn't exist, create it
-	 * with default values so the user can discover and edit it.
-	 */
-	private void load() {
-		if (configFile.exists()) {
-			FileInputStream fis = null;
-			try {
-				fis = new FileInputStream(configFile);
-				props.load(fis);
-				LOG.info("Loaded config from {}", configFile.getAbsolutePath());
-			} catch (IOException e) {
-				LOG.warn("Failed to load config: {}", e.getMessage());
-			} finally {
-				if (fis != null) {
-					try { fis.close(); } catch (IOException e) { /* ignore */ }
-				}
-			}
+		this.configFile = configFile.getAbsoluteFile();
+		saved = SavedSettings.read(this.configFile);
+		if (this.configFile.exists()) {
+			LOG.info("Loaded config from {}", this.configFile);
 		} else {
-			LOG.info("No config file found at {}, creating with empty (fall-through) values",
-				configFile.getAbsolutePath());
-			// Write the keys empty, not with the code defaults: an empty value falls
-			// through to the -D system property (then the default), so a persisted
-			// default never shadows -Dopenrouter.model / -Dopenrouter.base.url on the
-			// next launch. Only a value the user explicitly sets here takes precedence.
-			props.setProperty(KEY_API_KEY, "");
-			props.setProperty(KEY_MODEL, "");
-			props.setProperty(KEY_BASE_URL, "");
-			save();
+			// Make the file so that the user can find and edit it. The values are empty and not the
+			// defaults: a saved default would hide a later -D or environment value.
+			LOG.info("No config file found at {}, creating with empty (fall-through) values", this.configFile);
+			try {
+				saved.write(this.configFile);
+			} catch (IOException e) {
+				LOG.warn("Cannot make the settings file: {}", e.getMessage());
+			}
 		}
+	}
+
+	/** Use this model until the window closes or until a save. It does not go into the file. */
+	public synchronized void setSessionModel(String model) {
+		sessionModel = model;
 	}
 
 	/**
-	 * Persist current settings to disk on a background thread.
-	 * Safe to call from the EDT — file I/O is offloaded so the
-	 * event dispatch thread is never blocked by disk writes.
+	 * Read the file again, because the user can also edit it by hand. The values apply immediately. The Settings
+	 * dialog shows only these values, and no fallback.
+	 *
+	 * @throws IOException if the file is not readable, for example after an incorrect edit. Then nothing changed.
+	 *                     The message is a text for the user
 	 */
-	public void saveAsync() {
-		new Thread(new Runnable() {
-			@Override
-			public void run() {
-				save();
-			}
-		}, "ChatConfig-save").start();
-	}
-
-	/** Persist current settings to disk (blocks the calling thread). */
-	public void save() {
-		File dir = configFile.getParentFile();
-		if (dir != null && !dir.exists()) {
-			dir.mkdirs();
-		}
-		FileOutputStream fos = null;
+	public synchronized SavedSettings readSaved() throws IOException {
 		try {
-			fos = new FileOutputStream(configFile);
-			props.store(fos, "OSGi Chatbot Settings");
-			LOG.info("Saved config to {}", configFile.getAbsolutePath());
+			saved = SavedSettings.readOrFail(configFile);
 		} catch (IOException e) {
-			LOG.error("Failed to save config: {}", e.getMessage());
-		} finally {
-			if (fos != null) {
-				try { fos.close(); } catch (IOException e) { /* ignore */ }
-			}
+			LOG.warn("Cannot read config: {}", e.getMessage());
+			throw new IOException("The earlier settings stay in use: " + e.getMessage(), e);
 		}
+		return saved;
 	}
 
-	// Each setting has three views:
-	//   saved    - the value in the settings file only ("" when not set). The Settings
-	//              dialog shows and edits only this value.
-	//   fallback - the value used when the saved value is empty (-D, env var, default).
-	//   effective (getApiKey/getModel/getBaseUrl) - saved if set, else fallback.
-	// The dialog must never copy a fallback into the file: a saved value has priority on
-	// every later start, so it would hide a later -D change, and a key from the
-	// environment would land in a plaintext file.
-
-	/** Get the API key. Priority: file > system property > env var > empty. */
-	public String getApiKey() {
-		String saved = getSavedApiKey();
-		return saved.isEmpty() ? getFallbackApiKey() : saved;
+	/** The saved settings in use, from the last read or write that had no failure. */
+	public synchronized SavedSettings getSaved() {
+		return saved;
 	}
 
-	/** The API key in the settings file, or "" when the file has none. */
-	public String getSavedApiKey() {
-		return props.getProperty(KEY_API_KEY, "").trim();
+	/**
+	 * Apply and store the settings. The saved model replaces the session model, also if it is empty: then the
+	 * fallback applies.
+	 *
+	 * @throws IOException if the file cannot be written. Then nothing changed. The message is a text for the user
+	 */
+	public synchronized void save(SavedSettings edit) throws IOException {
+		try {
+			edit.write(configFile);
+		} catch (IOException e) {
+			LOG.warn("Cannot save config: {}", e.getMessage());
+			throw new IOException("Not saved, and the earlier settings stay in use: " + e.getMessage(), e);
+		}
+		saved = edit;
+		sessionModel = "";
+		LOG.info("Saved config to {}", configFile);
 	}
 
-	/** The API key from {@code -Dopenrouter.api.key}, else {@code OPENROUTER_API_KEY}, else "". */
-	public String getFallbackApiKey() {
-		String val = System.getProperty("openrouter.api.key", "");
-		if (!val.isEmpty()) return val;
+	/** Apply and store this model, and keep the other settings of the file. */
+	public synchronized void saveModel(String model) throws IOException {
+		SavedSettings now = SavedSettings.read(configFile);
+		save(new SavedSettings(now.getApiKey(), model, now.getBaseUrl()));
+	}
 
-		String envKey = System.getenv("OPENROUTER_API_KEY");
-		return envKey != null ? envKey : "";
+	/** The model that the user selected in the list, or "" if there is none. */
+	public synchronized String getSessionModel() {
+		return sessionModel;
+	}
+
+	/**
+	 * The model endpoint with the saved settings of this moment. Make a new one for each turn. It does not have
+	 * the session model, so give {@link #getSessionModel()} to the turn too.
+	 */
+	public synchronized ModelEndpoint getEndpoint() {
+		return new ModelEndpoint(saved);
+	}
+
+	/** The model that the next turn uses. */
+	public synchronized String getModel() {
+		return sessionModel.isEmpty() ? getEndpoint().getModel() : sessionModel;
+	}
+
+	/** The base URL that the next turn uses. */
+	public String getBaseUrl() {
+		return getEndpoint().getBaseUrl();
+	}
+
+	// The fallback of a setting is the value that applies when nothing is saved. The dialog shows it next to
+	// the field, and never in the field: Save would then copy it into the file. A saved value has priority on
+	// each later start, so it would hide a later -D change, and a key from the environment would be in a
+	// plaintext file.
+
+	private static ModelEndpoint fallback() {
+		return new ModelEndpoint(SavedSettings.NONE);
 	}
 
 	/** Where the fallback API key comes from, for display. Never contains the key. */
 	public String getFallbackApiKeySource() {
-		if (!System.getProperty("openrouter.api.key", "").isEmpty()) {
-			return "-Dopenrouter.api.key";
-		}
-		String envKey = System.getenv("OPENROUTER_API_KEY");
-		if (envKey != null && !envKey.isEmpty()) {
-			return "OPENROUTER_API_KEY";
-		}
-		return "";
+		return fallback().getApiKeySource();
 	}
 
-	public void setApiKey(String apiKey) {
-		props.setProperty(KEY_API_KEY, apiKey != null ? apiKey : "");
-	}
-
-	/** Get the model ID. Priority: file > system property > code default. */
-	public String getModel() {
-		String saved = getSavedModel();
-		return saved.isEmpty() ? getFallbackModel() : saved;
-	}
-
-	/** The model in the settings file, or "" when the file has none. */
-	public String getSavedModel() {
-		return props.getProperty(KEY_MODEL, "").trim();
-	}
-
-	/** The model from {@code -Dopenrouter.model}, else the code default. */
+	/** The model that the chat uses when no model is saved. */
 	public String getFallbackModel() {
-		return System.getProperty("openrouter.model", DEFAULT_MODEL);
+		return fallback().getModel();
 	}
 
-	public void setModel(String model) {
-		props.setProperty(KEY_MODEL, model != null ? model : "");
-	}
-
-	/** Get the API base URL. Priority: file > system property > code default. */
-	public String getBaseUrl() {
-		String saved = getSavedBaseUrl();
-		return saved.isEmpty() ? getFallbackBaseUrl() : saved;
-	}
-
-	/** The base URL in the settings file, or "" when the file has none. */
-	public String getSavedBaseUrl() {
-		return props.getProperty(KEY_BASE_URL, "").trim();
-	}
-
-	/** The base URL from {@code -Dopenrouter.base.url}, else the code default. */
+	/** The base URL that the chat uses when no base URL is saved. */
 	public String getFallbackBaseUrl() {
-		return System.getProperty("openrouter.base.url", DEFAULT_BASE_URL);
-	}
-
-	public void setBaseUrl(String baseUrl) {
-		props.setProperty(KEY_BASE_URL, baseUrl != null ? baseUrl : "");
+		return fallback().getBaseUrl();
 	}
 }

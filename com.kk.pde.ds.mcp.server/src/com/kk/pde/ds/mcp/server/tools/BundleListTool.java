@@ -8,6 +8,7 @@ import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 
 import com.kk.pde.ds.mcp.api.IMcpTool;
+import com.kk.pde.ds.mcp.api.ToolResult;
 
 @Component(service = IMcpTool.class)
 public class BundleListTool implements IMcpTool {
@@ -35,9 +36,9 @@ public class BundleListTool implements IMcpTool {
 	}
 
 	@Override
-	public String execute(Map<String, String> arguments) {
+	public ToolResult execute(Map<String, String> arguments) {
 		if (bundleContext == null) {
-			return "Error: BundleContext not available";
+			return ToolResult.failure("Error: BundleContext not available");
 		}
 
 		String filter = arguments.get("filter");
@@ -61,7 +62,7 @@ public class BundleListTool implements IMcpTool {
 		}
 
 		sb.insert(0, count + " bundles" + (filter != null ? " matching '" + filter + "'" : "") + ":\n");
-		return sb.toString();
+		return ToolResult.ok(sb.toString());
 	}
 
 	private String getStateString(int state) {

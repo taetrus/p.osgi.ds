@@ -20,9 +20,11 @@ import org.osgi.service.http.whiteboard.HttpWhiteboardConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.kk.pde.ds.mcp.api.IMcpTool;
 import com.kk.pde.ds.mcp.api.IMcpToolRegistry;
 import com.kk.pde.ds.mcp.api.Json;
+import com.kk.pde.ds.mcp.api.ToolInfo;
+import com.kk.pde.ds.mcp.api.ToolResult;
+import com.kk.pde.ds.mcp.api.UnknownToolException;
 
 /**
  * MCP (Model Context Protocol) server servlet.
@@ -146,11 +148,11 @@ public class McpServlet extends HttpServlet {
 	}
 
 	private Map<String, Object> toolsListResult() {
-		List<IMcpTool> tools = registry.getTools();
+		List<ToolInfo> tools = registry.listTools();
 		LOG.info("MCP tools/list: {} tools available", tools.size());
 
 		List<Object> toolsJson = new ArrayList<Object>();
-		for (IMcpTool tool : tools) {
+		for (ToolInfo tool : tools) {
 			Map<String, Object> t = new LinkedHashMap<String, Object>();
 			t.put("name", tool.getName());
 			t.put("description", tool.getDescription());
@@ -169,35 +171,26 @@ public class McpServlet extends HttpServlet {
 			return errorResponse(id, -32602, "Missing tool name in params");
 		}
 
-		IMcpTool tool = registry.getTool(toolName);
-		if (tool == null) {
-			return errorResponse(id, -32602, "Unknown tool: " + toolName);
-		}
-
-		LOG.info("MCP tools/call: executing '{}'", toolName);
-
 		Map<String, String> arguments = Json.toStringMap(Json.asObject(params.get("arguments")));
-
 		try {
-			String resultText = tool.execute(arguments);
-			return successResponse(id, toolContent(resultText, false));
-		} catch (Exception e) {
-			LOG.error("Tool execution failed: {}", toolName, e);
-			return successResponse(id, toolContent("Error: " + e.getMessage(), true));
+			return successResponse(id, toolContent(registry.callTool(toolName, arguments)));
+		} catch (UnknownToolException e) {
+			// MCP: an unknown tool is a protocol error. A failed tool call is a result.
+			return errorResponse(id, -32602, e.getMessage());
 		}
 	}
 
-	private Map<String, Object> toolContent(String text, boolean isError) {
+	private Map<String, Object> toolContent(ToolResult toolResult) {
 		Map<String, Object> textItem = new LinkedHashMap<String, Object>();
 		textItem.put("type", "text");
-		textItem.put("text", text);
+		textItem.put("text", toolResult.getText());
 
 		List<Object> content = new ArrayList<Object>();
 		content.add(textItem);
 
 		Map<String, Object> result = new LinkedHashMap<String, Object>();
 		result.put("content", content);
-		result.put("isError", isError);
+		result.put("isError", toolResult.isFailure());
 		return result;
 	}
 

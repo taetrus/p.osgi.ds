@@ -462,23 +462,44 @@ JVM, where there is no framework.
 
 Tier 1 also operates during this command. For Windows, refer to the notes in paragraph C.4.
 
-### C.6 Do the tests of the migration tool
+### C.6 Do the tests of the migration tool and of the fat JAR
 
-The tool `tools/pde2tycho` is not a part of the Tycho reactor. The command in paragraph C.1
-does not do its tests.
+The tool `tools/pde2tycho` and the fat JAR (`fatjar`) are not a part of the Tycho reactor. The command in
+paragraph C.1 does not do their tests. The tests of the fat JAR use the framework of the built product, so do the
+command in paragraph C.1 first.
+
+1. Enter these commands:
+
+   ```bash
+   ./mvnw -f fatjar clean package
+   ./mvnw -f tools/pde2tycho verify
+   ```
+
+For the contents of the fat JAR tests, refer to [fat-jar.md](fat-jar.md#tests).
+
+CI runs these three commands in this sequence:
+
+1. `./mvnw --batch-mode --no-transfer-progress clean verify`
+2. `./mvnw --batch-mode --no-transfer-progress -f fatjar clean package`
+3. `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`
+
+### C.7 Do the tests of the Terminal page script
+
+The line editor and the settings rules (theme and font) of the Terminal page are JavaScript. Their tests are not a part of
+the Maven build. They are not in tier 1 or tier 2. They need Node and no packages. CI uses Node 22.
 
 1. Enter this command:
 
    ```bash
-   ./mvnw -f tools/pde2tycho verify
+   node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
    ```
 
-CI runs these two commands in this sequence:
+2. Make sure that the exit code is 0 and that the result shows `fail 0`.
 
-1. `./mvnw --batch-mode --no-transfer-progress clean verify`
-2. `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`
+CI does the same command in the `build` job. For the contents of the tests, refer to
+[webconsole-terminal.md](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings).
 
-### C.7 Read the results
+### C.8 Read the results
 
 The console shows one line for each class and one line for each tier:
 
@@ -505,12 +526,15 @@ These lines in the log are normal:
 - `Mockito is currently self-attaching`. Mockito attaches a Java agent.
 - `The digest algorithms (sha-1) ... have severely compromised security`. Tycho 5 prints
   this warning one time for each target bundle.
+- Five stack traces that two tests cause on purpose. `McpToolRegistryTest` calls a tool that
+  throws an exception (`disk full` and `UnsupportedOperationException`). `IngestDocumentsToolTest`
+  ingests files that the fake parser cannot read (`the file is damaged`).
 
 Three tests in `GreetHealthCheckTest` cause the error `Greet Service Health Check failed`
 on purpose. The file `com.kk.pde.ds.imp/src_test/logback-test.xml` stops this error in the
 log. The file is in `src_test/`, thus it is not in the bundle jar.
 
-### C.8 Fault isolation
+### C.9 Fault isolation
 
 | Symptom | Cause | Correction |
 |---------|-------|------------|
@@ -532,7 +556,7 @@ log. The file is in `src_test/`, thus it is not in the bundle jar.
 
 ### D.1 Test classes
 
-The project contains thirty-one tier 1 classes and four tier 2 classes. The total test count is in
+The project contains forty-five tier 1 classes and four tier 2 classes. The total test count is in
 [build.md, Statistics](build.md#statistics). The table gives the count of each class. The Javadoc of each class is a short lesson about one test idea.
 
 | Bundle | Class | Tier | Tests | What the class teaches |
@@ -541,18 +565,31 @@ The project contains thirty-one tier 1 classes and four tier 2 classes. The tota
 | `com.kk.pde.ds.mcp.api` | `JsonTest` | 1 | 17 | The hand-written `Json` parser: round trips, numeric and string IDs, control characters, `\uXXXX` escapes, incorrect input, and protection against JSON-RPC injection. A depth limit against a stack overflow, and integers larger than a `long`. `toStringMap` for tool arguments. |
 | `com.kk.pde.ds.spike.master` | `DockLayoutTest` | 1 | 8 | The grid calculation that the two spike JVMs share. The usual input first, then the limits. |
 | `com.kk.pde.ds.spike.master` | `SpikeValueObjectsTest` | 1 | 4 | The two contracts of a value object that goes through ECF: `equals`/`hashCode`, and a `Serializable` round trip. |
-| `com.kk.pde.ds.mcp.server` | `McpServletTest` | 1 | 7 | A package-private seam: `handle(String)` takes the body and returns the reply, so the JSON-RPC rules need no HTTP server. `ping`, notifications with no reply, error codes, and the type of the `id`. |
-| `com.kk.pde.ds.mcp.server` | `CalculatorToolTest` | 1 | 4 | The output format of a number, and a regression test: `(long) 1e20` is `Long.MAX_VALUE`. |
-| `com.kk.pde.ds.mcp.llm` | `OpenRouterAgentTest` | 1 | 8 | A loop that calls a remote model, with no network: a subclass replaces the package-private `post` with a queue of canned answers. Tool calls, references, early stops, provider errors and the turn limit. |
+| `com.kk.pde.ds.mcp.server` | `McpServletTest` | 1 | 10 | A package-private seam: `handle(String)` takes the body and returns the reply, so the JSON-RPC rules need no HTTP server. `ping`, notifications with no reply, error codes, and the type of the `id`. `isError` of a failed tool call, and the protocol error for an unknown tool. |
+| `com.kk.pde.ds.mcp.server` | `McpToolRegistryTest` | 1 | 9 | Call a tool by name, the one operation that all callers use. Each tool is a small lambda. Lookup, a failure, an exception, sources, and a tool that returns `null`. A tool for the old contract throws a `LinkageError`. |
+| `com.kk.pde.ds.mcp.server` | `CalculatorToolTest` | 1 | 5 | The output format of a number, and a regression test: `(long) 1e20` is `Long.MAX_VALUE`. Division by zero and an invalid argument are failures. |
+| `com.kk.pde.ds.mcp.server` | `SimpleToolsTest` | 1 | 3 | A tool is a plain class, so a test calls `execute` directly. The argument checks of `echo` and `date_time`: examine the text and the failure mark. |
+| `com.kk.pde.ds.openrouter` | `ModelEndpointTest` | 1 | 26 | The real HTTP code against a small local server (`LocalModelEndpoint`). The request headers. The reason and the text of each failure: an error status, no body, an incomplete answer, no connection, a server that does not use HTTP. The check of an OpenRouter key with a different address for OpenRouter. A regression test: the error text of Java contained the API key. The test also reads the log lines. |
+| `com.kk.pde.ds.openrouter` | `ModelEndpointSettingsTest` | 1 | 9 | A value with four sources, and the sequence of them. Java cannot set an environment variable of its own process, so a package-private constructor takes the variables as a map. A false proxy makes sure that no request goes to OpenRouter. |
+| `com.kk.pde.ds.openrouter` | `SavedSettingsTest` | 1 | 13 | A settings file in a `@TempDir`: missing, not readable, with other lines. A write must not replace a file that it cannot read. Two threads: a read during a write must see a complete file. A write replaces the file in one step and keeps its permissions. A test for one operating system: the report shows it as skipped on the other. |
+| `com.kk.pde.ds.mcp.llm` | `OpenRouterAgentTest` | 1 | 26 | A loop that calls a remote model, with no network. A small local server gives the scripted answers, and a settings file in a `@TempDir` gives its address. So the real HTTP code runs. Tool calls, failed tool calls, sources, early stops, failures of the endpoint and the step limit. The model of the request, a saved setting that changes between two requests, and a chat with no key. A tool must not run when its arguments are not valid JSON (`@ParameterizedTest`). A regression test: a line in a document that looks like a citation became a source. |
+| `com.kk.pde.ds.mcp.llm` | `ConversationTest` | 1 | 12 | Examine the state of an object that does not show it: the next request to the local server contains all messages. A regression test: after a failed turn, the next request had two user messages in sequence. An exception and an `Error` in a turn. Two threads and two latches: a second turn and a clear during a turn. |
+| `com.kk.pde.ds.mcp.llm` | `LlmChatServletTest` | 1 | 12 | The status and the full body of each response of `/llm/chat`. The responses are for an answer, a failed turn, an incorrect request and a fault in the code. Only the request and the response of the servlet are mocks. The mock response encodes the text as the container does, so a wrong charset shows. The agent and the HTTP code are real. |
 | `com.kk.pde.ds.rag` | `SlidingWindowChunkerTest` | 1 | 5 | A component that reads system properties in `@Activate`: call `activate()` with no property set to get the defaults. A regression test: a long paragraph was repeated in full as overlap. |
-| `com.kk.pde.ds.rag` | `InMemoryVectorStoreTest` | 1 | 3 | A plain class behind a service interface: cosine ranking, `topK`, other vector sizes, and `replaceSource` for one document only. |
-| `com.kk.pde.ds.rag` | `DocumentIngestionServiceImplTest` | 1 | 6 | Wire a DS component by hand: real stages and fakes (`Fakes`: word-count embeddings, a text parser). `@TempDir` folders. Regression tests: two `README.md` files in two folders, and `@Deactivate` that must stop the startup thread. |
+| `com.kk.pde.ds.rag` | `InMemoryVectorStoreTest` | 1 | 4 | A plain class behind a service interface: cosine ranking, `topK`, other vector sizes, and `replaceSource` for one document only. The store refuses a batch with a missing vector. |
+| `com.kk.pde.ds.rag` | `DocumentIngestionServiceImplTest` | 1 | 8 | Wire a DS component by hand: real stages and fakes (`Fakes`: word-count embeddings, a text parser). `@TempDir` folders. Regression tests: two `README.md` files in two folders, and `@Deactivate` that must stop the startup thread. A file that has no text now, and an ingest that is interrupted. |
 | `com.kk.pde.ds.rag` | `MultiFormatDocumentParserTest` | 1 | 10 | Test files that the test makes itself: HTML, a `.docx` and `.pptx` zip, and PDFs made from COS objects. The bundle imports no font package, and Tycho applies the import rules to tests too. A fake OCR engine. Regression tests for an emoji entity, short page text, the size limits, the pixel limit and a form that lists itself. |
-| `com.kk.pde.ds.rag` | `OpenAiEmbeddingClientTest` | 1 | 4 | The JSON contract of a remote API with no network: package-private request and parse methods. Vectors go to their `index`, an `error` object gives its message, and a missing index fails the batch. |
-| `com.kk.pde.ds.rag` | `DocumentSearchToolTest` | 1 | 4 | An `IMcpTool` through `execute(Map)`. `top_k` above 20, and the score in a German locale (`0,873`). |
+| `com.kk.pde.ds.rag` | `OpenAiEmbeddingClientTest` | 1 | 9 | A client of a remote API, tested at the address of the API. A small local server (`LocalModelEndpoint`) records the request and gives the answer. The request, the sequence of the vectors, and an answer that is not usable. A local server with no key. A setting that the user saves between two requests, and one that the user saves between two batches of one file. |
+| `com.kk.pde.ds.rag` | `EmbeddingFailureTest` | 1 | 11 | What the user sees when the model endpoint fails: both tools on the real service, store and HTTP code. A regression test: a failed search said "No relevant passages found". An ingest stops, or continues after HTTP 400 and 413 (`@ParameterizedTest`). The store gets a complete file or nothing. Stored passages that do not fit the embedding model. |
+| `com.kk.pde.ds.rag` | `DocumentSearchToolTest` | 1 | 20 | An `IMcpTool` through `execute(Map)`. The limits of `top_k`, and values that are not an integer (`@ParameterizedTest`). The score in a German locale (`0,873`), and the sources. "Nothing found" is not a failure. |
+| `com.kk.pde.ds.rag` | `IngestDocumentsToolTest` | 1 | 7 | A tool on the real ingestion service, with a fake parser that cannot read some files. Which ingests are failures. |
 | `com.kk.pde.ds.chatbot` | `MarkdownStylerTest` | 1 | 3 | Swing text attributes with no screen: the parse returns plain segments. A regression test for an image that showed `[null]`. |
-| `com.kk.pde.ds.mcp.server` | `HttpFetchToolTest` | 1 | 3 | A test server on a loopback `ServerSocket`. A regression test for a security change: the tool must not follow a redirect. |
-| `com.kk.pde.ds.chatbot` | `ChatConfigTest` | 1 | 6 | Settings with several sources (file, `-D`, environment, default). The difference between the saved value and the effective value. A regression test for a real bug: the Settings dialog saved a key from the environment. `@TempDir`, and how to restore system properties after a test. |
+| `com.kk.pde.ds.mcp.server` | `HttpFetchToolTest` | 1 | 7 | A test server on a loopback `ServerSocket`. A regression test for a security change: the tool must not follow a redirect. An HTTP 404 is a result, but no answer is a failure. An answer that is not HTTP is no answer. |
+| `com.kk.pde.ds.chatbot` | `ChatPanelTest` | 1 | 3 | A Swing component with no window and no screen: read the text and the color from its document, on the EDT. A failed turn looks different from an answer, and the message of the user stays visible. |
+| `com.kk.pde.ds.chatbot` | `ChatConfigTest` | 1 | 17 | Settings with several sources (file, `-D`, environment, default). The difference between the saved value and the effective value, and between the session model and the saved model. Regression tests for two real bugs in the Settings dialog. It saved a key from the environment, and it saved a model that the user only selected in the list. A write that fails, a file that is not readable, and saves on two threads. `@TempDir`, and how to restore system properties after a test. |
+| `com.kk.pde.ds.chatbot` | `ChatServiceTest` | 1 | 1 | The model that a turn of the window uses. Only the request shows it, so a socket on this computer is the model endpoint. The agent, the conversation and the settings are real. |
+| `com.kk.pde.ds.chatbot` | `ModelSelectorTest` | 1 | 7 | A combo box with no window and no screen: the text in it must be the model that the next turn uses. Real settings in a `@TempDir`. A new list from the endpoint is not a selection of the user. With no window, no component gets the focus, so the test calls the listeners. |
+| `com.kk.pde.ds.chatbot` | `ModelFetcherTest` | 1 | 5 | The text of a window without a window: the result has the text, and the window only shows it. A local server that gives one answer. A regression test: a refused key, no connection and an empty list had the same text. |
 | `com.kk.pde.ds.spike.master` | `CatalogServiceImplTest` | 1 | 10 | The state of a DS component. The test calls the `@Activate` method directly from `@BeforeEach`. |
 | `com.kk.pde.ds.imp` | `GreetHealthCheckTest` | 1 | 6 | **Mockito, part 1.** Why a test needs a test double. A hand-written double and `mock()`. `doThrow(...).when(mock).greet()` for a `void` method. `verify`, `times(1)` and `verifyNoMoreInteractions`. `@ExtendWith(MockitoExtension.class)`, `@Mock`, and `@InjectMocks` into a private `@Reference` field. |
 | `com.kk.pde.ds.spike.master` | `MasterAppTest` | 1 | 7 | **Mockito, part 2.** `when(...).thenReturn(...)`, `ArgumentCaptor`, `InOrder`, `spy()` and its two problems. Swing code without a screen, with `SwingUtilities.invokeAndWait`. |
@@ -567,26 +604,27 @@ The project contains thirty-one tier 1 classes and four tier 2 classes. The tota
 | `com.kk.pde.ds.webconsole.terminal` | `TokenTest` | 1 | 4 | The random request token and its check. |
 | `com.kk.pde.ds.webconsole.terminal` | `ShellTest` | 1 | 12 | The Gogo worker with a mock `CommandSession`: order of commands, echo, the filter on the echo, errors, a result that ends with a line break. |
 | `com.kk.pde.ds.webconsole.terminal` | `ActivatorTest` | 1 | 2 | The warning when the bundle starts after the Gogo runtime. |
-| `com.kk.pde.ds.webconsole.terminal` | `TerminalPluginTest` | 1 | 24 | The HTTP contract with a mock request and response: the status codes of `exec`, the stream, the export and the static files. `InOrder` shows that the export sets the charset before `getWriter()`. A control character gives 400, and a tab gives 202. A page with no processor is read-only. |
+| `com.kk.pde.ds.webconsole.terminal` | `TerminalPluginTest` | 1 | 25 | The HTTP contract with a mock request and response: the status codes of `exec`, the stream, the export and the static files. `InOrder` shows that the export sets the charset before `getWriter()`. A control character gives 400, and a tab gives 202. A page with no processor is read-only. |
 | `com.kk.pde.ds.webconsole.terminal` | `NoGogoTest` | 1 | 1 | An optional import in practice: a child-first class loader refuses the Gogo package, and the plugin still loads, activates, renders the page and answers 503. The page is read-only. |
 | `com.kk.pde.ds.webconsole.terminal` | `ShellIT` | 2 | 5 | A real Gogo command in a running framework. The result arrives in the hub. A command that closes the shell or unbinds the processor is not interrupted. A command that blocks after the close is interrupted after the limit. A close from outside ends a waiting close at once. |
 | `com.kk.pde.ds.webconsole.terminal` | `TerminalPluginIT` | 2 | 2 | The plugin registers as a servlet service. A `System.out.println` of a different bundle arrives in the hub. The bundle must start before Gogo. |
 | `com.kk.pde.ds.imp` | `GreetServiceIT` | 2 | 3 | **In the framework, part 1.** The bundle is ACTIVE. SCR registers `IGreet`, and the service is a `Greet`. Real DS injection supplies the `@Reference` of the health check. |
 | `com.kk.pde.ds.spike.master` | `CatalogServiceIT` | 2 | 3 | **In the framework, part 2.** SCR calls `@Activate` (five items). SCR registers `ICatalogService` with the `service.exported.*` properties that the ECF export needs. |
 
-`com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server`, `com.kk.pde.ds.mcp.llm`, `com.kk.pde.ds.rag`, `com.kk.pde.ds.chatbot`, `com.kk.pde.ds.app`, `com.kk.pde.ds.mcp.client` and `com.kk.pde.ds.spike.detail` have no `*IT` class on purpose. `mcp.api`
-contains only an API and registers no service, so a framework start can show nothing. The `mcp.server`
-tools, the agent loop and the RAG stages are plain classes with a test seam or a fake. The
-`chatbot` component needs the LLM bundle and a screen, and `ChatConfigTest` already tests its logic.
+`com.kk.pde.ds.mcp.api`, `com.kk.pde.ds.mcp.server`, `com.kk.pde.ds.openrouter`, `com.kk.pde.ds.mcp.llm`, `com.kk.pde.ds.rag`, `com.kk.pde.ds.chatbot`, `com.kk.pde.ds.app`, `com.kk.pde.ds.mcp.client` and `com.kk.pde.ds.spike.detail` have no `*IT` class on purpose. `mcp.api`
+contains only an API and registers no service, so a framework start can show nothing. `openrouter`
+contains plain classes and registers no service. The `mcp.server`
+tools, the agent loop and the RAG stages are plain classes with a test seam, a fake or a local server. The
+`chatbot` component needs the LLM bundle and a screen, and `ChatConfigTest`, `ChatServiceTest`, `ModelSelectorTest` and `ModelFetcherTest` already test its logic.
 The `app` and `spike.detail` components open windows, and their tests replace the windows or run with no frames.
 
 Read the classes in this sequence:
 
 1. `GreetTest`
 2. `JsonTest`, `DockLayoutTest`, `SpikeValueObjectsTest`, `CatalogServiceImplTest`, `ChatConfigTest`, `CalculatorToolTest`, `HttpFetchToolTest` and `MarkdownStylerTest`
-3. `McpServletTest` and `OpenRouterAgentTest`: a test seam in production code
-4. `DocumentIngestionServiceImplTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes
-5. `AppTest`, `DetailAppTest` and `McpClientTest`: the lifecycle across the SCR thread and the EDT
+3. `McpToolRegistryTest` and `McpServletTest`: a test seam in production code
+4. `DocumentIngestionServiceImplTest`, `IngestDocumentsToolTest` and `MultiFormatDocumentParserTest`: fakes, and test files that the test makes. Then `ModelFetcherTest`, `ModelEndpointTest`, `OpenRouterAgentTest`, `ConversationTest`, `LlmChatServletTest`, `ChatServiceTest`, `OpenAiEmbeddingClientTest` and `EmbeddingFailureTest`: a local server
+5. `ChatPanelTest`, `ModelSelectorTest`, `AppTest`, `DetailAppTest` and `McpClientTest`: the lifecycle across the SCR thread and the EDT
 6. `GreetHealthCheckTest`
 7. `MasterAppTest`
 8. `GreetServiceIT`

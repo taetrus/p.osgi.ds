@@ -39,7 +39,7 @@ For the RAG tools, refer to [`rag-reference.md`](rag-reference.md).
 
 ---
 
-## macOS and Linux (zsh or bash)
+## macOS (zsh or bash)
 
 All commands use `curl`. The flag `-s` stops the progress meter. The pipe to
 `python3 -m json.tool` formats the JSON output.
@@ -235,8 +235,9 @@ The table after each command shows only the `text` value.
 
    Text: `The document knowledge base is empty. Ingest documents first (set -Drag.docs.dir at startup, or use the ingest_documents tool).`
 
-9. Call `ingest_documents`. This step needs an embeddings endpoint. Set
-   `OPENROUTER_API_KEY` before you start the application. Replace the path with an
+9. Call `ingest_documents`. This step needs a model endpoint with an embedding model. Set
+   `OPENROUTER_API_KEY` before you start the application. For a local server, set
+   `OPENROUTER_BASE_URL` instead. Replace the path with an
    absolute path to a folder of documents:
 
    ```zsh
@@ -313,6 +314,34 @@ The table after each command shows only the `text` value.
        "error": { "code": -32602, "message": "Unknown tool: nonexistent" }
    }
    ```
+
+### Step 7: Test a failed tool call
+
+A failed tool call is a result with `isError: true`. It is not a JSON-RPC error.
+
+1. Enter this command:
+
+   ```zsh
+   curl -s -X POST http://localhost:8080/mcp \
+     -H "Content-Type: application/json" \
+     -d '{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"calculator","arguments":{"a":"1","b":"0","operation":"divide"}}}' \
+     | python3 -m json.tool
+   ```
+
+2. Make sure that the response is:
+
+   ```json
+   {
+       "jsonrpc": "2.0",
+       "id": 15,
+       "result": {
+           "content": [{ "type": "text", "text": "Error: division by zero" }],
+           "isError": true
+       }
+   }
+   ```
+
+For all failures, refer to [mcp-server.md, Tool results](mcp-server.md#tool-results).
 
 **Note:** The server accepts a request body of 1 MB maximum. For a larger body, it sends
 HTTP 413 and the JSON-RPC error `-32600` `Request too large`.
@@ -444,7 +473,7 @@ Invoke-RestMethod -Method POST -Uri http://localhost:8080/mcp `
 |---------|----------------|------------|
 | `Connection refused` | The application does not run. | Start it with `./distribution/scripts/run.sh` (or `run.bat`). |
 | `404 Not Found` | The MCP bundle is not active. | In the Felix WebConsole, open **Bundles**. Find `com.kk.pde.ds.mcp.server`. |
-| `"isError": true` in the response | The tool threw an exception. | Find the `ERROR` lines in the OSGi console log. |
+| `"isError": true` in the response | The tool call failed, for example because of an invalid argument. | Read the `text` of the result. If a tool threw an exception, the OSGi console log has the line `Tool call failed: <name>` with the stack trace. |
 | `{"error":{"code":-32601}}` | The method name is incorrect. | Method names are case-sensitive. Compare the name with the steps above. |
 | A tool is not in the `tools` list. | A DS component is not satisfied. | Do the component check below. |
 | `document_search` or `ingest_documents` is not in the list. | The RAG components are not active. | Make sure that `com.kk.pde.ds.rag` is `ACTIVE`. Refer to [`rag-reference.md`](rag-reference.md). |
@@ -498,7 +527,7 @@ Checked against LM Studio 0.4.21 and the LM Studio MCP page
 
 1. In LM Studio, open the **Program** tab in the right sidebar.
 2. Click **Install** → **Edit mcp.json**. The file opens in the LM Studio editor. On
-   macOS and Linux, the file is `~/.lmstudio/mcp.json`.
+   macOS, the file is `~/.lmstudio/mcp.json`.
 3. Add the `osgi-mcp` entry in `mcpServers`:
 
    ```json
@@ -572,7 +601,7 @@ bridge does these steps:
 
 1. It reads all tools from the OSGi service registry.
 2. It changes them to the OpenAI function-calling format.
-3. It runs the agent loop with the OpenRouter API.
+3. It runs the agent loop with the model endpoint (OpenRouter or a local server).
 4. It sends the final LLM answer.
 
 **Warning:** Each `/llm/chat` request sends data to OpenRouter and uses your OpenRouter
@@ -580,13 +609,13 @@ credit.
 
 #### Set the API key
 
-Get your API key from https://openrouter.ai/settings/keys. Then use one of these two
-methods:
+A local server needs no key. For OpenRouter, get your API key from
+https://openrouter.ai/settings/keys. Then use one of these two methods:
 
 1. Set the environment variable `OPENROUTER_API_KEY` before you start the application:
 
    ```bash
-   # macOS / Linux
+   # macOS
    export OPENROUTER_API_KEY=sk-or-v1-your-key-here
    ./distribution/scripts/run.sh
 
@@ -598,19 +627,20 @@ methods:
 2. Or give the key as a system property:
 
    ```bash
-   # macOS / Linux
+   # macOS
    ./distribution/scripts/run.sh -Dopenrouter.api.key=sk-or-v1-your-key-here
 
    # Windows
    distribution\scripts\run.bat -Dopenrouter.api.key=sk-or-v1-your-key-here
    ```
 
-If you set the two, the system property has priority.
+If you set the two, the system property has priority. A key that you saved in the **Settings** dialog
+of the chatbot has priority over the two. Refer to [llm-and-chatbot.md](llm-and-chatbot.md#precedence).
 
 #### Select a model (optional)
 
-The default model is `z-ai/glm-5.3:free`. To use a different model, add
-`-Dopenrouter.model`:
+For the default model, refer to [llm-and-chatbot.md](llm-and-chatbot.md#the-default-model). To use a
+different model, add `-Dopenrouter.model`:
 
 ```bash
 ./distribution/scripts/run.sh \
@@ -623,7 +653,10 @@ The default model is `z-ai/glm-5.3:free`. To use a different model, add
 The request body has the key `message` and the optional key `model`. The response has the
 key `response`. The request body is 1 MB maximum.
 
-macOS and Linux:
+An error has an HTTP error status and the key `error`, for example HTTP 503 when the API key is missing.
+For all statuses, refer to [llm-and-chatbot.md](llm-and-chatbot.md#errors-of-llmchat).
+
+macOS:
 
 ```zsh
 curl -s -X POST http://localhost:8080/llm/chat \
@@ -666,11 +699,34 @@ curl -s -X POST http://localhost:8080/llm/chat \
   | python3 -m json.tool
 ```
 
+To see the HTTP status of an error, use `-i` and no `json.tool`:
+
+```zsh
+curl -s -i -X POST http://localhost:8080/llm/chat -H "Content-Type: application/json" -d '{"message":"hello"}'
+```
+
+Example response, with no API key:
+
+```
+HTTP/1.1 503 Service Unavailable
+Date: Tue, 29 Dec 2026 21:02:28 GMT
+Content-Type: application/json;charset=utf-8
+Transfer-Encoding: chunked
+
+{"error":"no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key, or save a key in the Settings dialog"}
+```
+
+Not tested: how `Invoke-RestMethod` of PowerShell shows an error status.
+
 #### Troubleshooting the bridge
+
+The first four texts are in the key `error`. Before 2026-12-30, such a failure had HTTP 200, and its text was in the
+key `response` after `Error: `.
 
 | Symptom | Correction |
 |---------|------------|
-| `Error: No API key found. Set OPENROUTER_API_KEY env var or start with -Dopenrouter.api.key=your_key` | Set the API key (refer to "Set the API key"). Then start the application again. |
-| `Error from OpenRouter: No endpoints found for <model>.` | OpenRouter does not supply that model now. Free models can disappear. Set `-Dopenrouter.model`, or send the key `model` in the request. Refer to [llm-and-chatbot.md](llm-and-chatbot.md#the-default-model). |
-| `Error from OpenRouter: ...` (other message) | Examine the key, the model name and your OpenRouter credit balance. |
-| `LlmChatServlet` is not in `scr:list`. | Make sure that the bundle `com.kk.pde.ds.mcp.llm` is `ACTIVE`. Enter `ss mcp.llm` in the OSGi console. |
+| HTTP 503, `no API key. Set OPENROUTER_API_KEY or -Dopenrouter.api.key, or save a key in the Settings dialog` | Set the API key (refer to "Set the API key"). Then start the application again. |
+| HTTP 502, `the model endpoint gave HTTP ...: No endpoints found for <model>.` | OpenRouter does not supply that model now. Free models can disappear. Set `-Dopenrouter.model`, or send the key `model` in the request. Refer to [llm-and-chatbot.md](llm-and-chatbot.md#the-default-model). |
+| HTTP 502, `the model endpoint gave HTTP ...` (other message) | Examine the key, the model name and your OpenRouter credit balance. |
+| HTTP 502, `no answer from the model endpoint (...)` | Examine the base URL and the network. |
+| `LlmChatServlet` is not in `scr:list`. | Make sure that the bundles `com.kk.pde.ds.mcp.llm` and `com.kk.pde.ds.openrouter` are `ACTIVE`. Enter `ss mcp.llm` and `ss openrouter` in the OSGi console. |

@@ -1,6 +1,6 @@
 # WebConsole Terminal: log export, themes and font settings
 
-Date: 2026-11-27. Status: implemented on 2026-11-27 (branch `feat/terminal-export-theme-font`). Bundle: `com.kk.pde.ds.webconsole.terminal`.
+Date: 2026-11-27. Status: implemented on 2026-11-27 (branch `feat/terminal-export-theme-font`). Changed on 2026-12-29: the themes, the fonts and the default font size are only in `terminal-logic.js`, and the settings rules have automated tests ([ADR 1](../../adr/0001-test-the-terminal-page-with-the-node-test-runner.md)). Bundle: `com.kk.pde.ds.webconsole.terminal`.
 Base design: [2026-11-25-webconsole-terminal-design.md](2026-11-25-webconsole-terminal-design.md).
 
 ## Intent
