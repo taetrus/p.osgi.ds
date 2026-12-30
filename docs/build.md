@@ -339,7 +339,7 @@ These faults have a fix only in a newer major line, or the fixed version did not
 
 [.github/dependabot.yml](../.github/dependabot.yml) makes GitHub open a pull request each week for new versions of the GitHub Actions and of the Maven poms (root, `fatjar`, `tools/pde2tycho`).
 It opens no pull request for a new major version. Do a major update by hand, after a plan. On 2026-12-17, after this rule, Dependabot closed its major-version pull requests for `actions/checkout` and `actions/upload-artifact` (#56, #57).
-It also ignores the Maven version of the wrapper (`.mvn/wrapper/maven-wrapper.properties`). On 2026-12-24, it tried an update to Maven 3.10.3. For this update, Dependabot starts Maven in a temporary folder without the bundles. Tycho then failed with `Manifest file not found`, and GitHub showed the weekly run as failed. Update the wrapper by hand, and read [Maven 3.10 cannot build this repository](troubleshooting.md#maven-310-cannot-build-this-repository) first.
+It also ignores the two versions in `.mvn/wrapper/maven-wrapper.properties`: Maven and the wrapper itself. For these updates, Dependabot starts Maven in a temporary folder without the bundles. Tycho then fails with `Manifest file not found`, and GitHub shows the run as failed. This occurred on 2026-12-24 (Maven 3.10.3) and on 2026-12-30 (wrapper 3.4.0). Update the wrapper by hand, and read [Maven 3.10 cannot build this repository](troubleshooting.md#maven-310-cannot-build-this-repository) first.
 Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Equinox is one of these bundles, also for the fat JAR, because `fatjar/pom.xml` has no version of it. Check them by hand, for example with the OSV database.
 
 ---
