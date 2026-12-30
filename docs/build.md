@@ -105,7 +105,7 @@ The job is a matrix of the four phases of `verify.ps1`. Each phase has its own W
 | `runtime` | 11 | The product start, the MCP call, the terminal commands, the console log file, the pde2tycho scan |
 | `resume` | 2 | The install and the build that continues from `distribution` |
 
-The `runtime` phase first builds the product with the quick build, `clean package -DskipTests`. No phase uses files of a different phase. When you add a check to a phase, also change the number `expected` of that phase in the workflow. Each phase uploads its logs as the artifact `windows-docs-logs-<phase>`.
+The `runtime` phase first builds the product with the quick build, `clean package -DskipTests`. No phase uses files of a different phase. When you add a check to a phase, also change the number `expected` of that phase in the workflow. Each phase uploads its logs with `actions/upload-artifact@v7` as the artifact `windows-docs-logs-<phase>`.
 
 The `windows-docs` job runs after the four phases. It passes only when all phases passed. The branch protection rule requires this job and not the phases. The job has `if: always()`. Without it, a failed phase skips the job, and GitHub counts a skipped required check as passed.
 
@@ -338,7 +338,7 @@ These faults have a fix only in a newer major line, or the fixed version did not
 #### Dependabot
 
 [.github/dependabot.yml](../.github/dependabot.yml) makes GitHub open a pull request each week for new versions of the GitHub Actions and of the Maven poms (root, `fatjar`, `tools/pde2tycho`).
-It opens no pull request for a new major version. Do a major update by hand, after a plan. On 2026-12-17, after this rule, Dependabot closed its major-version pull requests for `actions/checkout` and `actions/upload-artifact` (#56, #57).
+It opens no pull request for a new major version. Do a major update by hand, after a plan. On 2026-12-17, after this rule, Dependabot closed its major-version pull requests for `actions/checkout` and `actions/upload-artifact` (#56, #57). These two updates came by hand on 2026-12-30, to `actions/checkout@v7` and `actions/upload-artifact@v7`. GitHub showed a warning for the old versions, because they use Node 20. All actions of the workflow now use Node 24.
 It also ignores the two versions in `.mvn/wrapper/maven-wrapper.properties`: Maven and the wrapper itself. For these updates, Dependabot starts Maven in a temporary folder without the bundles. Tycho then fails with `Manifest file not found`, and GitHub shows the run as failed. This occurred on 2026-12-24 (Maven 3.10.3) and on 2026-12-30 (wrapper 3.4.0). Update the wrapper by hand, and read [Maven 3.10 cannot build this repository](troubleshooting.md#maven-310-cannot-build-this-repository) first.
 Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Equinox is one of these bundles, also for the fat JAR, because `fatjar/pom.xml` has no version of it. Check them by hand, for example with the OSV database.
 
