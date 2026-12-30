@@ -186,8 +186,8 @@ For server runs, set `-Djava.awt.headless=true`. PDFBox and ImageIO use AWT.
    DocumentIngestionService - Auto-ingesting documents from /path/to/your/documents
    DocumentIngestionService - Auto-ingest complete: Ingested N file(s), 0 failed, M chunk(s) added.
    ```
-   If the path does not exist, if a file failed and no file was stored, or if the ingest stopped before the last
-   file, the log shows a warning. The warning starts with `Auto-ingest did not complete:` and gives the full
+   If the path does not exist or is not readable, if a file failed and no file was stored, or if the ingest stopped
+   before the last file, the log shows a warning. The warning starts with `Auto-ingest did not complete:` and gives the full
    result with the names of the files.
 5. In the chatbot, ask a question about your documents. The model calls
    `document_search`. The answer includes citations such as `report.pdf (chunk 3)`.
@@ -234,10 +234,21 @@ An `ingest_documents` call fails (`isError: true`) in these cases:
 
 - The `path` argument is missing.
 - The path does not exist.
-- A file failed, and no file was stored. Files with no text do not change this rule.
+- The product cannot read the path. The text is then `Cannot read <path>: AccessDeniedException`.
+- A file or folder failed, and no file was stored. Files with no text do not change this rule.
 
 If the ingest stored some files, the call is not a failure. The text names each failed file and
-the cause. If the path contains no supported document, the call is also not a failure.
+the cause. A file or folder that the product cannot read counts as failed, and the ingest continues with the
+other files:
+
+```
+Ingested 1 file(s), 1 failed, 1 chunk(s) added.
+! locked -> AccessDeniedException
+  + good.txt -> 1 chunk(s)
+Knowledge base now holds 1 chunk(s).
+```
+
+If the path contains no supported document, the call is also not a failure.
 
 A `document_search` call fails in these cases:
 
