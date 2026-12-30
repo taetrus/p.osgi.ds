@@ -270,9 +270,9 @@
                 }
                 return;
             }
-            var key = KEYS[data];
-            if (key) {
-                key();
+            // Not KEYS[data] alone: it also finds "toString" and the other members of each object.
+            if (Object.prototype.hasOwnProperty.call(KEYS, data)) {
+                KEYS[data]();
                 return;
             }
             if (data.charAt(0) === '\x1b' && data.indexOf('\x1b[200~') !== 0) {
