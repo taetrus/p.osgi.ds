@@ -230,7 +230,7 @@ Never set the option `advisory` of the generator. It sends the names of all bund
 2. Make a full import kit and import it. A monthly update does not contain the scanner and the generator.
 3. If the generator changed, unpack it into an empty folder.
 
-After a change of the generator, `-Check` finds an old kit. It reports that the ZIP file of the new build is missing.
+After this change, `-Check` finds an old kit. It reports that the scanner does not have the new version, or that the ZIP file of the new generator is missing.
 
 ---
 

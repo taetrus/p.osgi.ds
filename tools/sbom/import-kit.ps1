@@ -53,7 +53,11 @@ function Save-File([string]$Url, [string]$Name) {
     # A proxy can give a login page in place of the file.
     try {
         if ($Name -like '*.zip') { [IO.Compression.ZipFile]::OpenRead("$work/$Name").Dispose() }
-        if ($Name -like '*.json') { [IO.File]::ReadAllText("$work/$Name") | ConvertFrom-Json | Out-Null }
+        if ($Name -like '*.json') {
+            # licenses.json has the list "licenses", and exceptions.json the list "exceptions".
+            $list = [IO.Path]::GetFileNameWithoutExtension($Name)
+            if (-not ([IO.File]::ReadAllText("$work/$Name") | ConvertFrom-Json).$list) { throw "it has no list $list" }
+        }
     } catch { throw "$Url did not give a correct file: $($_.Exception.Message)" }
 }
 
@@ -62,10 +66,11 @@ function Save-Checksums([string]$List, [string[]]$Names) {
     [IO.File]::WriteAllText("$work/$List", -join $lines)
 }
 
+function Test-Scanner([string]$Kit) { (Get-FileHash -LiteralPath "$Kit/osv-scanner.exe").Hash -eq $scannerSha256 }
+
 function Save-Tools {
     foreach ($name in $tools.Keys) { Save-File $tools[$name] $name }
-    $sha256 = (Get-FileHash -LiteralPath "$work/osv-scanner.exe").Hash
-    if ($sha256 -ne $scannerSha256) { throw "the scanner has the SHA-256 $sha256, and its publisher gives $scannerSha256" }
+    if (-not (Test-Scanner $work)) { throw "the scanner does not have the SHA-256 that its publisher gives: $scannerSha256" }
     Save-Checksums $toolsList $tools.Keys
 }
 
@@ -98,10 +103,13 @@ try {
 
     if ($Check) {
         if (-not (Test-Path -LiteralPath $Folder -PathType Container)) { throw "no folder $Folder" }
-        $problems = @(
-            if (-not $Update) { Find-Problems $toolsList $tools.Keys }
-            Find-Problems $faultDataList (@($faultData.Keys) + $dateFile)
-        )
+        $problems = @()
+        if (-not $Update) {
+            $problems += @(Find-Problems $toolsList $tools.Keys)
+            # The list of an old kit is correct for its old scanner.
+            if (-not $problems -and -not (Test-Scanner $Folder)) { $problems += "osv-scanner.exe is not version $scannerVersion" }
+        }
+        $problems += @(Find-Problems $faultDataList (@($faultData.Keys) + $dateFile))
         if ($problems) { throw "do not use ${Folder}:`n  - $($problems -join "`n  - ")" }
         Write-Host "$Folder is complete. Its fault data is of $([IO.File]::ReadAllText("$Folder/$dateFile").Trim())."
         exit 0

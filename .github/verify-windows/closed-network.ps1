@@ -29,6 +29,9 @@ $maven = (Select-String '^distributionUrl=https://repo.maven.apache.org/maven2(/
 curl.exe -fsSL --retry 3 --create-dirs -o "$mirror$maven" "https://repo.maven.apache.org/maven2$maven"
 Assert-ExitCode 'the download of Maven'
 
+function Get-KitFiles { @(Get-ChildItem $kit -Recurse | ForEach-Object FullName) }
+$kitFiles = Get-KitFiles
+
 # The settings of the document, with the addresses of this test.
 $url = "http://127.0.0.1:$Port/maven2"
 $settings = [regex]::Match((Get-Content -Raw "$repo/docs/sbom-closed-network.md"), '(?s)<settings>.*?</settings>').Value
@@ -84,12 +87,15 @@ try {
     # The programs that run now keep their network, because the runner must stay connected to GitHub.
     $tested = 'java', 'jwebserver', 'curl', 'pwsh', 'powershell', 'cmd'
     Get-Process | Where-Object { $_.Path -and $_.Name -notin $tested } | Select-Object -ExpandProperty Path -Unique | ForEach-Object {
-        New-NetFirewallRule -DisplayName $rule -Direction Outbound -Action Allow -Program $_ | Out-Null
+        # The firewall does not accept the path of each process of Windows.
+        try { New-NetFirewallRule -DisplayName $rule -Direction Outbound -Action Allow -Program $_ | Out-Null } catch { Write-Host "No rule for ${_}: $($_.Exception.Message)" }
     }
     Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Block
     $after = @(Get-Reachable)
     Write-Host "With the block, no connection is possible: $($after.Count)"
     if ($after) { throw "the network is not blocked: $($after -join ', ')" }
+    curl.exe -fsS -o "$test/probe.txt" "$url$maven"
+    Assert-ExitCode 'the request to the local mirror'
 
     # Maven, its repository and the generator cache are in this new folder.
     $env:MAVEN_USER_HOME = "$test/m2"
@@ -112,6 +118,8 @@ try {
 $requests = @(Get-Content "$test/mirror.log" | Where-Object { $_ -match '"(GET|HEAD) ' })
 Write-Host "Requests to the mirror: $($requests.Count)"
 $requests | Where-Object { $_ -match '" 404 ' } | ForEach-Object { Write-Host "  $_" }
+if ($requests.Count -eq 0) { throw 'the log of the mirror has no request, so it proves nothing' }
+if ($requests -match 'com[./]kk[./]') { throw 'a request contains the name of one of our bundles' }
 
 $expected = Read-Libraries "$repo/distribution/target/sbom/$product.cdx.json"
 $actual = Read-Libraries "distribution/target/sbom/$product.cdx.json"
@@ -119,5 +127,7 @@ $differences = @(Compare-Object $expected $actual)
 Write-Host "Libraries in the SBOM with a network: $($expected.Count), without a network: $($actual.Count), differences: $($differences.Count)"
 if ($differences) { $differences | Out-Host; throw 'the two SBOMs are different' }
 
+# The scan did not change the kit, and added no file to it.
 powershell -ExecutionPolicy Bypass -File "$repo\tools\sbom\import-kit.ps1" $kit -Check
 Assert-ExitCode 'the check of the import kit after its use'
+if (Compare-Object $kitFiles (Get-KitFiles)) { throw 'the import kit has other files after its use' }

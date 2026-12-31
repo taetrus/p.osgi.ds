@@ -17,7 +17,7 @@ $serverDate = @{ Maven = '2026-12-30T23:59:00Z'; npm = '2026-12-31T00:01:00Z' }
 # PowerShell finds a function before a program, so import-kit.ps1 starts this substitute. The variables have no prefix,
 # because $script: is the scope of import-kit.ps1 here. It knows the address of each
 # file of the kit. $broken is a part of the address that gives an error and an incomplete file. $page is a
-# part of the address that gives a page in place of the file.
+# part of the address that gives a page in place of the file. $emptyList is the content of the two SPDX files.
 function curl.exe {
     $url = $args[-1]
     $file = $args[[array]::IndexOf($args, '-o') + 1]
@@ -35,7 +35,7 @@ function curl.exe {
     } elseif ($url -like '*/CBI-p2-SBOM-Products-Updates-*.zip') {
         Copy-Item -LiteralPath "$tmp/Maven.zip" $file
     } elseif ($url -match '^https://spdx\.org/licenses/(licenses|exceptions)\.json$') {
-        Set-Content -LiteralPath $file '{}'
+        Set-Content -LiteralPath $file $(if ($emptyList) { $emptyList } else { "{ `"$($Matches[1])`": [ 1 ] }" })
     } elseif ($url -match '^https://osv-vulnerabilities\.storage\.googleapis\.com/(Maven|npm)/all\.zip$') {
         Copy-Item -LiteralPath "$tmp\$($Matches[1]).zip" $file
         (Get-Item -LiteralPath $file).LastWriteTimeUtc = [DateTimeOffset]::Parse($serverDate[$Matches[1]]).UtcDateTime
@@ -128,7 +128,14 @@ Check 'check_needs_a_folder' ($code -eq 1 -and ($out -join ' ').Contains('no-suc
 
 # The full kit. The real scanner has the checksum of its publisher, and the substitute gives a different file.
 Start-ImportKit @{ Folder = 'failed' }
-Check 'scanner_with_a_wrong_checksum_leaves_no_kit' (Test-NoKit 'and its publisher gives')
+Check 'scanner_with_a_wrong_checksum_leaves_no_kit' (Test-NoKit 'does not have the SHA-256 that its publisher gives')
+
+# An SPDX file without its list is not correct, also if it is correct JSON. curl.exe reports success for an empty file.
+foreach ($emptyList in ' ', '{ "error": "blocked" }') {
+    Start-ImportKit @{ Folder = 'failed' }
+    Check "spdx_file_without_a_list_leaves_no_kit ($emptyList)" (Test-NoKit 'https://spdx.org/licenses/licenses.json did not give a correct file')
+}
+$emptyList = ''
 
 # The generator has the same build as the profile sbom, so the pom gives the address of its ZIP file.
 $pom = '<project><properties><sbom.generator.repository>https://download.example.org/nightly/N1/</sbom.generator.repository></properties></project>'
@@ -165,8 +172,11 @@ Copy-Item new-update/fault-data-date.txt kit
 Start-ImportKit @{ Folder = 'kit'; Check = $true; Pom = 'pom.xml' }
 Check 'check_finds_a_partial_update' ($code -eq 1 -and $out -ccontains '  - fault-data-date.txt changed or is not complete')
 Copy-Item new-update/* kit -Recurse -Force
+Start-ImportKit @{ Folder = 'kit'; Update = $true; Check = $true }
+Check 'check_accepts_the_new_fault_data_in_the_kit' ($code -eq 0 -and ($out -join ' ').Contains('2027-01-30'))
+# This kit has no real scanner. It is the same as an old scanner after a change of the version in import-kit.ps1.
 Start-ImportKit @{ Folder = 'kit'; Check = $true; Pom = 'pom.xml' }
-Check 'check_accepts_a_kit_with_a_new_update' ($code -eq 0 -and ($out -join ' ').Contains('2027-01-30'))
+Check 'check_finds_only_the_wrong_scanner' ($code -eq 1 -and (@($out -like '  - *') -join '|') -ceq '  - osv-scanner.exe is not version 2.8.1')
 
 # After a change of the generator in the pom, the kit does not agree with the profile.
 Set-Content -LiteralPath "$tmp/pom.xml" $pom.Replace('N1', 'N2')
