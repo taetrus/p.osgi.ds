@@ -12,7 +12,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Each job can only read the repository. Only the job dependency-submission gets more.
+# A job can only read the repository. The job dependency-submission is the only exception.
 permissions:
   contents: read
 
@@ -212,6 +212,7 @@ jobs:
 
       # The job dependency-submission sends this file to GitHub after a push to main. This job makes it, so that each
       # pull request examines the conversion, and so that the job with the write permission runs no code of the repository.
+      # The same command as in docs/sbom.md. Change both together.
       - name: Convert the SBOMs for the dependency graph of GitHub
         shell: bash
         run: jq -n -f .github/dependency-snapshot.jq distribution/target/sbom/*.cdx.json > distribution/target/dependency-snapshot.json
@@ -330,8 +331,8 @@ jobs:
           if-no-files-found: error
 
   dependency-submission:
-    # Sends the libraries of the five products to the dependency graph of GitHub (docs/sbom.md). Dependabot then opens an
-    # alert for each known fault, without a build. Only this job can write to the repository. Thus it has no checkout and
+    # Sends the libraries of the five products to the dependency graph of GitHub (docs/sbom.md). Dependabot can then open
+    # an alert for a known fault, without a build. Only this job can write to the repository. Thus it has no checkout and
     # runs no code of the repository. It is NOT a required check of main.
     needs: sbom
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

@@ -230,7 +230,7 @@ jq -n -f .github/dependency-snapshot.jq distribution/target/sbom/*.cdx.json
 
 | In the finished SBOM | In the snapshot |
 |----------------------|-----------------|
-| Public library | Its Maven or npm address. Each product is a manifest of its own, so a library that is in more than one product is in more than one manifest. |
+| Public library | Its [library identity](#the-library-identity-file), as a package address. Each product is a manifest of its own, so a library that is in more than one product is in more than one manifest. |
 | Hidden library in a public library | It is `indirect`, and the public library names it. |
 | Hidden library in our own bundle, for example commonmark | It is `direct`, because our own bundle is not in the snapshot. |
 | Our own bundle | Not sent |
@@ -238,11 +238,11 @@ jq -n -f .github/dependency-snapshot.jq distribution/target/sbom/*.cdx.json
 
 - **A new snapshot replaces the previous one.** Thus a library that is no longer in a product goes away. The API description tells that GitHub uses only the latest snapshot with the same `correlator` and the same `detector.name`. Do not change these two texts, because GitHub then also keeps the old snapshot.
 - **Only the result `SUCCESS` passes.** The API description names two other results, `ACCEPTED` and `INVALID`. GitHub then did not change the dependency graph, although the HTTP status can be 201. The job then fails, and its log shows the answer.
-- **The job is not a required check.** If the job `sbom` fails, the job `dependency-submission` does not run. GitHub then keeps the libraries of the last successful run.
+- **The job is not a required check.** If the job `sbom` fails, the job `dependency-submission` does not run. GitHub then possibly keeps the libraries of the last successful run (not tested).
 - **The automatic security updates of Dependabot must stay off.** Dependabot cannot change the target platform. This command must show `"enabled":false`: `gh api repos/taetrus/p.osgi.ds/automated-security-fixes`. It showed this on 2027-01-01.
 - **An alert does not know the [accepted faults file](#accept-a-known-fault).** Thus GitHub can also open an alert for an accepted fault.
 
-On 2027-01-01, we converted the five SBOMs on macOS. The snapshot had 78 libraries for the main product and 34 for each of the four other products. It agreed with the schema in the OpenAPI description of GitHub. CI does not do this check. **Not tested:** the submission to GitHub, the replacement of a snapshot and the alerts. A test is possible only after the merge to `main`.
+On 2027-01-01, we converted the five SBOMs on macOS, and the job `sbom` converted them on Windows. Each snapshot had the same 78 libraries for the main product and the same 34 for each of the four other products. The two snapshots agreed with the schema in the OpenAPI description of GitHub. CI does not do this check. **Not tested:** the submission to GitHub, the replacement of a snapshot and the alerts. A test is possible only after the merge to `main`.
 
 ---
 
@@ -586,7 +586,7 @@ CI runs these tests on macOS (job `build`) and on Windows (job `sbom`). The job 
 7. It does the commands of [the small test product](#the-small-test-product).
 8. It uploads the five SBOMs as the artifact `sbom`. In step 2, it uploads the snapshot as the artifact `dependency-snapshot`. In step 4, it uploads the report as the artifact `known-faults`.
 
-On 2026-12-31, the job did all these steps, and they passed.
+On 2026-12-31, the job did step 1 and the steps 3 to 8, and they passed. On 2027-01-01, it also did step 2 and uploaded the snapshot.
 
 This job is not a required check of `main`. It reads from the Eclipse server and from the server with the fault data, and a fault of these servers must not block a merge.
 

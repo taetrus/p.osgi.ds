@@ -3,6 +3,7 @@
 # GitHub Actions sets the variables GITHUB_*.
 
 # GitHub knows only public libraries. Our own bundles have a p2 address. A library with no public identity has the reason.
+# The command finish of tools/sbom writes both (SbomEntry.java).
 # If a library has no address and no reason, jq stops with an error, so that no library goes away silently.
 def is_public:
   all(.properties[]?; .name != "sbom:no-public-identity") and (.purl | startswith("pkg:p2/") | not);
