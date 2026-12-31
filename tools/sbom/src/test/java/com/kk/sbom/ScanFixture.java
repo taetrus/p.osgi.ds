@@ -27,12 +27,14 @@ abstract class ScanFixture extends FinishFixture {
 	Path kit;
 	Path answers;
 	Path report;
+	Path accepted;
 
 	@BeforeEach
 	void kit() throws Exception {
 		assertEquals(0, finish(), err::toString);
 		out.reset();
 		report = tmp.resolve("report/known-faults.xml");
+		accepted = tmp.resolve("accepted-faults.toml");
 		answers = Files.createDirectories(tmp.resolve("answers"));
 		kit = Files.createDirectories(tmp.resolve("import kit"));
 		date(LocalDate.now().toString());
@@ -59,12 +61,29 @@ abstract class ScanFixture extends FinishFixture {
 		Files.writeString(kit.resolve("fault-data-date.txt"), text + "\r\n");
 	}
 
-	/** Prepares the answer of the scanner for the SBOM of a product. */
+	/** Prepares the answer of the scanner for the SBOM of a product, with an empty configuration. */
 	void answer(String product, int exitCode, String result, String log) throws IOException {
-		String sbom = product + ".cdx.json";
-		Files.writeString(answers.resolve(sbom + ".exit"), String.valueOf(exitCode));
-		Files.writeString(answers.resolve(sbom + ".result"), result);
-		Files.writeString(answers.resolve(sbom + ".log"), log);
+		writeAnswer(product + ".cdx.json", exitCode, result, log);
+	}
+
+	/** Prepares the answer of the scanner if it gets the accepted faults file. */
+	void answerWithAcceptedFaults(String product, int exitCode, String result) throws IOException {
+		writeAnswer(product + ".cdx.json.accepted", exitCode, result, "");
+	}
+
+	private void writeAnswer(String name, int exitCode, String result, String log) throws IOException {
+		Files.writeString(answers.resolve(name + ".exit"), String.valueOf(exitCode));
+		Files.writeString(answers.resolve(name + ".result"), result);
+		Files.writeString(answers.resolve(name + ".log"), log);
+	}
+
+	/** Writes the accepted faults file, and its location into the project configuration. */
+	void acceptedFaults(String toml) throws IOException {
+		Files.writeString(accepted, toml);
+		String json = Files.readString(config);
+		if (!json.contains("acceptedFaults")) {
+			Files.writeString(config, json.replace("{\"ownBundlePrefix\"", "{\"acceptedFaults\": \"accepted-faults.toml\", \"ownBundlePrefix\""));
+		}
 	}
 
 	/** Scans the SBOM of the product. */

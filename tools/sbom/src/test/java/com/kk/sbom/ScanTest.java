@@ -20,7 +20,7 @@ class ScanTest extends ScanFixture {
 
 		assertEquals(0, scan(), err::toString);
 
-		assertTrue(text().contains(PRODUCT + " 1.0.0.202612310308: known faults: 0, examined libraries: 6, not checked: 0"), out::toString);
+		assertTrue(text().contains(PRODUCT + " 1.0.0.202612310308: known faults: 0, accepted faults: 0, examined libraries: 6, not checked: 0"), out::toString);
 	}
 
 	@Test
@@ -29,7 +29,7 @@ class ScanTest extends ScanFixture {
 
 		assertEquals(4, scan(), err::toString);
 
-		assertTrue(text().contains(PRODUCT + " 1.0.0.202612310308: known faults: 3, examined libraries: 6, not checked: 0"), out::toString);
+		assertTrue(text().contains(PRODUCT + " 1.0.0.202612310308: known faults: 3, accepted faults: 0, examined libraries: 6, not checked: 0"), out::toString);
 		assertTrue(text().contains("  known fault: ch.qos.logback:logback-core 1.2.13: GHSA-25qh-j22f-pwp8 (CVE-2025-11226): "
 				+ "QOS.CH logback-core is vulnerable to Arbitrary Code Execution through file processing"), out::toString);
 		assertTrue(out.toString().contains("  known fault: ch.qos.logback:logback-core 1.2.13: GHSA-6v67-2wr5-gvf4 (CVE-2024-12801)"), out::toString);

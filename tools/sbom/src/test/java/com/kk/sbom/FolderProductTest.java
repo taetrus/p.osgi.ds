@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -17,8 +18,8 @@ import com.kk.sbom.json.Json;
 /**
  * The full path with the real generator and a real product: all bundles of {@code folder-product} come from a
  * folder. Build that product first ({@code folder-product/pom.xml}), then give its folder to this test:
- * {@code -Dfolder.product=folder-product}. Without this property, the test does not run. The test of the scan also
- * needs the real scanner and the fault data: {@code -Dimport.kit=<folder>}.
+ * {@code -Dfolder.product=folder-product}. Without this property, the test does not run. The tests of the scan also
+ * need the real scanner and the fault data: {@code -Dimport.kit=<folder>}.
  */
 @EnabledIfSystemProperty(named = "folder.product", matches = ".+")
 class FolderProductTest extends FinishFixture {
@@ -67,6 +68,36 @@ class FolderProductTest extends FinishFixture {
 		// One of the two bundles is a repacked jar. Do not compare the number of faults, because the fault data changes.
 		assertTrue(out.toString().contains("  known fault: commons-fileupload:commons-fileupload 1.5: "), out::toString);
 		assertTrue(out.toString().contains("  known fault: commons-io:commons-io 2.11.0: "), out::toString);
+	}
+
+	/** The scanner applies the accepted faults file and decides when an entry ends. The tool does not compare the date. */
+	@Test
+	@EnabledIfSystemProperty(named = "import.kit", matches = ".+")
+	void theScannerAcceptsAFaultOnlyUntilItsReviewDate() throws IOException {
+		assertEquals(0, finishFolderProduct(project.resolve("sbom/project.json")), err::toString);
+		out.reset();
+		Files.writeString(config, Files.readString(project.resolve("sbom/project.json")).replaceFirst("\\{",
+				"{ \"acceptedFaults\": \"accepted-faults.toml\","));
+		Files.writeString(tmp.resolve("accepted-faults.toml"), acceptedFault("CVE-2025-48976", LocalDate.now().plusDays(2))
+				+ acceptedFault("CVE-2024-47554", LocalDate.now().minusDays(1)));
+
+		assertEquals(4, run("scan", tmp.resolve("sbom").toString(), "--kit", System.getProperty("import.kit"), "--config",
+				config.toString(), "-o", tmp.resolve("known-faults.xml").toString()), err::toString);
+
+		assertTrue(out.toString().contains(", accepted faults: 1, "), out::toString);
+		assertEquals(List.of("CVE-2025-48976"), cves("  accepted fault: "), out::toString);
+		assertTrue(cves("  known fault: ").contains("CVE-2024-47554"), out::toString);
+		assertFalse(cves("  known fault: ").contains("CVE-2025-48976"), out::toString);
+	}
+
+	/** The CVE numbers in the lines of the report with this start. */
+	private List<String> cves(String start) {
+		return out.toString().lines().filter(line -> line.startsWith(start))
+				.map(line -> line.replaceFirst(".*?\\((CVE-[-0-9]+)\\).*", "$1")).toList();
+	}
+
+	private static String acceptedFault(String id, LocalDate reviewDate) {
+		return "[[IgnoredVulns]]\nid = \"" + id + "\"\neffectiveUntil = " + reviewDate + "\nreason = \"A test\"\n";
 	}
 
 	private int finishFolderProduct(Path projectConfig) {

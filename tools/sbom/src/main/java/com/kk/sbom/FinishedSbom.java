@@ -23,9 +23,11 @@ final class FinishedSbom {
 
 	private final Path file;
 	private final String ownBundlePrefix;
+	private Map<String, Object> json;
 	private Object product;
 	private int examined;
 	private final Set<String> ecosystems = new TreeSet<>();
+	private final DatedVersions datedVersions = new DatedVersions();
 	private final List<NotChecked> notChecked = new ArrayList<>();
 	private final List<String> unidentified = new ArrayList<>();
 
@@ -55,8 +57,8 @@ final class FinishedSbom {
 
 	private static FinishedSbom read(Path file, String ownBundlePrefix) throws IOException {
 		FinishedSbom sbom = new FinishedSbom(file, ownBundlePrefix);
-		Map<String, Object> json = JsonFile.read(file, "SBOM");
-		List<Object> bundles = Json.asList(json.get("components"));
+		sbom.json = JsonFile.read(file, "SBOM");
+		List<Object> bundles = Json.asList(sbom.json.get("components"));
 		if (bundles == null || bundles.isEmpty()) {
 			throw new IOException(file + " contains no library");
 		}
@@ -68,7 +70,7 @@ final class FinishedSbom {
 			}
 			sbom.add(bundle, bundleName.startsWith(ownBundlePrefix));
 		}
-		sbom.product = Json.get(json.get("metadata"), "component");
+		sbom.product = Json.get(sbom.json.get("metadata"), "component");
 		if (sbom.product() == null) {
 			throw new IOException(file + " does not name its product");
 		}
@@ -82,7 +84,9 @@ final class FinishedSbom {
 			notChecked.add(new NotChecked(SbomEntry.nameAndVersion(library), reason));
 		} else if (SbomEntry.identity(library) != null) {
 			examined++;
-			ecosystems.add(PackageAddress.ecosystem(Json.getString(library, "purl")));
+			String purl = Json.getString(library, "purl");
+			ecosystems.add(PackageAddress.ecosystem(purl));
+			datedVersions.add(purl);
 		} else if (!own) {
 			unidentified.add(SbomEntry.describe(library));
 		}
@@ -94,6 +98,16 @@ final class FinishedSbom {
 
 	Path file() {
 		return file;
+	}
+
+	/** The content of the file. */
+	Map<String, Object> json() {
+		return json;
+	}
+
+	/** The libraries whose version ends with a date. */
+	DatedVersions datedVersions() {
+		return datedVersions;
 	}
 
 	String product() {

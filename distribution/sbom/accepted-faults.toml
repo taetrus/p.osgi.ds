@@ -1,0 +1,148 @@
+# Accepted faults: the known faults that this project keeps, each with a reason and a review date.
+# osv-scanner and tools/sbom read this file. The procedure is in docs/sbom.md, "Accept a known fault".
+#
+# An entry applies to all five products. The acceptance ends on the date in effectiveUntil.
+# Then examine the fault again, and correct the reason. Do not change only the date.
+# A reason states only facts that a person examined in the code or in the product.
+
+# ---- Logback Core 1.2.13, in all five products -----------------------------------------------------------------
+# No version 1.2.x has a fix. Logback 1.3 and later need slf4j 2.x, and this project does not use slf4j 2.x.
+
+# CVE-2024-12798
+[[IgnoredVulns]]
+id = "GHSA-pr98-23f8-jwxv"
+effectiveUntil = 2027-06-30
+reason = "The fault needs the library Janino, and no product contains it. It also needs write access to the Logback file or to the start options. A person with this access can already change the product."
+
+# CVE-2024-12801
+[[IgnoredVulns]]
+id = "GHSA-6v67-2wr5-gvf4"
+effectiveUntil = 2027-06-30
+reason = "The fault needs a DOCTYPE in the Logback file. The file in the products has none. A person who can change this file can already change the product."
+
+# CVE-2025-11226
+[[IgnoredVulns]]
+id = "GHSA-25qh-j22f-pwp8"
+effectiveUntil = 2027-06-30
+reason = "The fault needs the libraries Janino and Spring, and no product contains them. It also needs write access to the Logback file or to the start options. A person with this access can already change the product."
+
+# CVE-2026-1225
+[[IgnoredVulns]]
+id = "GHSA-qqpg-mvqg-649v"
+effectiveUntil = 2027-06-30
+reason = "The fault needs a changed Logback file. A person who can change this file can already change the product. The file in the products names only the console appender."
+
+# CVE-2026-9828
+[[IgnoredVulns]]
+id = "GHSA-p47f-322f-whfh"
+effectiveUntil = 2027-06-30
+reason = "The fault is in the log server of Logback (SimpleSocketServer). The Logback file in the products starts no server, and no other bundle in the products uses a class of Logback."
+
+# CVE-2026-10532
+[[IgnoredVulns]]
+id = "GHSA-jhq6-gfmj-v8fx"
+effectiveUntil = 2027-06-30
+reason = "The fault is in the log server of Logback (SimpleSocketServer). The Logback file in the products starts no server, and no other bundle in the products uses a class of Logback."
+
+# ---- Jetty 9.4.58.v20250814, in the Felix HTTP bundle of the main product --------------------------------------
+# On 2026-12-31, Maven Central had no later version of Jetty 9.4 and no later version of Felix HTTP 4.x.
+
+# CVE-2026-2332, jetty-http
+[[IgnoredVulns]]
+id = "GHSA-355h-qmc2-wpwf"
+effectiveUntil = 2027-06-30
+reason = "The product has this fault: on 2026-12-31, the example in the description of the fault gave two responses to one request. This is a risk if a proxy in front of the server examines the requests. The project has no proxy, so a client can also send the second request directly. SECURITY.md tells what to do before you use a proxy."
+
+# CVE-2024-6763, jetty-http
+[[IgnoredVulns]]
+id = "GHSA-qh8g-58pp-2wxh"
+effectiveUntil = 2027-06-30
+reason = "The fault applies to a program that examines addresses with the class HttpURI. The description of the fault says that Jetty itself is not affected. No other bundle in the product uses this class."
+
+# CVE-2025-11143, jetty-http. The fault data gives the last affected version without the date. The command scan finds it.
+[[IgnoredVulns]]
+id = "GHSA-wjpw-4j6x-6rwh"
+effectiveUntil = 2027-06-30
+reason = "Jetty reads some invalid addresses differently from other programs. This is a risk if a different program, for example a proxy, examines the address first. The project has no proxy, and no bundle outside Jetty uses its address parser."
+
+# CVE-2026-10050, jetty-security
+[[IgnoredVulns]]
+id = "GHSA-2fvj-hgj9-j2gr"
+effectiveUntil = 2027-06-30
+reason = "The fault is in the Digest authentication. The product does not use it: the WebConsole has its own check with Basic authentication, and the other servlets have no authentication. In a test run, Java did not load the Digest classes."
+
+# CVE-2026-6790, jetty-server
+[[IgnoredVulns]]
+id = "GHSA-7p3p-8qv8-m2vh"
+effectiveUntil = 2027-06-30
+reason = "The fault needs HTTP/2 or HTTP/3. HTTP/2 is off by default in the Felix HTTP bundle, the bundle has no HTTP/3, and no configuration file of the product changes this. In a test, the server refused an HTTP/2 connection."
+
+# ---- Libraries of Apache Commons in the Felix HTTP bundle of the main product ----------------------------------
+
+# CVE-2025-48976, commons-fileupload 1.5
+[[IgnoredVulns]]
+id = "GHSA-vv7r-c36w-3prj"
+effectiveUntil = 2027-06-30
+reason = "Only the WebConsole uses the faulty code. In a test, a request without a login did not start this code, and a request to /mcp, /llm/chat or /api/greet did not start it. A user who can log in to the WebConsole can already stop the product. Felix HTTP 4.2.32 is the last version 4.x."
+
+# CVE-2024-47554, commons-io 2.11.0
+[[IgnoredVulns]]
+id = "GHSA-78wr-2p64-hpwj"
+effectiveUntil = 2027-06-30
+reason = "The fault is in the class XmlStreamReader. In the Felix HTTP bundle, only the class XmlStreamWriter refers to it, for one constant, and no other class refers to XmlStreamWriter. The bundle does not export these packages. The other bundles use the bundle Commons IO 2.16.1, which has the fix."
+
+# ---- Felix WebConsole 4.3.16, in the main product --------------------------------------------------------------
+
+# CVE-2025-25247
+[[IgnoredVulns]]
+id = "GHSA-4c37-7m5h-c8m9"
+effectiveUntil = 2027-06-30
+reason = "The services page writes the request parameter filter into a script and does not escape a backslash. An attack needs a user who is logged in and opens a prepared link. In a browser test with three values, a backslash stopped the script of the page, and no value started a different script. Version 4.9.10 has the fix, but each page gave HTTP 500 here. Version 5.x needs jakarta.servlet."
+
+# ---- jQuery 3.3.1 in the WebConsole ----------------------------------------------------------------------------
+# We examined the scripts of all pages in the product on 2026-12-31: the WebConsole, its plugins and our Terminal page.
+
+# CVE-2019-11358
+[[IgnoredVulns]]
+id = "GHSA-6c3j-c64m-qhgq"
+effectiveUntil = 2027-06-30
+reason = "The fault needs a deep copy of data from an attacker with jQuery.extend. No page script makes a deep copy. The deep copies in jQuery and jQuery UI get only options that a page script or the library itself writes. They do not get an object that a server or a user sends."
+
+# CVE-2020-11022
+[[IgnoredVulns]]
+id = "GHSA-gxr4-xjj5-5px2"
+effectiveUntil = 2027-06-30
+reason = "The fault makes HTML from an attacker dangerous although a program cleaned it. No page script cleans HTML and then relies on the result. The page scripts give jQuery text of the installed bundles, their services and the configuration. A person who can change this text can already run code in the product. They also give jQuery the path of the page and the answer of the server to a failed request. Not tested: if an attacker can put HTML into these two. The log page and our Terminal page do not give log text to jQuery as HTML."
+
+# CVE-2020-11023
+[[IgnoredVulns]]
+id = "GHSA-jpcq-cgw6-v4j6"
+effectiveUntil = 2027-06-30
+reason = "The fault makes HTML with option elements from an attacker dangerous although a program cleaned it. No page script cleans HTML and then relies on the result. The input of jQuery is the same as for CVE-2020-11022, with the same statement that is not tested."
+
+# ---- jQuery UI 1.12.1 in the WebConsole ------------------------------------------------------------------------
+# We examined the same scripts as for jQuery.
+
+# CVE-2021-41182
+[[IgnoredVulns]]
+id = "GHSA-9gj3-hwp5-pmwc"
+effectiveUntil = 2027-06-30
+reason = "The fault is in the option altField of the date picker. No page script makes a date picker."
+
+# CVE-2021-41183
+[[IgnoredVulns]]
+id = "GHSA-j7qv-pgf6-hvh4"
+effectiveUntil = 2027-06-30
+reason = "The fault is in the text options of the date picker. No page script makes a date picker. The WebConsole sets only its default language, from a file in the bundle."
+
+# CVE-2021-41184
+[[IgnoredVulns]]
+id = "GHSA-gpqq-952q-5327"
+effectiveUntil = 2027-06-30
+reason = "The fault is in the option of, which gives the target of a position. No page script sets this option. The menu in the page header sets only the options my and at, with fixed text."
+
+# CVE-2022-31160
+[[IgnoredVulns]]
+id = "GHSA-h6gj-6jjq-h8g9"
+effectiveUntil = 2027-06-30
+reason = "The fault is in the widget checkboxradio. No page script uses it, and no page script uses buttonset or controlgroup, which make this widget."

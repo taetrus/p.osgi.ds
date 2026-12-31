@@ -43,8 +43,12 @@ The folder with the scanner and the fault data. A scan needs no network, because
 _Avoid_: offline bundle, scanner folder
 
 **Accepted fault**:
-A known fault that the project keeps, with a written reason.
+A known fault that the project keeps, with a written reason and a review date. The acceptance ends on this date.
 _Avoid_: ignored fault, suppressed fault
+
+**Accepted faults file**:
+The reviewed file that contains all accepted faults. It applies to all products.
+_Avoid_: ignore list, allowlist
 
 ### Tools
 

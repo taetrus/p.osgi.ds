@@ -87,5 +87,7 @@ A bundle from a different project can contain more libraries. When you change th
 of a different project, the job `sbom` fails until you examine its entry again. Read
 [sbom.md, When `finish` asks for a new review](sbom.md#when-finish-asks-for-a-new-review).
 
-The job `sbom` also scans the products for known faults. A known fault gives only a warning. After an update of a library, compare
+The job `sbom` also scans the products for known faults. A known fault that is not an accepted fault gives only a warning. To
+accept a fault, write an entry with a reason and a review date. After an update of a library, delete the entries of the faults
+that are gone. Read [sbom.md, Accept a known fault](sbom.md#accept-a-known-fault). After an update of a library, also compare
 the report with the report of `main`. Read [sbom.md, Scan the SBOMs](sbom.md#scan-the-sboms).
