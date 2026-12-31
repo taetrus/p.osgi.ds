@@ -230,7 +230,7 @@ jq -n -f .github/dependency-snapshot.jq distribution/target/sbom/*.cdx.json
 
 | In the finished SBOM | In the snapshot |
 |----------------------|-----------------|
-| Public library | Its [library identity](#the-library-identity-file), as a package address. Each product is a manifest of its own, so a library that is in more than one product is in more than one manifest. |
+| Public library | Its [library identity](#the-library-identity-file), as a package address. Each product is a manifest of its own, so a library that is in more than one product is in more than one manifest. The location of the manifest is the product definition, for example `distribution/p2.product`. |
 | Hidden library in a public library | It is `indirect`, and the public library names it. |
 | Hidden library in our own bundle, for example commonmark | It is `direct`, because our own bundle is not in the snapshot. |
 | Our own bundle | Not sent |
@@ -242,7 +242,9 @@ jq -n -f .github/dependency-snapshot.jq distribution/target/sbom/*.cdx.json
 - **The automatic security updates of Dependabot must stay off.** Dependabot cannot change the target platform. This command must show `"enabled":false`: `gh api repos/taetrus/p.osgi.ds/automated-security-fixes`. It showed this on 2027-01-01.
 - **An alert does not know the [accepted faults file](#accept-a-known-fault).** Thus GitHub can also open an alert for an accepted fault.
 
-On 2027-01-01, we converted the five SBOMs on macOS, and the job `sbom` converted them on Windows. Each snapshot had the same 78 libraries for the main product and the same 34 for each of the four other products. The two snapshots agreed with the schema in the OpenAPI description of GitHub. CI does not do this check. **Not tested:** the submission to GitHub, the replacement of a snapshot and the alerts. A test is possible only after the merge to `main`.
+On 2027-01-01, we converted the five SBOMs on macOS, and the job `sbom` converted them on Windows. Each snapshot had the same 78 libraries for the main product and the same 34 for each of the four other products. The two snapshots agreed with the schema in the OpenAPI description of GitHub. CI does not do this check.
+
+On the same day, the job `dependency-submission` sent the first snapshot, and the result was `SUCCESS`. The dependency graph then had 257 packages, and before it had 43. It contained Jetty, jQuery and Logback. But Dependabot opened no alert in the 68 minutes after this, also after the job sent the same snapshot a second time. These snapshots did not contain the location of the manifests. **Not tested:** if Dependabot opens alerts for a snapshot with the locations.
 
 ---
 
@@ -578,7 +580,7 @@ The tests start the command line of the tool with small, recorded SBOMs. In the 
 CI runs these tests on macOS (job `build`) and on Windows (job `sbom`). The job `sbom` also does these steps:
 
 1. It does the Windows commands of [Make the SBOMs](#make-the-sboms) and examines the five SBOMs for local paths.
-2. It converts the SBOMs to the snapshot for GitHub and examines it. Refer to [Dependabot alerts for the libraries](#dependabot-alerts-for-the-libraries). The step fails if a product is missing, or if the snapshot contains our own bundle. It also fails if Logback, Jetty, jQuery or commonmark is missing.
+2. It converts the SBOMs to the snapshot for GitHub and examines it. Refer to [Dependabot alerts for the libraries](#dependabot-alerts-for-the-libraries). The step fails if a product is missing, if the location of a product is wrong, or if the snapshot contains our own bundle. It also fails if Logback, Jetty, jQuery or commonmark is missing.
 3. It tests the script of the import kit in Windows PowerShell 5.1. Then it makes the import kit with this script and examines the checksums, also with one changed file. A cache keeps the kit for one week. A change of the script or of `distribution/pom.xml` makes a new kit.
 4. It scans the five SBOMs with the real scanner and the accepted faults file. The exit code 4 gives only a warning, because a pull request does not cause a new known fault. The exit codes 1, 2 and 3 fail the job.
 5. It scans the SBOMs again without the accepted faults file and examines the report of the main product. If the report contains no known fault of Logback, Jetty or jQuery, the job fails. It also fails if CVE-2025-11143 of Jetty is missing. This step shows that the scan really finds faults. It does not compare the number, because the fault data changes.

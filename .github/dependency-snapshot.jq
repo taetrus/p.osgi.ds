@@ -39,6 +39,8 @@ def libraries($relationship):
   manifests: (
     [inputs | {
       name: .metadata.component.name,
+      # The product definition. Only the main product has a file with a different name.
+      file: { source_location: ("distribution/" + (.metadata.component.name | if . == "com.kk.pde.ds.product" then "p2.product" else . end)) },
       # A library can be in a product more than one time. "direct" comes before "indirect".
       resolved: ([libraries("direct")] | group_by(.package_url) | map(min_by(.relationship)) | INDEX(.package_url))
     }]
