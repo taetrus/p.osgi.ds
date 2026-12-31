@@ -1,8 +1,38 @@
 # OSGi DS demo
 
-The words of this project for the tools, the chat and the settings of the chat. Use these words in code, issues and documents.
+The words of this project for the products and their libraries, the tools, the chat and the settings of the chat. Use these words in code, issues and documents.
 
 ## Language
+
+### Delivery
+
+**Product**:
+One application that the build delivers, for all its platforms. This project has five products.
+_Avoid_: distribution, installation
+
+**SBOM**:
+The list of all libraries that one product contains, with the version and the license of each.
+_Avoid_: dependency list, bill of materials
+
+**Hidden library**:
+A library that a product contains, but that is not a bundle of its own. It is inside a different bundle.
+_Avoid_: embedded dependency, transitive dependency
+
+**Library identity**:
+The public name and version that fault databases use for a library, for example its Maven name. The name of a bundle is not a library identity.
+_Avoid_: coordinates, purl
+
+**Unidentified bundle**:
+A bundle that has no library identity and that nobody reviewed.
+_Avoid_: unknown library
+
+**Known fault**:
+A security fault of a library that a public database lists for the version in the product.
+_Avoid_: finding, issue
+
+**Accepted fault**:
+A known fault that the project keeps, with a written reason.
+_Avoid_: ignored fault, suppressed fault
 
 ### Tools
 
