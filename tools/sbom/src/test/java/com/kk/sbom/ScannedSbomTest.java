@@ -35,7 +35,7 @@ class ScannedSbomTest extends ScanFixture {
 
 		assertEquals(0, scan(), err::toString);
 
-		assertTrue(text().contains(PRODUCT + " 1.0.0.202612310308: known faults: 0, examined libraries: 5, not checked: 3"), out::toString);
+		assertTrue(text().contains(PRODUCT + " 1.0.0.202612310308: known faults: 0, accepted faults: 0, examined libraries: 5, not checked: 3"), out::toString);
 		assertEquals(List.of("  not checked: jquery.cookies 2.2.0: It has no npm package.",
 				"  not checked: org.owasp.encoder 1.2.3: A vendor changed it.",
 				"  not checked: osgi.core: The version is unknown."),
@@ -83,7 +83,7 @@ class ScannedSbomTest extends ScanFixture {
 
 		assertEquals(0, scan(), err::toString);
 
-		assertTrue(out.toString().contains("known faults: 0, examined libraries: 0, not checked: 0"), out::toString);
+		assertTrue(out.toString().contains("known faults: 0, accepted faults: 0, examined libraries: 0, not checked: 0"), out::toString);
 		assertFalse(Files.exists(answers.resolve("calls.txt")), "the scanner must not start");
 	}
 
@@ -111,7 +111,7 @@ class ScannedSbomTest extends ScanFixture {
 
 		assertEquals(0, scan(), err::toString);
 
-		assertTrue(out.toString().contains("known faults: 0, examined libraries: 5, not checked: 0"), out::toString);
+		assertTrue(out.toString().contains("known faults: 0, accepted faults: 0, examined libraries: 5, not checked: 0"), out::toString);
 	}
 
 	/** With the bundle names of the raw SBOM, the scanner found no fault of Logback and gave the exit code 0. */
@@ -152,7 +152,7 @@ class ScannedSbomTest extends ScanFixture {
 
 		assertEquals(4, scan(folder), err::toString);
 
-		assertEquals(List.of("known faults: 3, examined libraries: 6, not checked: 0", "known faults: 0, examined libraries: 6, not checked: 0"),
+		assertEquals(List.of("known faults: 3, accepted faults: 0, examined libraries: 6, not checked: 0", "known faults: 0, accepted faults: 0, examined libraries: 6, not checked: 0"),
 				text().stream().filter(line -> line.startsWith(PRODUCT)).map(line -> line.substring(line.indexOf(": ") + 2)).toList());
 	}
 

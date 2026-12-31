@@ -22,7 +22,7 @@ Contents:
 Related documents:
 
 - [ADR 0002](adr/0002-make-the-sbom-from-the-built-product.md): why the SBOM comes from the built product.
-- [GLOSSARY.md](../GLOSSARY.md): the words SBOM, library identity, library identity file, unidentified bundle, hidden library, known fault, fault data and import kit.
+- [GLOSSARY.md](../GLOSSARY.md): the words of the SBOMs, for example library identity, hidden library, known fault, accepted fault and import kit.
 - [build.md](build.md): the build and CI.
 
 ---
@@ -119,32 +119,82 @@ tools\sbom\sbom.bat scan distribution\target\sbom --kit import-kit --config dist
 
 The first argument is one SBOM, or a folder. In a folder, `scan` reads each file with the name `*.cdx.json`, also in the folders inside it. The name of one SBOM must also have this form, because the scanner selects the format by the name.
 
-On 2026-12-31, the scan of the five products took 6 seconds on macOS. It found 20 known faults in the main product and 6 in each of the four other products.
+On 2026-12-31, the scan of the five products took 10 seconds on macOS. It found 21 known faults in the main product and 6 in each of the four other products. The project [accepts](#accept-a-known-fault) all of them, so the exit code was 0.
 
-On the same day, the CI job `sbom` did this procedure on Windows with PowerShell 7. It used more options for `curl.exe`. The report had the same known faults and the same libraries that are not checked as the report from macOS. **Not tested:** the commands in Windows PowerShell 5.1.
+On the same day, the CI job `sbom` did this procedure on Windows with PowerShell 7, with no accepted faults file. It used more options for `curl.exe`. The report had the same known faults and the same libraries that are not checked as the report from macOS. **Not tested:** the accepted faults file on Windows, and the commands in Windows PowerShell 5.1.
 
 ### Read the report
 
-The text report has one line for each product, each known fault and each library that is not checked:
+The text report has one line for each product, each known fault, each accepted fault and each library that is not checked. This example shows some of the lines for a product with one fault that is not accepted:
 
 ```text
-Fault data of 2026-12-30
-com.kk.pde.ds.product 1.0.0.202612310758: known faults: 20, examined libraries: 80, not checked: 7
-  known fault: ch.qos.logback:logback-core 1.2.13: GHSA-25qh-j22f-pwp8 (CVE-2025-11226): QOS.CH logback-core is vulnerable to Arbitrary Code Execution through file processing
+Fault data of 2026-12-31
+com.kk.pde.ds.product 1.0.0.202612310951: known faults: 1, accepted faults: 20, examined libraries: 80, not checked: 7
+  known fault: jquery 3.3.1: GHSA-6c3j-c64m-qhgq (CVE-2019-11358): XSS in jQuery as used in Drupal, Backdrop CMS, and other products
+  accepted fault: ch.qos.logback:logback-core 1.2.13: GHSA-25qh-j22f-pwp8 (CVE-2025-11226): QOS.CH logback-core is vulnerable to Arbitrary Code Execution through file processing
   not checked: jquery.cookies 2.2.0: We found no npm package of this library.
 ```
 
-- **known fault:** the library, its version, the identifier in the fault data, the CVE number and a summary.
+- **known fault:** the library, its version, the identifier in the fault data, the CVE number and a summary. The project did not accept this fault.
+- **accepted fault:** a known fault that has an entry in the [accepted faults file](#accept-a-known-fault). It does not change the exit code.
 - **not checked:** a bundle or a library with [no public identity](#a-library-with-no-public-identity), and the reason. The scanner does not examine it and does not tell this.
 - **examined libraries:** the number of libraries with a library identity. Our own bundles are not in this number and not in the report.
 
-The file after `-o` contains the same result in the JUnit XML format, for example for GitLab. Each product is a test suite. A known fault is a failed test case, and a library that is not checked is a skipped test case. We did not test the file with GitLab.
+The file after `-o` contains the same result in the JUnit XML format, for example for GitLab. Each product is a test suite. A known fault is a failed test case. An accepted fault and a library that is not checked are skipped test cases. We did not test the file with GitLab.
 
 If the fault data is more than 45 days old, the report shows a warning. It also shows a warning if the date is missing or cannot be correct. The warnings do not change the exit code.
 
+### Accept a known fault
+
+The file `distribution/sbom/accepted-faults.toml` contains the accepted faults. People write it and review it in pull requests. The scanner applies the file, so it has the format of `osv-scanner`:
+
+```toml
+# CVE-2021-41182
+[[IgnoredVulns]]
+id = "GHSA-9gj3-hwp5-pmwc"
+effectiveUntil = 2027-06-30
+reason = "The fault is in the option altField of the date picker. No page script makes a date picker."
+```
+
+| Field | Meaning |
+|-------|---------|
+| `id` | The identifier from the report. You can also write the CVE number. |
+| `effectiveUntil` | The review date. On this date, the fault is a known fault again. |
+| `reason` | How the project uses the library, and why the fault can stay. |
+
+All three fields are mandatory. If an entry has no reason or no review date, `scan` stops with the exit code 3 and names the entry. The scanner itself accepts such an entry.
+
+Do this procedure for a new known fault:
+
+1. Read the description of the fault at `https://osv.dev/<id>`.
+2. Find out if the product uses the faulty code. Examine the code, and also start the product if a request can reach the code. For example, no bundle sets the property for multipart requests. But a test showed that the WebConsole uses the faulty code of Commons FileUpload after a login.
+3. If the fault can stay, write an entry. Write only facts that you examined. Mark each other statement as "not tested".
+4. Set the review date to six months after the date of the entry.
+5. Scan the SBOMs again. The report must show the fault as an accepted fault.
+
+If the fault cannot stay, write no entry. The fault then stays in the report until you update the library.
+
+**An entry applies to all products.** The format has no field for a product or a library. When a product gets a new library, read the accepted faults of this product in the report. Make sure that each reason is also correct for this product.
+
+On the review date, examine the fault again and correct the reason. Do not change only the date. After an update of a library, delete the entries of the faults that are gone. The report does not tell that an entry has no effect.
+
+The tool knows only the part of TOML that the example shows, and comments. Write each field on one line, with double quotation marks for a text and none for the date. For each other line, `scan` stops with the exit code 1 and gives the number of the line. The scanner knows more, for example `[[PackageOverrides]]`, and this table can hide all faults of a library.
+
+To see all faults as known faults, scan with a project configuration that has no field `acceptedFaults`. The CI job `sbom` does this too.
+
+### A version that ends with a date
+
+The version of our Jetty is `9.4.58.v20250814`. The fault data can give the last affected version without the date, for example `9.4.58`. The scanner sorts our version after `9.4.58` and does not report the fault. On 2026-12-31, `osv-scanner` 2.8.1 missed CVE-2025-11143 of Jetty for this reason. This was the only such fault in the five products.
+
+Thus `scan` gives the scanner a copy of the SBOM that contains such a library two times, with and without the date. The SBOM itself does not change, and the report shows only the version with the date.
+
+`scan` reports a fault of the version without the date only if the fault data names exactly this version as affected. Without this rule, a library that no longer has the fault gets a known fault. For example, the fault data says that Jetty `9.4.52.v20230823` is the first version without the fault GHSA-58qw-p7qm-5rvh. The scanner sorts `9.4.52` before this version.
+
+This applies to a Maven version that ends with `.v` and eight digits.
+
 ### How `scan` uses the scanner
 
-`scan` starts `osv-scanner` one time for each SBOM, always with the option `--offline`. On 2026-12-31, the result with a blocked network was the same as with a network.
+`scan` starts `osv-scanner` for each SBOM, always with the option `--offline`. If it finds a known fault and there is an accepted faults file, it starts the scanner a second time with this file. The faults that are only in the first result are the accepted faults. The scanner names them only in its log, and `scan` does not use this log. On 2026-12-31, the result with a blocked network was the same as with a network.
 
 Only the exit code of the scanner tells if there is a known fault. With no fault data, `osv-scanner` 2.8.1 gave a result that looks clean, and the exit code 127. But the exit code does not tell each problem. In tests on 2026-12-31, the scanner did not report these problems correctly:
 
@@ -153,7 +203,8 @@ Only the exit code of the scanner tells if there is a known fault. With no fault
 | The Maven data is missing or incomplete, and there is a fault in an npm library. | The exit code 1, as for a usual scan with a known fault. 13 of the 20 known faults were missing. | It examines the file of each necessary ecosystem before the scan. |
 | The Maven data and the npm data contain no entry. | The exit code 0. | The same |
 | One entry in the ZIP file is damaged. | One known fault was missing. The exit code and the log did not tell it. | It compares the checksum of each entry. This takes 2 seconds. |
-| A file `osv-scanner.toml` is next to the SBOM. | The scanner used it and hid known faults. | It gives the scanner an empty configuration, so this file has no effect. |
+| A file `osv-scanner.toml` is next to the SBOM. | The scanner used it and hid known faults. | It always names a configuration: an empty one, or the accepted faults file. Thus this file has no effect. |
+| The fault data gives the last affected version without the date in our version. | One known fault was missing. | Refer to [A version that ends with a date](#a-version-that-ends-with-a-date). |
 
 For each problem with the fault data, `scan` stops with the exit code 1 and names the file.
 
@@ -195,7 +246,7 @@ The name of the product is the name of the product folder.
 
 **The Maven name is necessary for a correct scan.** A scanner compares the name with its fault data. We gave Logback Core 1.2.13 to `osv-scanner` 2.8.1 on 2026-12-31. With the bundle name, the scanner found no fault and gave the exit code 0. With the Maven name, it found 6 known faults.
 
-**The hidden libraries are necessary too.** On 2026-12-31, the same scanner found 7 known faults in the main product without the hidden libraries. With them, it found 20. The 13 others are in jQuery, jQuery UI, Jetty, Commons FileUpload 1.5 and Commons IO 2.11.0.
+**The hidden libraries are necessary too.** On 2026-12-31, the same scanner found 7 known faults in the main product without the hidden libraries. With them, it found 20. The 13 others are in jQuery, jQuery UI, Jetty, Commons FileUpload 1.5 and Commons IO 2.11.0. The command `scan` finds [one more](#a-version-that-ends-with-a-date).
 
 ---
 
@@ -203,11 +254,11 @@ The name of the product is the name of the product folder.
 
 | Code | Meaning for `finish` | Meaning for `scan` |
 |------|----------------------|--------------------|
-| 0 | The finished SBOM is complete. | There is no known fault. |
-| 1 | The command could not do its work. For example, the raw SBOM is missing or contains no library. Or a bundle of the SBOM is not in the product folder, or the library identity file has a mistake. | The command could not do its work. For example, the scanner or the fault data is missing, or the scanner gave an unexpected exit code. Or an SBOM is missing, or `finish` did not make it. |
+| 0 | The finished SBOM is complete. | There is no known fault, or each one is an accepted fault. |
+| 1 | The command could not do its work. For example, the raw SBOM is missing or contains no library. Or a bundle of the SBOM is not in the product folder, or the library identity file has a mistake. | The command could not do its work. For example, the scanner or the fault data is missing, or the scanner gave an unexpected exit code. Or an SBOM is missing, or `finish` did not make it. Or the accepted faults file has a mistake. |
 | 2 | The command line is wrong. | The command line is wrong. |
-| 3 | A person must examine something. A bundle, or a jar on the class path of a bundle, has no library identity. Or an entry of the library identity file needs a [new review](#when-finish-asks-for-a-new-review). | A bundle in an SBOM has no library identity. This occurs if you give the project configuration of a different project. |
-| 4 | Not used | There is a known fault. |
+| 3 | A person must examine something. A bundle, or a jar on the class path of a bundle, has no library identity. Or an entry of the library identity file needs a [new review](#when-finish-asks-for-a-new-review). | A bundle in an SBOM has no library identity. This occurs if you give the project configuration of a different project. Or an [accepted fault](#accept-a-known-fault) has no reason or no review date. |
+| 4 | Not used | There is a known fault that is not an accepted fault. |
 
 If a folder contains more than one SBOM, a problem with one of them is stronger than a known fault. Thus the exit code 4 always means that `scan` examined all SBOMs.
 
@@ -381,7 +432,8 @@ The file `distribution/sbom/project.json` contains all that is special to this p
   "license": {
     "id": "MIT"
   },
-  "libraryIdentities": "library-identities.json"
+  "libraryIdentities": "library-identities.json",
+  "acceptedFaults": "accepted-faults.toml"
 }
 ```
 
@@ -390,6 +442,7 @@ The file `distribution/sbom/project.json` contains all that is special to this p
 | `ownBundlePrefix` | The start of the name of each bundle that the project makes. These bundles need no library identity. The field cannot be empty, because each bundle would then be an own bundle. |
 | `license` | The license of the project. Use `id` for a license of the [SPDX list](https://spdx.org/licenses/). Use `name` for a different license, for example `{"name": "Internal use"}`. Use `expression` for more than one license, for example `{"expression": "Apache-2.0 OR EPL-1.0"}`. |
 | `libraryIdentities` | The location of the [library identity file](#the-library-identity-file), relative to the project configuration. The field is mandatory. Without it, nobody sees that the hidden libraries are missing. |
+| `acceptedFaults` | Optional. The location of the [accepted faults file](#accept-a-known-fault), relative to the project configuration. Without it, `scan` accepts no fault. |
 
 ---
 
@@ -440,7 +493,7 @@ On 2026-12-31, the CI job `sbom` did the commands for Windows in PowerShell 7, a
 
 The first command makes the product and its raw SBOM. The second command finishes this SBOM two times. With the entries in `folder-product/sbom/library-identities.json`, the exit code must be 0 and each bundle must have the expected state. Without an entry, the exit code must be 3 and the message must name each unidentified bundle.
 
-The option `import.kit` gives the folder with the [scanner and the fault data](#get-the-scanner-and-the-fault-data), relative to `tools/sbom`. The second command then also scans the finished SBOM. The report must name the three vendor bundles as not checked. It must also contain known faults of Commons FileUpload 1.5 and of the repacked Commons IO 2.11.0. Without this option, the test of the scan does not run.
+The option `import.kit` gives the folder with the [scanner and the fault data](#get-the-scanner-and-the-fault-data), relative to `tools/sbom`. The second command then also scans the finished SBOM. The report must name the three vendor bundles as not checked. It must also contain known faults of Commons FileUpload 1.5 and of the repacked Commons IO 2.11.0. A second test accepts these two faults, one of them with a review date in the past. The scanner must accept only the other one. Without this option, the two tests of the scan do not run.
 
 ---
 
@@ -477,7 +530,7 @@ The tool does not contain a name of this project.
 
 1. Copy the folder `tools/sbom`.
 2. Copy the profile `sbom` into the pom that makes your products. Write one execution for each product.
-3. Write your own project configuration and your own library identity file. A file without an entry is `{"bundles": []}`.
+3. Write your own project configuration and your own library identity file. A file without an entry is `{"bundles": []}`. Do not copy the accepted faults of this project, because the reasons apply only to its products.
 4. If your repository has no Maven Wrapper two folders above the tool, build the tool with `mvn package`. The scripts `sbom.sh` and `sbom.bat` use the wrapper to build the tool one time.
 
 The tool needs Java 17 or later. It has no runtime dependency.
@@ -496,12 +549,12 @@ CI runs these tests on macOS (job `build`) and on Windows (job `sbom`). The job 
 
 1. It does the Windows commands of [Make the SBOMs](#make-the-sboms) and examines the five SBOMs for local paths.
 2. It gets the scanner and the fault data, and compares the checksum of the scanner. A cache keeps the fault data for one week.
-3. It scans the five SBOMs with the real scanner. The exit code 4 gives only a warning, because a pull request does not cause a new known fault. The exit codes 1, 2 and 3 fail the job.
-4. It examines the report of the main product. If the report contains no known fault of Logback, Jetty or jQuery, the job fails. This step shows that the scan really finds faults. It does not compare the number, because the fault data changes.
+3. It scans the five SBOMs with the real scanner and the accepted faults file. The exit code 4 gives only a warning, because a pull request does not cause a new known fault. The exit codes 1, 2 and 3 fail the job.
+4. It scans the SBOMs again without the accepted faults file and examines the report of the main product. If the report contains no known fault of Logback, Jetty or jQuery, the job fails. It also fails if CVE-2025-11143 of Jetty is missing. This step shows that the scan really finds faults. It does not compare the number, because the fault data changes.
 5. It does the commands of [the small test product](#the-small-test-product).
 6. It uploads the five SBOMs as the artifact `sbom`. In step 3, it uploads the report as the artifact `known-faults`.
 
-On 2026-12-31, the job did all these steps, and they passed.
+On 2026-12-31, the job did all these steps, and they passed. **Not tested:** the accepted faults file in step 3 and the second scan in step 4.
 
 This job is not a required check of `main`. It reads from the Eclipse server and from the server with the fault data, and a fault of these servers must not block a merge.
 

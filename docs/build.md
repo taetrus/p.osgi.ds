@@ -89,7 +89,7 @@ GitHub Actions runs the workflow on each push to `main` and on each pull request
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
 
-The `sbom` job runs on `windows-latest`. It runs the tests of the SBOM tool, builds the products with the profile `sbom`, and finishes the SBOM of each product. It fails if the number of SBOMs is not five, or if an SBOM contains a local path. It also fails if a bundle or a browser file needs a [new review](sbom.md#when-finish-asks-for-a-new-review). Then it [scans the SBOMs](sbom.md#scan-the-sboms) for known faults with `osv-scanner` in offline mode. A known fault gives only a warning. Each other problem of the scan fails the job. The job also builds and tests the [small product from a folder](sbom.md#the-small-test-product). It uploads the SBOMs as the artifact `sbom` and the scan report as the artifact `known-faults`. Refer to [sbom.md](sbom.md#tests-and-ci).
+The `sbom` job runs on `windows-latest`. It runs the tests of the SBOM tool, builds the products with the profile `sbom`, and finishes the SBOM of each product. It fails if the number of SBOMs is not five, or if an SBOM contains a local path. It also fails if a bundle or a browser file needs a [new review](sbom.md#when-finish-asks-for-a-new-review). Then it [scans the SBOMs](sbom.md#scan-the-sboms) for known faults with `osv-scanner` in offline mode. A known fault that is not an [accepted fault](sbom.md#accept-a-known-fault) gives only a warning. Each other problem of the scan fails the job. A second scan without the accepted faults shows that the scan really finds faults. The job also builds and tests the [small product from a folder](sbom.md#the-small-test-product). It uploads the SBOMs as the artifact `sbom` and the scan report as the artifact `known-faults`. Refer to [sbom.md](sbom.md#tests-and-ci).
 
 The `windows-docs-phase` job runs the Windows commands of the docs on `windows-latest`. It runs each command exactly as the doc shows it, in `cmd.exe`, Windows PowerShell 5.1 and PowerShell 7. The job has 24 checks:
 
@@ -241,7 +241,7 @@ The target platform defines all OSGi bundles that are available to the build and
 
 | Bundle | Version | Purpose |
 |--------|---------|---------|
-| `org.apache.felix.webconsole` | 4.3.16 | Web-based administration. Version 4.9.10 failed here, see [Library faults that stay](#library-faults-that-stay) |
+| `org.apache.felix.webconsole` | 4.3.16 | Web-based administration. Version 4.9.10 failed here, because it registers its login check before its security tracker exists. See [Library faults that stay](#library-faults-that-stay) |
 | `org.apache.felix.webconsole.plugins.ds` | 2.1.0 | DS component viewer |
 | `org.apache.felix.inventory` | 1.1.0 | Inventory support |
 | `org.owasp.encoder:encoder` | 1.2.3 | HTML encoding. The health check WebConsole plugin 2.1.0 needs it. |
@@ -332,14 +332,7 @@ The test libraries (JUnit, Mockito, ByteBuddy) are not in the target platform. T
 
 #### Library faults that stay
 
-On 2026-12-16, the [OSV database](https://osv.dev) listed known faults for some versions in the target platform.
-These faults have a fix only in a newer major line, or the fixed version did not work here:
-
-| Bundle | Fault that stays | Why the fix is not in the target platform |
-|--------|------------------|-------------------------------------------|
-| `org.apache.felix.webconsole` 4.3.16 | CVE-2025-25247 (XSS on the services page) | Version 4.9.10 has the fix, but each WebConsole page gave HTTP 500 here. The cause: 4.9.10 registers its login check before its security tracker exists, so the check gets a `NullPointerException`. Version 5.x needs `jakarta.servlet`. |
-| `org.apache.felix.http.jetty` 4.2.32 (Jetty 9.4.58) | CVE-2026-2332, CVE-2024-6763, CVE-2025-11143, CVE-2026-6790 | The fixes are in Jetty 9.4.60 or Jetty 12. No Felix HTTP 4.x release contains them. |
-| `ch.qos.logback` 1.2.13 | CVE-2024-12798, CVE-2024-12801, CVE-2025-11226 and others | The fixes are in Logback 1.3 or later. Logback 1.3 needs slf4j 2.x. This project does not use slf4j 2.x (see [Conventions](../CLAUDE.md#conventions)). |
+Some libraries in the products contain known faults that stay. The usual cause is that only a newer major line has the fix, or that the fixed version did not work here. The file [`distribution/sbom/accepted-faults.toml`](../distribution/sbom/accepted-faults.toml) lists each of these faults, with a reason and a review date. Refer to [Accept a known fault](sbom.md#accept-a-known-fault).
 
 [SECURITY.md](../SECURITY.md) explains why these faults are acceptable for a demo that runs on a trusted computer.
 
@@ -610,6 +603,7 @@ p.osgi.ds/
     ├── category.xml                  # p2 category structure
     ├── sbom/project.json             # Project configuration of the SBOM tool
     ├── sbom/library-identities.json  # Library identity file: which library a bundle is or contains
+    ├── sbom/accepted-faults.toml     # Accepted faults file: the known faults that stay, with reasons
     ├── configuration/
     │   ├── config.ini                # OSGi framework config
     │   ├── logback.xml               # Logging configuration
@@ -652,8 +646,9 @@ The tables below give the purpose of the important files. The tree in [Project s
 | `distribution/p2.product` | Main product definition with bundles and start levels |
 | `distribution/com.kk.pde.ds.{ecf.host,ecf.consumer,spike.master,spike.detail}.product` | ECF and spike product definitions |
 | `distribution/category.xml` | p2 repository category structure |
-| `distribution/sbom/project.json` | Project configuration of the SBOM tool: the prefix of our own bundles, the license and the location of the library identity file |
+| `distribution/sbom/project.json` | Project configuration of the SBOM tool: the prefix of our own bundles, the license and the locations of the two reviewed files below |
 | `distribution/sbom/library-identities.json` | [Library identity file](sbom.md#the-library-identity-file): which public library a bundle is, or which hidden libraries it contains. Examine its entry when you change the version of a bundle. |
+| `distribution/sbom/accepted-faults.toml` | [Accepted faults file](sbom.md#accept-a-known-fault): the known faults that stay, each with a reason and a review date. |
 | `distribution/configuration/config.ini` | OSGi framework configuration |
 | `distribution/configuration/logback.xml` | Logging configuration |
 | `distribution/configuration/configs/*.config` | Health check configurations |
@@ -707,7 +702,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | Application bundles | 18 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, openrouter, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
 | Tests | 411 in 50 classes across 13 bundles: 398 plain-JVM (`*Test`) and 13 in-framework (`*IT`). On macOS, one of them is skipped, because it needs a Windows file system. JUnit 5 and Mockito. |
 | Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
-| Tests of the SBOM tool | 192 in seven classes. They run with the build of the tool and not in the reactor. An eighth class has 3 tests for the [small product from a folder](sbom.md#the-small-test-product). They run only after the build of this product. |
+| Tests of the SBOM tool | 223 in nine classes. They run with the build of the tool and not in the reactor. A tenth class has 4 tests for the [small product from a folder](sbom.md#the-small-test-product). They run only after the build of this product. |
 | Tests of the terminal page script | 45 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |

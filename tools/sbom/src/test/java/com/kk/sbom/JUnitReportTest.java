@@ -68,8 +68,28 @@ class JUnitReportTest extends ScanFixture {
 		List<Element> properties = elements("property");
 		assertEquals("fault-data-date", properties.get(0).getAttribute("name"));
 		assertEquals(date.toString(), properties.get(0).getAttribute("value"));
-		assertEquals("fault-data-warning", properties.get(1).getAttribute("name"));
-		assertTrue(properties.get(1).getAttribute("value").contains("100 days old"));
+		assertEquals("fault-data-warning", properties.get(2).getAttribute("name"));
+		assertTrue(properties.get(2).getAttribute("value").contains("100 days old"));
+	}
+
+	@Test
+	void anAcceptedFaultIsASkippedTestCase() throws Exception {
+		acceptedFaults("[[IgnoredVulns]]\nid = \"CVE-1\"\neffectiveUntil = 2027-06-30\nreason = \"text\"\n");
+		answer(PRODUCT, 1, recorded(FAULTS), "");
+		answerWithAcceptedFaults(PRODUCT, 0, recorded(CLEAN));
+
+		assertEquals(0, scan(), err::toString);
+
+		assertEquals("accepted-faults", elements("property").get(1).getAttribute("name"));
+		assertEquals("3", elements("property").get(1).getAttribute("value"));
+		Element suite = elements("testsuite").get(0);
+		assertEquals("3", suite.getAttribute("tests"));
+		assertEquals("0", suite.getAttribute("failures"));
+		assertEquals("3", suite.getAttribute("skipped"));
+		assertEquals(3, elements("skipped").size());
+		assertEquals("jquery 3.3.1: GHSA-6c3j-c64m-qhgq (CVE-2019-11358): accepted fault", elements("testcase").get(0).getAttribute("name"));
+		assertEquals("XSS in jQuery as used in Drupal, Backdrop CMS, and other products",
+				elements("skipped").get(0).getAttribute("message"));
 	}
 
 	@Test

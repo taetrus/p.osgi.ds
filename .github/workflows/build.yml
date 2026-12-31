@@ -241,12 +241,13 @@ jobs:
           }
           (Get-Item import-kit\osv-scalibr\*\all.zip | Sort-Object LastWriteTimeUtc)[0].LastWriteTimeUtc.ToString('yyyy-MM-dd') | Set-Content import-kit\fault-data-date.txt
 
-      # In this repository, a known fault (exit code 4) is only a warning, because a pull request did not cause it.
+      # In this repository, a known fault that is not an accepted fault (exit code 4) is only a warning, because a pull
+      # request did not cause it.
       # Each other exit code fails the job.
       - name: Scan the five SBOMs for known faults
         run: |
           tools\sbom\sbom.bat scan distribution\target\sbom --kit import-kit --config distribution\sbom\project.json -o distribution\target\known-faults.xml
-          if ($LASTEXITCODE -eq 4) { Write-Host '::warning::The products have known faults. Read the log of this step or the artifact known-faults.'; exit 0 }
+          if ($LASTEXITCODE -eq 4) { Write-Host '::warning::The products have known faults that nobody accepted. Read the log of this step or the artifact known-faults.'; exit 0 }
           exit $LASTEXITCODE
 
       - uses: actions/upload-artifact@v7
@@ -255,13 +256,19 @@ jobs:
           path: distribution/target/known-faults.xml
           if-no-files-found: error
 
-      # A scan that does not work can look like a scan that finds nothing. The main product has known faults in these
-      # libraries, so the scan must find them. Do not compare the number, because the fault data changes. If an update
-      # of a library removes its known faults, delete the library from this list.
-      - name: The scan finds the known faults of Logback, Jetty and jQuery
+      # A scan that does not work can look like a scan that finds nothing. Thus this scan has no accepted faults file. The
+      # main product has known faults in these libraries, so the scan must find them. The scanner itself does not find the
+      # last one, because the fault data has no date in the version (docs/sbom.md). Do not compare the number, because the
+      # fault data changes. If an update of a library removes its known faults, delete the library from this list.
+      - name: Without the accepted faults, the scan finds the known faults of Logback, Jetty and jQuery
         run: |
-          [xml] $report = Get-Content distribution\target\known-faults.xml
-          foreach ($library in 'ch.qos.logback:logback-core ', 'org.eclipse.jetty:jetty-', 'jquery ') {
+          $project = Get-Content distribution\sbom\project.json -Raw | ConvertFrom-Json
+          $project.PSObject.Properties.Remove('acceptedFaults')
+          $project | ConvertTo-Json | Set-Content distribution\target\project-without-accepted-faults.json
+          tools\sbom\sbom.bat scan distribution\target\sbom --kit import-kit --config distribution\target\project-without-accepted-faults.json -o distribution\target\all-known-faults.xml
+          if ($LASTEXITCODE -ne 4) { Write-Host "::error::The scan gave the exit code $LASTEXITCODE, expected 4"; exit 1 }
+          [xml] $report = Get-Content distribution\target\all-known-faults.xml
+          foreach ($library in 'ch.qos.logback:logback-core ', 'org.eclipse.jetty:jetty-', 'jquery ', 'org.eclipse.jetty:jetty-http 9.4.58.v20250814: GHSA-wjpw-4j6x-6rwh ') {
             $faults = $report.SelectNodes("//testcase[@classname='com.kk.pde.ds.product' and failure and starts-with(@name, '$library')]")
             Write-Host "$library $($faults.Count)"
             if ($faults.Count -eq 0) { Write-Host "::error::The scan found no known fault of $library"; exit 1 }

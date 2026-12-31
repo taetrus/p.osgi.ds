@@ -23,7 +23,7 @@ public final class Main {
 	/** The command could not do its work. An exception that nothing catches gives the same exit code. */
 	private static final int FAILURE = 1;
 	private static final int WRONG_COMMAND_LINE = 2;
-	/** An unidentified bundle, or an entry of the library identity file that needs a new review. */
+	/** An unidentified bundle, or an entry of a reviewed file that a person must correct. */
 	private static final int REVIEW_NECESSARY = 3;
 	private static final int KNOWN_FAULT = 4;
 
@@ -160,12 +160,19 @@ public final class Main {
 		// The report of an earlier run must not look like the result of a run that failed.
 		Files.deleteIfExists(junitReport);
 
-		List<FinishedSbom> all = FinishedSbom.readAll(sboms, ProjectConfig.read(config).ownBundlePrefix());
+		ProjectConfig project = ProjectConfig.read(config);
+		List<FinishedSbom> all = FinishedSbom.readAll(sboms, project.ownBundlePrefix());
 		boolean unidentified = false;
 		for (FinishedSbom sbom : all) {
 			unidentified |= printUnidentified(sbom.file().toString(), sbom.unidentified(), err);
 		}
-		if (unidentified) {
+		List<String> incomplete = project.acceptedFaults() == null ? List.of()
+				: AcceptedFaults.incompleteEntries(project.acceptedFaults());
+		if (!incomplete.isEmpty()) {
+			err.println("sbom: correct these entries of " + project.acceptedFaults() + ":");
+			incomplete.forEach(entry -> err.println("  - " + entry));
+		}
+		if (unidentified || !incomplete.isEmpty()) {
 			return REVIEW_NECESSARY;
 		}
 		OsvScanner scanner = new OsvScanner(kit);
@@ -176,7 +183,11 @@ public final class Main {
 		ScanReport report = new ScanReport(faultData);
 		for (FinishedSbom sbom : all) {
 			// With nothing to examine, the scanner gives an error. The report shows the number 0.
-			report.add(sbom, sbom.examined() == 0 ? List.of() : scanner.scan(sbom.file()));
+			List<KnownFault> known = sbom.examined() == 0 ? List.of() : scanner.scan(sbom, null);
+			// The scanner tells the accepted faults only in its log, so the report compares two scans.
+			List<KnownFault> notAccepted = known.isEmpty() || project.acceptedFaults() == null ? known
+					: scanner.scan(sbom, project.acceptedFaults());
+			report.add(sbom, known, notAccepted);
 		}
 		report.writeJUnit(junitReport);
 		report.print(out);

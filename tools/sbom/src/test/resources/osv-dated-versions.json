@@ -1,0 +1,674 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "/work/sbom/com.kk.pde.ds.product.cdx.json",
+        "type": "sbom"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "org.eclipse.jetty:jetty-http",
+            "version": "9.4.58",
+            "ecosystem": "Maven",
+            "purl": "pkg:maven/org.eclipse.jetty/jetty-http@9.4.58"
+          },
+          "groups": [
+            {
+              "ids": [
+                "GHSA-355h-qmc2-wpwf"
+              ],
+              "aliases": [
+                "CVE-2026-2332",
+                "GHSA-355h-qmc2-wpwf"
+              ],
+              "max_severity": "7.4"
+            },
+            {
+              "ids": [
+                "GHSA-qh8g-58pp-2wxh"
+              ],
+              "aliases": [
+                "CVE-2024-6763",
+                "GHSA-qh8g-58pp-2wxh"
+              ],
+              "max_severity": "6.3"
+            },
+            {
+              "ids": [
+                "GHSA-wjpw-4j6x-6rwh"
+              ],
+              "aliases": [
+                "CVE-2025-11143",
+                "GHSA-wjpw-4j6x-6rwh"
+              ],
+              "max_severity": "3.7"
+            }
+          ],
+          "vulnerabilities": [
+            {
+              "affected": [
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "12.1.0"
+                        },
+                        {
+                          "fixed": "12.1.7"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "12.1.5",
+                    "12.1.6"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "12.0.0"
+                        },
+                        {
+                          "fixed": "12.0.33"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "12.0.8",
+                    "12.0.9"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "11.0.0"
+                        },
+                        {
+                          "fixed": "11.0.29"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "11.0.8",
+                    "11.0.9"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "10.0.0"
+                        },
+                        {
+                          "fixed": "10.0.28"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "10.0.8",
+                    "10.0.9"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "9.4.0"
+                        },
+                        {
+                          "fixed": "9.4.60"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "9.4.8.v20180619",
+                    "9.4.9.v20180320"
+                  ]
+                }
+              ],
+              "aliases": [
+                "CVE-2026-2332"
+              ],
+              "id": "GHSA-355h-qmc2-wpwf",
+              "schema_version": "1.9.0",
+              "summary": "Jetty has HTTP Request Smuggling via Chunked Extension Quoted-String Parsing"
+            },
+            {
+              "affected": [
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "7.0.0"
+                        },
+                        {
+                          "fixed": "12.0.12"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "9.4.8.v20180619",
+                    "9.4.9.v20180320"
+                  ]
+                }
+              ],
+              "aliases": [
+                "CVE-2024-6763"
+              ],
+              "id": "GHSA-qh8g-58pp-2wxh",
+              "schema_version": "1.9.0",
+              "summary": "Eclipse Jetty URI parsing of invalid authority"
+            },
+            {
+              "affected": [
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "9.4.0"
+                        },
+                        {
+                          "last_affected": "9.4.58"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "9.4.8.v20180619",
+                    "9.4.9.v20180320"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "10.0.0"
+                        },
+                        {
+                          "last_affected": "10.0.26"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "10.0.8",
+                    "10.0.9"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "11.0.0"
+                        },
+                        {
+                          "last_affected": "11.0.26"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "11.0.8",
+                    "11.0.9"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "12.0.0"
+                        },
+                        {
+                          "fixed": "12.0.31"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "12.0.8",
+                    "12.0.9"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "12.1.0"
+                        },
+                        {
+                          "fixed": "12.1.5"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "12.1.3",
+                    "12.1.4"
+                  ]
+                }
+              ],
+              "aliases": [
+                "CVE-2025-11143"
+              ],
+              "id": "GHSA-wjpw-4j6x-6rwh",
+              "schema_version": "1.9.0",
+              "summary": "org.eclipse.jetty:jetty-http has different parsing of invalid URIs"
+            }
+          ]
+        },
+        {
+          "package": {
+            "name": "org.eclipse.jetty:jetty-http",
+            "version": "9.4.58.v20250814",
+            "ecosystem": "Maven",
+            "purl": "pkg:maven/org.eclipse.jetty/jetty-http@9.4.58.v20250814"
+          },
+          "groups": [
+            {
+              "ids": [
+                "GHSA-355h-qmc2-wpwf"
+              ],
+              "aliases": [
+                "CVE-2026-2332",
+                "GHSA-355h-qmc2-wpwf"
+              ],
+              "max_severity": "7.4"
+            },
+            {
+              "ids": [
+                "GHSA-qh8g-58pp-2wxh"
+              ],
+              "aliases": [
+                "CVE-2024-6763",
+                "GHSA-qh8g-58pp-2wxh"
+              ],
+              "max_severity": "6.3"
+            }
+          ],
+          "vulnerabilities": [
+            {
+              "affected": [
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "12.1.0"
+                        },
+                        {
+                          "fixed": "12.1.7"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "12.1.5",
+                    "12.1.6"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "12.0.0"
+                        },
+                        {
+                          "fixed": "12.0.33"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "12.0.8",
+                    "12.0.9"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "11.0.0"
+                        },
+                        {
+                          "fixed": "11.0.29"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "11.0.8",
+                    "11.0.9"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "10.0.0"
+                        },
+                        {
+                          "fixed": "10.0.28"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "10.0.8",
+                    "10.0.9"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "9.4.0"
+                        },
+                        {
+                          "fixed": "9.4.60"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "9.4.8.v20180619",
+                    "9.4.9.v20180320"
+                  ]
+                }
+              ],
+              "aliases": [
+                "CVE-2026-2332"
+              ],
+              "id": "GHSA-355h-qmc2-wpwf",
+              "schema_version": "1.9.0",
+              "summary": "Jetty has HTTP Request Smuggling via Chunked Extension Quoted-String Parsing"
+            },
+            {
+              "affected": [
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-http",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-http"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "7.0.0"
+                        },
+                        {
+                          "fixed": "12.0.12"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "9.4.8.v20180619",
+                    "9.4.9.v20180320"
+                  ]
+                }
+              ],
+              "aliases": [
+                "CVE-2024-6763"
+              ],
+              "id": "GHSA-qh8g-58pp-2wxh",
+              "schema_version": "1.9.0",
+              "summary": "Eclipse Jetty URI parsing of invalid authority"
+            }
+          ]
+        },
+        {
+          "package": {
+            "name": "org.eclipse.jetty:jetty-xml",
+            "version": "9.4.52",
+            "ecosystem": "Maven",
+            "purl": "pkg:maven/org.eclipse.jetty/jetty-xml@9.4.52"
+          },
+          "groups": [
+            {
+              "ids": [
+                "GHSA-58qw-p7qm-5rvh"
+              ],
+              "aliases": [
+                "GHSA-58qw-p7qm-5rvh"
+              ],
+              "max_severity": "3.9"
+            }
+          ],
+          "vulnerabilities": [
+            {
+              "affected": [
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-xml",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-xml"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "10.0.0-alpha0"
+                        },
+                        {
+                          "fixed": "10.0.16"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "10.0.8",
+                    "10.0.9"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-xml",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-xml"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "11.0.0-alpha0"
+                        },
+                        {
+                          "fixed": "11.0.16"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "11.0.8",
+                    "11.0.9"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-xml",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-xml"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "12.0.0.alpha0"
+                        },
+                        {
+                          "fixed": "12.0.0"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "12.0.0.beta3",
+                    "12.0.0.beta4"
+                  ]
+                },
+                {
+                  "package": {
+                    "ecosystem": "Maven",
+                    "name": "org.eclipse.jetty:jetty-xml",
+                    "purl": "pkg:maven/org.eclipse.jetty/jetty-xml"
+                  },
+                  "ranges": [
+                    {
+                      "events": [
+                        {
+                          "introduced": "0"
+                        },
+                        {
+                          "fixed": "9.4.52.v20230823"
+                        }
+                      ],
+                      "type": "ECOSYSTEM"
+                    }
+                  ],
+                  "versions": [
+                    "9.4.8.v20180619",
+                    "9.4.9.v20180320"
+                  ]
+                }
+              ],
+              "id": "GHSA-58qw-p7qm-5rvh",
+              "schema_version": "1.9.0",
+              "summary": "Eclipse Jetty XmlParser allows arbitrary DOCTYPE declarations"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "experimental_config": {
+    "licenses": {
+      "summary": false,
+      "allowlist": null
+    }
+  }
+}

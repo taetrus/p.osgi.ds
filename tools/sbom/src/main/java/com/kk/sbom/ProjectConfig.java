@@ -13,8 +13,9 @@ import com.kk.sbom.json.Json;
  * @param ownBundlePrefix   the start of the name of each bundle that the project makes itself
  * @param licenses          the license of the project, in the format of an SBOM entry
  * @param libraryIdentities the reviewed file with the library identities
+ * @param acceptedFaults    the reviewed file with the accepted faults, or null if the project accepts no fault
  */
-record ProjectConfig(String ownBundlePrefix, List<Object> licenses, Path libraryIdentities) {
+record ProjectConfig(String ownBundlePrefix, List<Object> licenses, Path libraryIdentities, Path acceptedFaults) {
 
 	static ProjectConfig read(Path file) throws IOException {
 		Map<String, Object> json = JsonFile.read(file, "project configuration");
@@ -32,7 +33,9 @@ record ProjectConfig(String ownBundlePrefix, List<Object> licenses, Path library
 			// Without the file, nobody sees that the hidden libraries are missing in the SBOM.
 			throw new IOException(file + " needs libraryIdentities, the location of the library identity file");
 		}
-		return new ProjectConfig(prefix, licenses, file.resolveSibling(identities));
+		String accepted = Json.getString(json, "acceptedFaults");
+		return new ProjectConfig(prefix, licenses, file.resolveSibling(identities),
+				accepted == null ? null : file.resolveSibling(accepted));
 	}
 
 	/**

@@ -3,5 +3,6 @@
   "license": {
     "id": "MIT"
   },
-  "libraryIdentities": "library-identities.json"
+  "libraryIdentities": "library-identities.json",
+  "acceptedFaults": "accepted-faults.toml"
 }

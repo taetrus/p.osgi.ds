@@ -45,7 +45,7 @@ This is by design.
 | 6 | Felix WebConsole | The WebConsole has the well-known demo credentials `admin`/`admin` (`distribution/configuration/config.ini`). |
 | 7 | `/system/console/terminal` | The page runs Gogo commands and shows all console output of the application. The WebConsole login (`admin`/`admin`) is the only protection. A request that runs a command also needs a random token, which only the page has. The console output can contain secrets that the application prints. `/system/console/terminal/export` downloads the same output as one text file, behind the same login and with no token. A user who can log in can already install a bundle, so the page makes this access easier and does not add a new type. |
 | 8 | ECF ports 3288 and 3289 | The ECF Generic provider reads Java-serialized messages, with no authentication. Each peer that connects can call the exported service. On the spike master, `requestShutdown()` stops the JVM (`System.exit`). |
-| 9 | Libraries | Some libraries have known faults that only a newer major line fixes: Felix WebConsole 4.3.16, Jetty 9.4.58 and Logback 1.2.13. The list and the reasons are in [Library faults that stay](docs/build.md#library-faults-that-stay). |
+| 9 | Libraries | These libraries contain known faults that stay: Felix WebConsole 4.3.16, Jetty 9.4.58, Commons FileUpload 1.5, Commons IO 2.11.0 and Logback 1.2.13. The jQuery 3.3.1 and jQuery UI 1.12.1 of the WebConsole also contain such faults. The [accepted faults file](distribution/sbom/accepted-faults.toml) gives the reason and a review date for each fault. The reasons apply to a product on a trusted computer, with no proxy in front of it. Refer to [Accept a known fault](docs/sbom.md#accept-a-known-fault). |
 
 ## Before you expose this outside localhost
 
@@ -74,6 +74,11 @@ Before other people can connect to any port of the product, do all of these step
 13. **Limit the network interfaces.** If only your computer needs port 8080, start with
     `-Dorg.apache.felix.http.host=127.0.0.1` (see [Network interfaces](#network-interfaces)).
 14. **Block the ECF ports** 3288 and 3289 with a firewall, or do not run the ECF and spike products on a shared network.
+15. **Do not use a reverse proxy as the only protection of port 8080.** Jetty 9.4.58 has the known fault CVE-2026-2332.
+    On 2026-12-31, the example of its advisory gave two responses to one request here. Thus a client can possibly
+    send a request that the proxy does not see (not tested with a proxy). Also do item 1, so that the product itself
+    examines each request.
+16. **Examine each [accepted fault](distribution/sbom/accepted-faults.toml) again.** Its reason can be wrong when other people can connect.
 
 The related code is in these bundles:
 
