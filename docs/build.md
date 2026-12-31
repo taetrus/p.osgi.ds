@@ -20,6 +20,7 @@ Related documents:
 - [running.md](running.md): how to run the products.
 - [fat-jar.md](fat-jar.md): the single-JAR delivery model.
 - [sbom.md](sbom.md): the SBOM of each product (profile `sbom`).
+- [sbom-closed-network.md](sbom-closed-network.md): the SBOMs on a network with no internet connection.
 - [testing.md](testing.md): the two test tiers and how to run them.
 - [architecture.md](architecture.md): component and service wiring.
 - [../README.md](../README.md): project overview.
@@ -89,7 +90,7 @@ GitHub Actions runs the workflow on each push to `main` and on each pull request
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
 
-The `sbom` job runs on `windows-latest`. It runs the tests of the SBOM tool, builds the products with the profile `sbom`, and finishes the SBOM of each product. It fails if the number of SBOMs is not five, or if an SBOM contains a local path. It also fails if a bundle or a browser file needs a [new review](sbom.md#when-finish-asks-for-a-new-review). Then it [scans the SBOMs](sbom.md#scan-the-sboms) for known faults with `osv-scanner` in offline mode. A known fault that is not an [accepted fault](sbom.md#accept-a-known-fault) gives only a warning. Each other problem of the scan fails the job. A second scan without the accepted faults shows that the scan really finds faults. The job also builds and tests the [small product from a folder](sbom.md#the-small-test-product). It uploads the SBOMs as the artifact `sbom` and the scan report as the artifact `known-faults`. Refer to [sbom.md](sbom.md#tests-and-ci).
+The `sbom` job runs on `windows-latest`. It runs the tests of the SBOM tool, builds the products with the profile `sbom`, and finishes the SBOM of each product. It fails if the number of SBOMs is not five, or if an SBOM contains a local path. It also fails if a bundle or a browser file needs a [new review](sbom.md#when-finish-asks-for-a-new-review). Then it [scans the SBOMs](sbom.md#scan-the-sboms) for known faults with `osv-scanner` in offline mode. A known fault that is not an [accepted fault](sbom.md#accept-a-known-fault) gives only a warning. Each other problem of the scan fails the job. A second scan without the accepted faults shows that the scan really finds faults. The scanner and the fault data come from the [import kit](sbom-closed-network.md), which the job makes and examines. The script `.github/verify-windows/closed-network.ps1` then makes and scans the SBOM of the main product with the network blocked. The job also builds and tests the [small product from a folder](sbom.md#the-small-test-product). It uploads the SBOMs as the artifact `sbom` and the scan report as the artifact `known-faults`. Refer to [sbom.md](sbom.md#tests-and-ci).
 
 The `windows-docs-phase` job runs the Windows commands of the docs on `windows-latest`. It runs each command exactly as the doc shows it, in `cmd.exe`, Windows PowerShell 5.1 and PowerShell 7. The job has 24 checks:
 
@@ -423,7 +424,7 @@ p.osgi.ds/
 ├── mvnw, mvnw.cmd                    # Maven Wrapper (use these, not the system mvn)
 ├── .mvn/wrapper/                     # Wrapper config (pins Maven 3.9.16)
 ├── .github/workflows/build.yml       # CI: 6 jobs on Temurin 21 (see Continuous integration)
-├── .github/verify-windows/           # Harness of the windows-docs-phase job
+├── .github/verify-windows/           # Harness of the windows-docs-phase job, and the closed-network test of the sbom job
 ├── .github/pull_request_template.md  # PR description, with the documentation checklist
 ├── CLAUDE.md                         # IDE guidance
 ├── README.md                         # Project overview
@@ -591,6 +592,8 @@ p.osgi.ds/
 │
 ├── tools/pde2tycho/                  # PDE-to-Tycho migration CLI (plain Maven, not in the reactor)
 ├── tools/sbom/                       # SBOM tool: finishes and scans the SBOM of a product (plain Maven, not in the reactor)
+│   ├── import-kit.ps1                # Makes the import kit for a closed network
+│   ├── scripts_test/                 # Tests of import-kit.ps1 (Windows PowerShell 5.1)
 │   └── folder-product/               # Test product of the tool: all bundles come from one folder (separate build)
 │
 └── distribution/                     # Products and p2 repository
@@ -636,6 +639,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties` | Maven Wrapper (Maven 3.9.16) |
 | `.github/workflows/build.yml` | CI workflow |
 | `.github/verify-windows/verify.ps1`, `lib.ps1` | Harness of the `windows-docs-phase` job: the Windows commands of the docs and their anchors |
+| `.github/verify-windows/closed-network.ps1` | Test of the `sbom` job: makes and scans the SBOM of the main product with the network blocked. It reads its Maven settings from [sbom-closed-network.md](sbom-closed-network.md#the-first-import). |
 | `.github/pull_request_template.md` | PR description template, with the documentation checklist |
 | `com.kk.pde.ds.target/*.target` | Target platform definition |
 
@@ -703,6 +707,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | Tests | 411 in 50 classes across 13 bundles: 398 plain-JVM (`*Test`) and 13 in-framework (`*IT`). On macOS, one of them is skipped, because it needs a Windows file system. JUnit 5 and Mockito. |
 | Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
 | Tests of the SBOM tool | 226 in nine classes. They run with the build of the tool and not in the reactor. A tenth class has 4 tests for the [small product from a folder](sbom.md#the-small-test-product). They run only after the build of this product. |
+| Tests of the import kit script | 25 in one file. The job `sbom` runs them in Windows PowerShell 5.1. The Maven build does not run them. |
 | Tests of the terminal page script | 45 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |

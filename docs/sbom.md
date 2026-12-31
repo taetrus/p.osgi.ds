@@ -1,6 +1,6 @@
 # SBOM of each product
 
-This document tells you how to make the SBOM of each product, and how to scan it for known faults with no network. An SBOM lists all libraries of one product, with the version and the license of each. This document also tells you how the tool `tools/sbom` works, and how to use it in a different Tycho project.
+This document tells you how to make the SBOM of each product, and how to scan it for known faults with no network. An SBOM lists all libraries of one product, with the version and the license of each. This document also tells you how the tool `tools/sbom` works, and how to use it in a different Tycho project. For a network with no internet connection, also read [sbom-closed-network.md](sbom-closed-network.md).
 
 Contents:
 
@@ -23,6 +23,7 @@ Related documents:
 
 - [ADR 0002](adr/0002-make-the-sbom-from-the-built-product.md): why the SBOM comes from the built product.
 - [GLOSSARY.md](../GLOSSARY.md): the words of the SBOMs, for example library identity, hidden library, known fault, accepted fault and import kit.
+- [sbom-closed-network.md](sbom-closed-network.md): the import kit, and how to make and scan the SBOMs with no internet connection.
 - [build.md](build.md): the build and CI.
 
 ---
@@ -73,7 +74,15 @@ The command `scan` compares finished SBOMs with a local copy of the public fault
 
 You need a connection to the internet for this procedure only. The result is the folder `import-kit/`. Git ignores it.
 
-On macOS with Apple silicon:
+On Windows, one script makes the folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\sbom\import-kit.ps1 import-kit
+```
+
+The script also gets the files that a closed network needs. For the options, the checksums and the procedure for a closed network, refer to [sbom-closed-network.md](sbom-closed-network.md).
+
+On macOS with Apple silicon, the script does not run. Use these commands:
 
 ```bash
 curl -fL --create-dirs -o import-kit/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_darwin_arm64
@@ -84,24 +93,15 @@ done
 TZ=UTC stat -f %Sm -t %F import-kit/osv-scalibr/*/all.zip | sort | head -1 > import-kit/fault-data-date.txt
 ```
 
-On Windows, in PowerShell:
-
-```powershell
-curl.exe -fL --create-dirs -o import-kit\osv-scanner.exe https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_windows_amd64.exe
-(Get-FileHash import-kit\osv-scanner.exe).Hash -eq 'aa70d283726977941ff7a0f227601f763b359b68d81f24e8514e7fe7b90809af'
-foreach ($ecosystem in 'Maven', 'npm') {
-  curl.exe -fLR --create-dirs -o "import-kit\osv-scalibr\$ecosystem\all.zip" "https://osv-vulnerabilities.storage.googleapis.com/$ecosystem/all.zip"
-}
-(Get-Item import-kit\osv-scalibr\*\all.zip | Sort-Object LastWriteTimeUtc)[0].LastWriteTimeUtc.ToString('yyyy-MM-dd') | Set-Content import-kit\fault-data-date.txt
-```
-
-On Windows, the second command must show `True`. If it shows `False`, do not use the scanner. For a different processor, get the file and its checksum from the [release page](https://github.com/google/osv-scanner/releases/tag/v2.8.1).
+For a different processor, get the file and its checksum from the [release page](https://github.com/google/osv-scanner/releases/tag/v2.8.1).
 
 | File in `import-kit/` | Content |
 |-----------------------|---------|
 | `osv-scanner` or `osv-scanner.exe` | The scanner. |
 | `osv-scalibr/Maven/all.zip`, `osv-scalibr/npm/all.zip` | The fault data. The npm data is necessary only if a product contains an npm library, for example jQuery. |
-| `fault-data-date.txt` | The date of the fault data, for example `2026-12-31`. The commands above use the older date of the two files on the server. |
+| `fault-data-date.txt` | The date of the fault data, for example `2026-12-31`. It is the older date of the two files on the server. |
+
+`scan` reads only these files, and it does not change the folder.
 
 ### Do the scan
 
@@ -121,7 +121,7 @@ The first argument is one SBOM, or a folder. In a folder, `scan` reads each file
 
 On 2026-12-31, the scan of the five products took 10 seconds on macOS. It found 21 known faults in the main product and 6 in each of the four other products. The project [accepts](#accept-a-known-fault) all of them, so the exit code was 0.
 
-On the same day, the CI job `sbom` did this procedure on Windows with PowerShell 7. It used more options for `curl.exe`. The report had the same accepted faults and the same libraries that are not checked as the report from macOS. **Not tested:** the commands in Windows PowerShell 5.1.
+On the same day, the CI job `sbom` made the folder with the script in Windows PowerShell 5.1 and did the scan in PowerShell 7. The report had the same number of accepted faults and of libraries that are not checked as the report from macOS. **Not tested:** the scan command in Windows PowerShell 5.1.
 
 ### Read the report
 
@@ -516,13 +516,7 @@ When you add a product, also add an execution for it to the profile. If you do n
 
 The profile pins the generator to one build, in the property `sbom.generator.repository`. Eclipse publishes only nightly builds and can delete old ones. If the pinned build is gone, read [troubleshooting.md](troubleshooting.md#the-build-cannot-find-the-sbom-generator).
 
-A closed network uses a local copy. Give its address on the command line:
-
-```bash
-./mvnw clean package -DskipTests -Psbom -Dsbom.generator.repository=file:/<folder>
-```
-
-The folder contains the unpacked ZIP file from the page of the pinned build (`CBI-p2-SBOM-Products-Updates-<build>.zip`). On 2026-12-31, this copy gave the same entries for all five products as the Eclipse server. That test had a network connection for the other downloads.
+A closed network uses a local copy from the import kit. Refer to [sbom-closed-network.md](sbom-closed-network.md#the-first-import).
 
 ---
 
@@ -550,11 +544,12 @@ The tests start the command line of the tool with small, recorded SBOMs. In the 
 CI runs these tests on macOS (job `build`) and on Windows (job `sbom`). The job `sbom` also does these steps:
 
 1. It does the Windows commands of [Make the SBOMs](#make-the-sboms) and examines the five SBOMs for local paths.
-2. It gets the scanner and the fault data, and compares the checksum of the scanner. A cache keeps the fault data for one week.
+2. It tests the script of the import kit in Windows PowerShell 5.1. Then it makes the import kit with this script and examines the checksums, also with one changed file. A cache keeps the kit for one week. A change of the script or of `distribution/pom.xml` makes a new kit.
 3. It scans the five SBOMs with the real scanner and the accepted faults file. The exit code 4 gives only a warning, because a pull request does not cause a new known fault. The exit codes 1, 2 and 3 fail the job.
 4. It scans the SBOMs again without the accepted faults file and examines the report of the main product. If the report contains no known fault of Logback, Jetty or jQuery, the job fails. It also fails if CVE-2025-11143 of Jetty is missing. This step shows that the scan really finds faults. It does not compare the number, because the fault data changes.
-5. It does the commands of [the small test product](#the-small-test-product).
-6. It uploads the five SBOMs as the artifact `sbom`. In step 3, it uploads the report as the artifact `known-faults`.
+5. It makes and scans the SBOM of the main product again, with the network blocked. Refer to [sbom-closed-network.md](sbom-closed-network.md#tests).
+6. It does the commands of [the small test product](#the-small-test-product).
+7. It uploads the five SBOMs as the artifact `sbom`. In step 3, it uploads the report as the artifact `known-faults`.
 
 On 2026-12-31, the job did all these steps, and they passed.
 

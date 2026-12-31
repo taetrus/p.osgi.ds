@@ -170,10 +170,6 @@ jobs:
     # of main: it reads the generator from download.eclipse.org and the fault data from the OSV server,
     # and a fault of these servers must not block a merge.
     runs-on: windows-latest
-    env:
-      # The checksum comes from osv-scanner_SHA256SUMS of the release. Change the two together, and also docs/sbom.md.
-      OSV_SCANNER_VERSION: 2.8.1
-      OSV_SCANNER_SHA256: aa70d283726977941ff7a0f227601f763b359b68d81f24e8514e7fe7b90809af
     defaults:
       run:
         shell: pwsh
@@ -210,36 +206,39 @@ jobs:
           $hits = @($sboms | Select-String -SimpleMatch -Pattern $paths)
           if ($hits.Count) { $hits | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
 
-      # The import kit: the scanner and the fault data. docs/sbom.md has the same procedure. Change both together.
-      - name: Get the scanner
-        run: |
-          curl.exe -fsSL --retry 3 --create-dirs -o import-kit\osv-scanner.exe "https://github.com/google/osv-scanner/releases/download/v$env:OSV_SCANNER_VERSION/osv-scanner_windows_amd64.exe"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $sha256 = (Get-FileHash import-kit\osv-scanner.exe).Hash
-          if ($sha256 -ne $env:OSV_SCANNER_SHA256) { Write-Host "::error::the scanner has the SHA-256 $sha256"; exit 1 }
+      # The operator of a closed network has only Windows PowerShell 5.1. "powershell" is this version.
+      - name: Test the script of the import kit
+        run: powershell -ExecutionPolicy Bypass -File tools\sbom\scripts_test\import_kit_test.ps1
 
-      # A new week has a new key, so the fault data is never older than one week.
+      # A new week has a new key, so the fault data is never older than one week. A change of the script or of the
+      # generator in the pom also makes a new kit.
       - name: Find the current week
         id: week
         run: '"week=$(Get-Date -UFormat %G-%V)" >> $env:GITHUB_OUTPUT'
 
-      - name: Keep the fault data between the runs
-        id: fault-data
+      - name: Keep the import kit between the runs
+        id: import-kit
         uses: actions/cache@v6
         with:
-          path: |
-            import-kit/osv-scalibr
-            import-kit/fault-data-date.txt
-          key: fault-data-${{ steps.week.outputs.week }}
+          path: import-kit
+          key: import-kit-${{ steps.week.outputs.week }}-${{ hashFiles('tools/sbom/import-kit.ps1', 'distribution/pom.xml') }}
 
-      - name: Get the fault data
-        if: steps.fault-data.outputs.cache-hit != 'true'
+      # The same commands as in docs/sbom-closed-network.md. Change both together.
+      - name: Make the import kit
+        if: steps.import-kit.outputs.cache-hit != 'true'
+        run: powershell -ExecutionPolicy Bypass -File tools\sbom\import-kit.ps1 import-kit
+
+      - name: Examine the import kit, also with one changed file
         run: |
-          foreach ($ecosystem in 'Maven', 'npm') {
-            curl.exe -fsSLR --retry 3 --create-dirs -o "import-kit\osv-scalibr\$ecosystem\all.zip" "https://osv-vulnerabilities.storage.googleapis.com/$ecosystem/all.zip"
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          (Get-Item import-kit\osv-scalibr\*\all.zip | Sort-Object LastWriteTimeUtc)[0].LastWriteTimeUtc.ToString('yyyy-MM-dd') | Set-Content import-kit\fault-data-date.txt
+          powershell -ExecutionPolicy Bypass -File tools\sbom\import-kit.ps1 import-kit -Check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $changed = "$env:RUNNER_TEMP\changed-kit"
+          Copy-Item import-kit $changed -Recurse
+          Add-Content "$changed\spdx\licenses\licenses.json" ' '
+          $result = powershell -ExecutionPolicy Bypass -File tools\sbom\import-kit.ps1 $changed -Check
+          $result
+          if ($LASTEXITCODE -ne 1 -or $result -notcontains '  - spdx/licenses/licenses.json changed or is not complete') { Write-Host '::error::The check did not find the changed file'; exit 1 }
+          exit 0
 
       # In this repository, a known fault that is not an accepted fault (exit code 4) is only a warning, because a pull
       # request did not cause it.
@@ -275,6 +274,11 @@ jobs:
           }
           # If not, the step ends with the exit code of the scan. The expected 4 then fails the job.
           exit 0
+
+      # The scanner and the generator of the kit, and a local web server as the Maven mirror. The script shows that no
+      # program can connect to a public server, and compares the SBOM with the one from the steps above.
+      - name: Make and scan the SBOM of the main product with the network blocked
+        run: .github\verify-windows\closed-network.ps1
 
       # A small product whose bundles come from one folder, with no Maven address. The test finishes its SBOM
       # with the library identity file (exit code 0) and without an entry (exit code 3). Then it scans the SBOM

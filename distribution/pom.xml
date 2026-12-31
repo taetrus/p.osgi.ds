@@ -139,7 +139,8 @@
 				     nightly builds and can delete old ones. If this build is gone, select a new one from
 				     https://download.eclipse.org/cbi/updates/p2-sbom/products/nightly/
 				     and write it also into tools/sbom/folder-product/product/pom.xml.
-				     A closed network gives a local copy: -Dsbom.generator.repository=file:/... -->
+				     tools/sbom/import-kit.ps1 reads this address. A closed network gives its local copy in
+				     settings.xml (docs/sbom-closed-network.md). -->
 				<sbom.generator.repository>https://download.eclipse.org/cbi/updates/p2-sbom/products/nightly/N202612141353</sbom.generator.repository>
 			</properties>
 			<build>
