@@ -19,6 +19,7 @@ Related documents:
 
 - [running.md](running.md): how to run the products.
 - [fat-jar.md](fat-jar.md): the single-JAR delivery model.
+- [sbom.md](sbom.md): the SBOM of each product (profile `sbom`).
 - [testing.md](testing.md): the two test tiers and how to run them.
 - [architecture.md](architecture.md): component and service wiring.
 - [../README.md](../README.md): project overview.
@@ -34,7 +35,7 @@ Related documents:
 | **Java to run** | 8 or newer for the main product, 17 or newer for the ECF and spike products. All shipped bundles and the fat JAR launcher use Java 8 bytecode. |
 | **Maven** | Use the Maven Wrapper: `./mvnw`. On Windows, use `mvnw.cmd` in `cmd.exe` or `.\mvnw.cmd` in PowerShell. On Maven 3.10.2, the full build of this repository fails at `com.kk.pde.ds.chatbot`. The wrapper pins Maven 3.9.16, the version that CI uses. The wrapper reads the version from `.mvn/wrapper/maven-wrapper.properties`. Refer to [troubleshooting.md](troubleshooting.md#maven-310-cannot-build-this-repository). |
 | **Node** (optional) | CI uses Node 22. It is necessary only for the [tests of the Terminal page script](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings). The Maven build does not use it. |
-| **Internet** | Maven must download the target platform dependencies. |
+| **Internet** | Maven must download the target platform dependencies. Only the profile `sbom` also reads from `download.eclipse.org`. |
 
 > **Local JDK note:** Homebrew `mvn` can use a different JDK than `java -version` shows. To use the same JDK as CI on macOS, set `JAVA_HOME=$(/usr/libexec/java_home -v 21)`.
 
@@ -59,6 +60,9 @@ Run all commands from the repository root. On Windows, use `mvnw.cmd` in `cmd.ex
 # "./mvnw clean install -DskipTests" one time before.
 ./mvnw verify -rf :distribution
 
+# Quick build that also makes the raw SBOM of each product (docs/sbom.md)
+./mvnw clean package -DskipTests -Psbom
+
 # Build with debug output
 ./mvnw clean verify -X
 ```
@@ -73,16 +77,19 @@ For the test commands, see [testing.md](testing.md).
 
 Maven Tycho builds this Eclipse PDE / OSGi DS project without an IDE. Tycho resolves the target platform from Maven Central. Then it makes a p2 repository and runnable products for each platform.
 
-GitHub Actions runs the workflow on each push to `main` and on each pull request to `main`. The workflow is [.github/workflows/build.yml](../.github/workflows/build.yml). It has five jobs. The project targets Windows and macOS, so the `build` job runs on macOS. The label is `macos-26-intel`, an x86_64 runner, and the macOS product is also for x86_64. Do not use `macos-latest`, an arm64 runner: on 2026-12-29, GitHub had no free arm64 runner for 4 of 9 runs. GitHub then cancels the job after 15 minutes. The job has these steps:
+GitHub Actions runs the workflow on each push to `main` and on each pull request to `main`. The workflow is [.github/workflows/build.yml](../.github/workflows/build.yml). It has six jobs. The project targets Windows and macOS, so the `build` job runs on macOS. The label is `macos-26-intel`, an x86_64 runner, and the macOS product is also for x86_64. Do not use `macos-latest`, an arm64 runner: on 2026-12-29, GitHub had no free arm64 runner for 4 of 9 runs. GitHub then cancels the job after 15 minutes. The job has these steps:
 
 1. Set up JDK 21 (Temurin) with `actions/setup-java@v6` and `cache: maven`. This step restores two caches: the Maven repository (`~/.m2/repository`) and the Maven distribution of the wrapper (`~/.m2/wrapper/dists`). The other jobs use the same step.
 2. Run `./mvnw --batch-mode --no-transfer-progress clean verify`.
 3. Run `./mvnw --batch-mode --no-transfer-progress -f fatjar clean package`. This step builds the [fat JAR](fat-jar.md) from the product of step 2 and runs the tests of its launcher.
 4. Run `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`. This step tests the PDE-to-Tycho migration tool, which is outside the Tycho reactor.
-5. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh`, and the launcher and the 4 scripts of the ECF and spike products. It also tests that each shell script stops on a system that is not macOS.
-6. Set up Node 22 with `actions/setup-node@v7`. Then run `node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js`. This step tests the [line editor and the settings rules of the Terminal page](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings). The Maven build does not run these tests.
+5. Run `./mvnw --batch-mode --no-transfer-progress -f tools/sbom verify`. This step tests the [SBOM tool](sbom.md), which is also outside the Tycho reactor.
+6. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh`, and the launcher and the 4 scripts of the ECF and spike products. It also tests that each shell script stops on a system that is not macOS.
+7. Set up Node 22 with `actions/setup-node@v7`. Then run `node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js`. This step tests the [line editor and the settings rules of the Terminal page](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings). The Maven build does not run these tests.
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
+
+The `sbom` job runs on `windows-latest`. It runs the tests of the SBOM tool, builds the products with the profile `sbom`, and finishes the SBOM of each product. It fails if the number of SBOMs is not five, or if an SBOM contains a local path. Then it uploads the SBOMs as the artifact `sbom`. Refer to [sbom.md](sbom.md#tests-and-ci).
 
 The `windows-docs-phase` job runs the Windows commands of the docs on `windows-latest`. It runs each command exactly as the doc shows it, in `cmd.exe`, Windows PowerShell 5.1 and PowerShell 7. The job has 24 checks:
 
@@ -122,7 +129,7 @@ The workflow uses the wrapper and not the system `mvn` of the runner. The reason
 
 The wrapper downloads Maven 3.9.16 from Maven Central when `~/.m2/wrapper/dists` does not contain it. With the cache, a job does not download it again. Thus a short Maven Central outage does not stop the job before Maven starts. The cache key is a hash of `.mvn/wrapper/maven-wrapper.properties`. When you change the Maven version in that file, the next run downloads the new version one time.
 
-A branch protection rule on `main` makes 4 of the 5 jobs required. A pull request can merge only when `build`, `docs`, `pde2tycho-windows` and `windows-docs` pass. The rule needs no review. It blocks force pushes to `main` and the deletion of `main`. It also applies to repository admins. If you rename a job, also change the rule. Otherwise GitHub waits for a check with the old name, and no pull request can merge.
+A branch protection rule on `main` makes 4 of the 6 jobs required. A pull request can merge only when `build`, `docs`, `pde2tycho-windows` and `windows-docs` pass. The job `sbom` is not required, because a fault of the Eclipse server must not block a merge. The rule needs no review. It blocks force pushes to `main` and the deletion of `main`. It also applies to repository admins. If you rename a job, also change the rule. Otherwise GitHub waits for a check with the old name, and no pull request can merge.
 
 ---
 
@@ -133,6 +140,7 @@ A branch protection rule on `main` makes 4 of the 5 jobs required. A pull reques
 | **p2 repository** | `distribution/target/repository/` |
 | **Windows archive** | `distribution/target/products/com.kk.pde.ds.product-win32.win32.x86_64.zip` |
 | **macOS archive** | `distribution/target/products/com.kk.pde.ds.product-macosx.cocoa.x86_64.tar.gz` |
+| **SBOM of each product** | `distribution/target/sbom/<product>.cdx.json`, only after the procedure in [sbom.md](sbom.md#make-the-sboms) |
 
 Each archive contains all that the application needs. Unpack it on the target machine. Then run the launcher script in it, or run this command:
 
@@ -337,7 +345,7 @@ These faults have a fix only in a newer major line, or the fixed version did not
 
 #### Dependabot
 
-[.github/dependabot.yml](../.github/dependabot.yml) makes GitHub open a pull request each week for new versions of the GitHub Actions and of the Maven poms (root, `fatjar`, `tools/pde2tycho`).
+[.github/dependabot.yml](../.github/dependabot.yml) makes GitHub open a pull request each week for new versions of the GitHub Actions and of the Maven poms (root, `fatjar`, `tools/pde2tycho`, `tools/sbom`).
 It opens no pull request for a new major version. Do a major update by hand, after a plan. On 2026-12-17, after this rule, Dependabot closed its major-version pull requests for `actions/checkout` and `actions/upload-artifact` (#56, #57). These two updates came by hand on 2026-12-30, to `actions/checkout@v7` and `actions/upload-artifact@v7`. GitHub showed a warning for the old versions, because they use Node 20. All actions of the workflow now use Node 24.
 It also ignores the two versions in `.mvn/wrapper/maven-wrapper.properties`: Maven and the wrapper itself. For these updates, Dependabot starts Maven in a temporary folder without the bundles. Tycho then fails with `Manifest file not found`, and GitHub shows the run as failed. This occurred on 2026-12-24 (Maven 3.10.3) and on 2026-12-30 (wrapper 3.4.0). Update the wrapper by hand, and read [Maven 3.10 cannot build this repository](troubleshooting.md#maven-310-cannot-build-this-repository) first.
 Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Equinox is one of these bundles, also for the fat JAR, because `fatjar/pom.xml` has no version of it. Check them by hand, for example with the OSV database.
@@ -421,7 +429,7 @@ p.osgi.ds/
 ├── pom.xml                           # Parent POM (Tycho build, 21 modules)
 ├── mvnw, mvnw.cmd                    # Maven Wrapper (use these, not the system mvn)
 ├── .mvn/wrapper/                     # Wrapper config (pins Maven 3.9.16)
-├── .github/workflows/build.yml       # CI: 5 jobs on Temurin 21 (see Continuous integration)
+├── .github/workflows/build.yml       # CI: 6 jobs on Temurin 21 (see Continuous integration)
 ├── .github/verify-windows/           # Harness of the windows-docs-phase job
 ├── .github/pull_request_template.md  # PR description, with the documentation checklist
 ├── CLAUDE.md                         # IDE guidance
@@ -589,6 +597,7 @@ p.osgi.ds/
 │   └── src/test/                     # Tests of the launcher with a small product
 │
 ├── tools/pde2tycho/                  # PDE-to-Tycho migration CLI (plain Maven, not in the reactor)
+├── tools/sbom/                       # SBOM tool: finishes the SBOM of a product (plain Maven, not in the reactor)
 │
 └── distribution/                     # Products and p2 repository
     ├── pom.xml
@@ -598,6 +607,7 @@ p.osgi.ds/
     ├── com.kk.pde.ds.spike.master.product
     ├── com.kk.pde.ds.spike.detail.product
     ├── category.xml                  # p2 category structure
+    ├── sbom/project.json             # Project configuration of the SBOM tool
     ├── configuration/
     │   ├── config.ini                # OSGi framework config
     │   ├── logback.xml               # Logging configuration
@@ -640,6 +650,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | `distribution/p2.product` | Main product definition with bundles and start levels |
 | `distribution/com.kk.pde.ds.{ecf.host,ecf.consumer,spike.master,spike.detail}.product` | ECF and spike product definitions |
 | `distribution/category.xml` | p2 repository category structure |
+| `distribution/sbom/project.json` | Project configuration of the SBOM tool: the prefix of our own bundles and the license |
 | `distribution/configuration/config.ini` | OSGi framework configuration |
 | `distribution/configuration/logback.xml` | Logging configuration |
 | `distribution/configuration/configs/*.config` | Health check configurations |
@@ -689,10 +700,11 @@ The tables below give the purpose of the important files. The tree in [Project s
 
 | Metric | Count |
 |--------|-------|
-| Maven modules | 21 in the root pom. The reactor has 22 projects with the parent. `fatjar` and `tools/pde2tycho` build separately. |
+| Maven modules | 21 in the root pom. The reactor has 22 projects with the parent. `fatjar`, `tools/pde2tycho` and `tools/sbom` build separately. |
 | Application bundles | 18 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, openrouter, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
 | Tests | 411 in 50 classes across 13 bundles: 398 plain-JVM (`*Test`) and 13 in-framework (`*IT`). On macOS, one of them is skipped, because it needs a Windows file system. JUnit 5 and Mockito. |
 | Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
+| Tests of the SBOM tool | 38 in one class. They run with the build of the tool and not in the reactor. |
 | Tests of the terminal page script | 45 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |

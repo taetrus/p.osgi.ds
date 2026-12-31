@@ -56,6 +56,7 @@ apply to them. Before you commit a doc change, run
 | `docs/testing.md` | How to select tests, add them to a bundle, and run them (STE, with diagrams) |
 | `docs/adding-tests-to-a-tycho-project.md` | How to apply the two-tier test layout to a different Tycho/PDE project (parent pom XML, steps for each bundle, troubleshooting by error message) |
 | `docs/pde-to-tycho-migration.md` | How to migrate an Eclipse PDE workspace to Tycho with `tools/pde2tycho` (or by hand). Troubleshooting by error message. |
+| `docs/sbom.md` | How to make the SBOM of each product: profile `sbom`, `tools/sbom`, project configuration, exit codes, the generator |
 | `docs/claude-automation-recommendations.md` | Recommended Claude Code automations (hooks, subagents, skills, MCP servers) for this repository |
 | `docs/agents/` | Instructions for the agent skills: issue tracker, triage labels, domain docs (see Agent skills) |
 | `GLOSSARY.md` | The words of this project for the products and their libraries, the tools, the chat and the settings of the chat. Use them in code, issues and documents |
@@ -88,6 +89,12 @@ Use the Maven Wrapper `./mvnw` for all builds. It pins the Maven version that CI
 
 # Test the pde2tycho tool (plain Maven, not in the reactor). CI runs this as a third step.
 ./mvnw -f tools/pde2tycho verify
+
+# Test the SBOM tool (plain Maven, not in the reactor). CI runs this as a fourth step.
+./mvnw -f tools/sbom verify
+
+# Make the raw SBOM of each product. Then finish each one with tools/sbom (docs/sbom.md).
+./mvnw clean package -DskipTests -Psbom
 ```
 
 The build needs JDK 21 or later, because Tycho 5 runs on Java 21. CI uses Temurin 21. The main product runs on Java 8+.
@@ -152,8 +159,11 @@ Full detail: `docs/testing.md`. To apply the layout to a different project: `doc
   rule on `main` requires the 4 CI jobs (`build`, `docs`, `pde2tycho-windows`, `windows-docs`) to pass before a merge.
   The rule needs no review, blocks force pushes and deletion of `main`, and also applies to admins.
 - CI (`.github/workflows/build.yml`, Temurin 21) runs only for a pull request to `main` and a push to `main`.
-  Jobs: `build` (on macOS: full build, fat JAR and its tests, pde2tycho tests, `run_sh_test.sh`, Node tests of the terminal page script), `docs` (on Linux: `check-docs.sh`), `pde2tycho-windows`,
-  and `windows-docs` (4 parallel phases run the Windows commands of the docs through `.github/verify-windows/verify.ps1`).
+  The job `build` (on macOS) does the full build. It also runs the tests of the fat JAR, pde2tycho and the SBOM tool.
+  Then it runs `run_sh_test.sh` and the Node tests of the terminal page script.
+  The job `docs` (on Linux) runs `check-docs.sh`. The job `pde2tycho-windows` runs the pde2tycho tests.
+  The job `windows-docs` runs the Windows commands of the docs in 4 parallel phases, through `.github/verify-windows/verify.ps1`.
+  The job `sbom` (on Windows) tests the SBOM tool and makes the SBOM of each product. It is not a required check, because it reads from the Eclipse server.
   When you add a Windows check, change `expected` of its phase in the workflow. Details: `docs/build.md` (Continuous integration).
 - A change of the base branch of a pull request does not start CI. Push a commit (for example a merge of `main`).
 - Dependabot opens pull requests for the Actions and the poms. It cannot read the `.target` file. Update that file by hand.
@@ -195,6 +205,7 @@ distribution           → p2 repository + product builds
 settings/mcp.json      → MCP client config. The build copies it into the product. No code reads it.
 fatjar                 → Fat JAR: carries the built main product and starts it (built separately, not in the reactor)
 tools/pde2tycho        → PDE-workspace-to-Tycho migration CLI (plain Maven, not in the reactor)
+tools/sbom             → SBOM tool: makes the finished SBOM of a product (plain Maven, not in the reactor)
 tools/doccheck          → Doc checks for CI: ASD-STE100 lint and relative links (check-docs.sh)
 ```
 
@@ -212,6 +223,7 @@ The MCP tool registry has 9 tools: 7 in `mcp.server` (`echo`, `greet`, `system_i
 | `distribution/com.kk.pde.ds.ecf.host.product`, `distribution/com.kk.pde.ds.ecf.consumer.product` | ECF host and ECF consumer products |
 | `distribution/com.kk.pde.ds.spike.master.product`, `distribution/com.kk.pde.ds.spike.detail.product` | Spike master and spike detail products |
 | `distribution/category.xml` | p2 repository category structure |
+| `distribution/sbom/project.json` | Project configuration of `tools/sbom`: the prefix of our own bundles, the license of the project |
 | `distribution/scripts/launch-product.sh`, `distribution/scripts/launch-product.bat` | Launcher of the ECF and spike products. The 4 `run-ecf-*` and `run-spike-*` scripts give only the product, the label and the minimum Java version. Change a rule here, not in the scripts. `run.sh` and `run.bat` do not use it. |
 | `*/META-INF/MANIFEST.MF` | OSGi bundle metadata |
 | `*/OSGI-INF/*.xml` | DS component declarations (hand-written, see Conventions) |
@@ -240,6 +252,7 @@ WebConsole: http://localhost:8080/system/console (`admin` / `admin`). REST: `cur
 | ECF remote services (ports 3288, 3289), EDEF, the pitfalls | `docs/ecf-remote-services.md` |
 | Spike (multi-frame / multi-JVM UI) | `docs/spike-isolation-results.md` |
 | Fat JAR | `docs/fat-jar.md` |
+| SBOM of each product | `docs/sbom.md` |
 
 ## Agent skills
 

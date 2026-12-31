@@ -1,0 +1,67 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:e94c0a17-712c-4558-96e2-e2bcedf5e8a9",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-31T03:09:00Z",
+    "component": {
+      "type": "application",
+      "bom-ref": "meta.root.component",
+      "group": "org.eclipse",
+      "name": "org.eclipse.cbi.p2repo.sbom",
+      "version": "0.1.0.v20260920-0826"
+    }
+  },
+  "components": [
+    {
+      "type": "data",
+      "bom-ref": "metadata/com.kk.pde.ds.product_1.0.0.202612310308",
+      "name": "com.kk.pde.ds.product",
+      "version": "1.0.0.202612310308",
+      "description": "com.kk.pde.ds.product",
+      "scope": "required",
+      "purl": "pkg:p2/com.kk.pde.ds.product@1.0.0.202612310308?classifier=metadata&repository_url=file:/D:/work/project/distribution/target/products/com.kk.pde.ds.product/win32/win32/x86_64/p2/org.eclipse.equinox.p2.engine/profileRegistry/DefaultProfile.profile/"
+    },
+    {
+      "type": "data",
+      "bom-ref": "metadata/tooling.osgi.bundle.default_1.0.0",
+      "name": "tooling.osgi.bundle.default",
+      "version": "1.0.0",
+      "scope": "required",
+      "purl": "pkg:p2/tooling.osgi.bundle.default@1.0.0?classifier=metadata&repository_url=file:/D:/work/project/distribution/target/products/com.kk.pde.ds.product/win32/win32/x86_64/p2/org.eclipse.equinox.p2.engine/profileRegistry/DefaultProfile.profile/"
+    },
+    {
+      "type": "data",
+      "bom-ref": "metadata/toolingwin32.win32.x86_64org.eclipse.equinox.console_1.0.0.202612310308",
+      "name": "toolingwin32.win32.x86_64org.eclipse.equinox.console",
+      "version": "1.0.0.202612310308",
+      "scope": "required",
+      "purl": "pkg:p2/toolingwin32.win32.x86_64org.eclipse.equinox.console@1.0.0.202612310308?classifier=metadata&repository_url=file:/D:/work/project/distribution/target/products/com.kk.pde.ds.product/win32/win32/x86_64/p2/org.eclipse.equinox.p2.engine/profileRegistry/DefaultProfile.profile/"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "meta.root.component",
+      "dependsOn": [
+        "metadata/com.kk.pde.ds.product_1.0.0.202612310308",
+        "metadata/tooling.osgi.bundle.default_1.0.0",
+        "metadata/toolingwin32.win32.x86_64org.eclipse.equinox.console_1.0.0.202612310308"
+      ]
+    },
+    {
+      "ref": "metadata/com.kk.pde.ds.product_1.0.0.202612310308",
+      "dependsOn": [
+        "metadata/tooling.osgi.bundle.default_1.0.0"
+      ]
+    },
+    {
+      "ref": "metadata/tooling.osgi.bundle.default_1.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "metadata/toolingwin32.win32.x86_64org.eclipse.equinox.console_1.0.0.202612310308",
+      "dependsOn": []
+    }
+  ]
+}

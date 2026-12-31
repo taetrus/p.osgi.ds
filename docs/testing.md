@@ -462,9 +462,9 @@ JVM, where there is no framework.
 
 Tier 1 also operates during this command. For Windows, refer to the notes in paragraph C.4.
 
-### C.6 Do the tests of the migration tool and of the fat JAR
+### C.6 Do the tests of the tools and of the fat JAR
 
-The tool `tools/pde2tycho` and the fat JAR (`fatjar`) are not a part of the Tycho reactor. The command in
+The tools `tools/pde2tycho` and `tools/sbom` and the fat JAR (`fatjar`) are not a part of the Tycho reactor. The command in
 paragraph C.1 does not do their tests. The tests of the fat JAR use the framework of the built product, so do the
 command in paragraph C.1 first.
 
@@ -473,15 +473,17 @@ command in paragraph C.1 first.
    ```bash
    ./mvnw -f fatjar clean package
    ./mvnw -f tools/pde2tycho verify
+   ./mvnw -f tools/sbom verify
    ```
 
 For the contents of the fat JAR tests, refer to [fat-jar.md](fat-jar.md#tests).
 
-CI runs these three commands in this sequence:
+CI runs these commands in this sequence:
 
 1. `./mvnw --batch-mode --no-transfer-progress clean verify`
 2. `./mvnw --batch-mode --no-transfer-progress -f fatjar clean package`
 3. `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`
+4. `./mvnw --batch-mode --no-transfer-progress -f tools/sbom verify`
 
 ### C.7 Do the tests of the Terminal page script
 

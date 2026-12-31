@@ -8,6 +8,7 @@ This document lists known problems with the build and the running product. Each 
   - [Maven 3.10 cannot build this repository](#maven-310-cannot-build-this-repository)
   - [An old JDK cannot start Tycho](#an-old-jdk-cannot-start-tycho)
   - [`-pl X -am` cannot find an OSGi bundle](#-pl-x--am-cannot-find-an-osgi-bundle)
+  - [The build cannot find the SBOM generator](#the-build-cannot-find-the-sbom-generator)
 - [Start problems](#start-problems)
   - [The script cannot find the OSGi jar](#the-script-cannot-find-the-osgi-jar)
   - [The shell script does not support the system](#the-shell-script-does-not-support-the-system)
@@ -96,6 +97,24 @@ For the build procedure, refer to [build.md](build.md).
 ```bash
 ./mvnw verify -pl com.kk.pde.ds.target,com.kk.pde.ds.api,com.kk.pde.ds.imp
 ```
+
+### The build cannot find the SBOM generator
+
+**Symptom:** a build with the profile `sbom` stops at the module `distribution` with this error:
+
+```text
+Failed to load p2 repository with ID 'cbi-sbom' from location https://download.eclipse.org/cbi/updates/p2-sbom/products/nightly/...: No repository found at ...
+```
+
+**Cause:** Eclipse publishes only nightly builds of the generator. The pinned build is gone.
+
+**Fix:**
+
+1. Open <https://download.eclipse.org/cbi/updates/p2-sbom/products/nightly/> and select a new build.
+2. Write its address into the property `sbom.generator.repository` of the profile `sbom` in `distribution/pom.xml`.
+3. Make the SBOMs again. Refer to [sbom.md](sbom.md#make-the-sboms).
+
+The normal build does not use the generator, so this error does not stop it.
 
 ## Start problems
 

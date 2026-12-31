@@ -16,6 +16,7 @@ updates:
       - /
       - /fatjar
       - /tools/pde2tycho
+      - /tools/sbom
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
