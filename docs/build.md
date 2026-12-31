@@ -597,7 +597,7 @@ p.osgi.ds/
 │   └── src/test/                     # Tests of the launcher with a small product
 │
 ├── tools/pde2tycho/                  # PDE-to-Tycho migration CLI (plain Maven, not in the reactor)
-├── tools/sbom/                       # SBOM tool: finishes the SBOM of a product (plain Maven, not in the reactor)
+├── tools/sbom/                       # SBOM tool: finishes and scans the SBOM of a product (plain Maven, not in the reactor)
 │   └── folder-product/               # Test product of the tool: all bundles come from one folder (separate build)
 │
 └── distribution/                     # Products and p2 repository
@@ -707,7 +707,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | Application bundles | 18 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, openrouter, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
 | Tests | 411 in 50 classes across 13 bundles: 398 plain-JVM (`*Test`) and 13 in-framework (`*IT`). On macOS, one of them is skipped, because it needs a Windows file system. JUnit 5 and Mockito. |
 | Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
-| Tests of the SBOM tool | 188 in seven classes. They run with the build of the tool and not in the reactor. An eighth class has 3 tests for the [small product from a folder](sbom.md#the-small-test-product). They run only after the build of this product. |
+| Tests of the SBOM tool | 192 in seven classes. They run with the build of the tool and not in the reactor. An eighth class has 3 tests for the [small product from a folder](sbom.md#the-small-test-product). They run only after the build of this product. |
 | Tests of the terminal page script | 45 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |

@@ -124,6 +124,16 @@ class FaultDataTest extends ScanFixture {
 		assertTrue(out.toString().contains("WARNING: the fault data is 46 days old"), out::toString);
 	}
 
+	/** The operator > of Windows PowerShell 5.1 writes UTF-16. */
+	@Test
+	void aDateInADifferentEncodingIsAMissingDate() throws IOException {
+		Files.writeString(kit.resolve("fault-data-date.txt"), "\uFEFF" + LocalDate.now(), StandardCharsets.UTF_16LE);
+
+		assertEquals(4, scan(), err::toString);
+
+		assertEquals("Fault data of an unknown date", text().get(0));
+	}
+
 	@Test
 	void aMissingDateGivesAWarning() throws IOException {
 		Files.delete(kit.resolve("fault-data-date.txt"));
@@ -145,9 +155,5 @@ class FaultDataTest extends ScanFixture {
 
 		assertEquals("Fault data of an unknown date", text().get(0));
 		assertTrue(text().get(1).startsWith("WARNING: no date of the fault data in "), out::toString);
-	}
-
-	private void date(String text) throws IOException {
-		Files.writeString(kit.resolve("fault-data-date.txt"), text + "\r\n");
 	}
 }

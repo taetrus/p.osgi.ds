@@ -22,7 +22,7 @@ abstract class ScanFixture extends FinishFixture {
 	static final String CLEAN = "osv-clean.json";
 	static final String FAULTS = "osv-faults.json";
 
-	private static final boolean WINDOWS = File.separatorChar == '\\';
+	static final boolean WINDOWS = File.separatorChar == '\\';
 
 	Path kit;
 	Path answers;
@@ -35,7 +35,7 @@ abstract class ScanFixture extends FinishFixture {
 		report = tmp.resolve("report/known-faults.xml");
 		answers = Files.createDirectories(tmp.resolve("answers"));
 		kit = Files.createDirectories(tmp.resolve("import kit"));
-		Files.writeString(kit.resolve("fault-data-date.txt"), LocalDate.now() + "\n");
+		date(LocalDate.now().toString());
 		jar(faultData("Maven"), Map.of("GHSA-25qh-j22f-pwp8.json", "{}"));
 		jar(faultData("npm"), Map.of("GHSA-6c3j-c64m-qhgq.json", "{}"));
 
@@ -52,6 +52,11 @@ abstract class ScanFixture extends FinishFixture {
 
 	Path faultData(String ecosystem) {
 		return kit.resolve("osv-scalibr").resolve(ecosystem).resolve("all.zip");
+	}
+
+	/** Writes the date of the fault data, as a command on Windows does it. */
+	void date(String text) throws IOException {
+		Files.writeString(kit.resolve("fault-data-date.txt"), text + "\r\n");
 	}
 
 	/** Prepares the answer of the scanner for the SBOM of a product. */

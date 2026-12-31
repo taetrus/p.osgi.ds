@@ -14,7 +14,7 @@ import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
 
-/** The result of a scan: the known faults of each product, and the libraries that nobody checked. */
+/** The result of a scan: the known faults of each product, and the libraries that the scanner cannot examine. */
 final class ScanReport {
 
 	private final String date;

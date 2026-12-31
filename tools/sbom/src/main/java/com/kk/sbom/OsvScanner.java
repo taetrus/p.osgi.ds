@@ -26,7 +26,7 @@ final class OsvScanner {
 			throw new IOException("no import kit at " + importKit);
 		}
 		kit = importKit.toAbsolutePath().normalize();
-		// On Windows, a script can start a scanner that is in a different folder.
+		// The tests on Windows use a script in the place of the scanner, because they cannot make an .exe file.
 		List<String> names = File.separatorChar == '\\' ? List.of("osv-scanner.exe", "osv-scanner.cmd")
 				: List.of("osv-scanner");
 		program = names.stream().map(kit::resolve).filter(Files::isRegularFile).findFirst()
@@ -55,7 +55,7 @@ final class OsvScanner {
 			return switch (exitCode) {
 				case NO_FAULT -> List.of();
 				case FAULTS -> knownFaults(result);
-				default -> throw new IOException("the scanner gave the exit code " + exitCode + ":\n" + end(log));
+				default -> throw new IOException("the scanner gave the exit code " + exitCode + ":\n" + lastLines(log));
 			};
 		} catch (IOException e) {
 			throw new IOException(sbom + ": " + e.getMessage(), e);
@@ -69,7 +69,7 @@ final class OsvScanner {
 		}
 	}
 
-	private static String end(Path log) throws IOException {
+	private static String lastLines(Path log) throws IOException {
 		List<String> lines = new String(Files.readAllBytes(log), StandardCharsets.UTF_8).lines().toList();
 		return String.join("\n", lines.subList(Math.max(0, lines.size() - LOG_LINES), lines.size()));
 	}

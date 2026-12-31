@@ -64,8 +64,12 @@ public final class Main {
 	/** The arguments of one command. Each option is mandatory and has a value. */
 	private record Arguments(List<Path> files, Map<String, Path> options) {
 
-		/** @param options each option with the words for its value, for example "a folder" */
-		static Arguments parse(List<String> args, int files, Map<String, String> options, String summary)
+		/**
+		 * @param files   the number of arguments that are not options
+		 * @param options each option with the words for its value, for example "a folder"
+		 * @param problem the message for a missing file or option
+		 */
+		static Arguments parse(List<String> args, int files, Map<String, String> options, String problem)
 				throws UsageException {
 			Arguments parsed = new Arguments(new ArrayList<>(), new HashMap<>());
 			for (int i = 0; i < args.size(); i++) {
@@ -82,7 +86,7 @@ public final class Main {
 				}
 			}
 			if (parsed.files.size() != files || parsed.options.size() != options.size()) {
-				throw new UsageException(summary);
+				throw new UsageException(problem);
 			}
 			return parsed;
 		}
@@ -171,7 +175,8 @@ public final class Main {
 		}
 		ScanReport report = new ScanReport(faultData);
 		for (FinishedSbom sbom : all) {
-			report.add(sbom, scanner.scan(sbom.file()));
+			// With nothing to examine, the scanner gives an error. The report shows the number 0.
+			report.add(sbom, sbom.examined() == 0 ? List.of() : scanner.scan(sbom.file()));
 		}
 		report.writeJUnit(junitReport);
 		report.print(out);

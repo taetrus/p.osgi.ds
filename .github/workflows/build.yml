@@ -210,7 +210,7 @@ jobs:
           $hits = @($sboms | Select-String -SimpleMatch -Pattern $paths)
           if ($hits.Count) { $hits | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
 
-      # The import kit: the scanner and the fault data. The same commands as in docs/sbom.md. Change both together.
+      # The import kit: the scanner and the fault data. docs/sbom.md has the same procedure. Change both together.
       - name: Get the scanner
         run: |
           curl.exe -fsSL --retry 3 --create-dirs -o import-kit\osv-scanner.exe "https://github.com/google/osv-scanner/releases/download/v$env:OSV_SCANNER_VERSION/osv-scanner_windows_amd64.exe"

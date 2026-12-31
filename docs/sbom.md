@@ -99,7 +99,7 @@ On Windows, the second command must show `True`. If it shows `False`, do not use
 
 | File in `import-kit/` | Content |
 |-----------------------|---------|
-| `osv-scanner` or `osv-scanner.exe` | The scanner. On Windows, it can also be a script `osv-scanner.cmd` that starts a scanner in a different folder. |
+| `osv-scanner` or `osv-scanner.exe` | The scanner. |
 | `osv-scalibr/Maven/all.zip`, `osv-scalibr/npm/all.zip` | The fault data. The npm data is necessary only if a product contains an npm library, for example jQuery. |
 | `fault-data-date.txt` | The date of the fault data, for example `2026-12-31`. The commands above use the older date of the two files on the server. |
 
@@ -121,7 +121,7 @@ The first argument is one SBOM, or a folder. In a folder, `scan` reads each file
 
 On 2026-12-31, the scan of the five products took 6 seconds on macOS. It found 20 known faults in the main product and 6 in each of the four other products.
 
-**Not tested:** the scan on Windows.
+**Not tested:** the commands for Windows in this section, and the scan on Windows.
 
 ### Read the report
 
@@ -501,6 +501,8 @@ CI runs these tests on macOS (job `build`) and on Windows (job `sbom`). The job 
 5. It does the commands of [the small test product](#the-small-test-product).
 6. It uploads the five SBOMs as the artifact `sbom`. In step 3, it uploads the report as the artifact `known-faults`.
 
+**Not tested:** the steps 2, 3 and 4 in CI, and the scan in step 5.
+
 This job is not a required check of `main`. It reads from the Eclipse server and from the server with the fault data, and a fault of these servers must not block a merge.
 
 On 2026-12-31, the five finished SBOMs agreed with the JSON schema of CycloneDX 1.7. CI does not do this check.
@@ -516,7 +518,7 @@ The job `sbom` also compares the SHA-256 of the browser files on Windows. The fi
 - A vendor bundle can contain the Maven details of only one library, which is a library inside it. The bundle then gets the name of this library and the property `sbom:modified`. The scanner examines the library, but the SBOM does not tell that the bundle has no public identity. Add an entry with `noPublicIdentity` and `contains`.
 - The tool does not compare the `id` of a license with the SPDX list.
 - `scan` accepts only an SBOM that `finish` made. Other SBOMs can have the name of the bundle in the name field, and the scanner then misses known faults.
-- If a product has no library with a library identity, `scan` gives the exit code 1, because the scanner found nothing to examine.
+- If a product has no library with a library identity, `scan` does not start the scanner for it. The report then shows 0 examined libraries, and the exit code is 0 if there is no other problem.
 - `scan` compares the checksums in the ZIP files of the fault data. It does not know if the public server delivered wrong data.
 - The SBOM does not list source code that a project copied into its own packages, for example one class of Commons Collections in `org.eclipse.equinox.registry`. It is not a library with a name and a version.
 - There is no SBOM for the [fat JAR](fat-jar.md). It carries the bundles of the main product.

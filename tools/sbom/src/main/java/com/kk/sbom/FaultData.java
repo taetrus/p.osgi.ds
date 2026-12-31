@@ -3,6 +3,7 @@ package com.kk.sbom;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -57,7 +58,8 @@ record FaultData(Path kit) {
 			return null;
 		}
 		try {
-			LocalDate date = LocalDate.parse(Files.readString(dateFile()).trim());
+			// This encoding can read each file. With UTF-8, a file in a different encoding would stop the scan.
+			LocalDate date = LocalDate.parse(Files.readString(dateFile(), StandardCharsets.ISO_8859_1).trim());
 			// It can already be tomorrow in the time zone of the server. A later date would hide the age of the data.
 			return date.isAfter(LocalDate.now().plusDays(1)) ? null : date;
 		} catch (DateTimeParseException e) {

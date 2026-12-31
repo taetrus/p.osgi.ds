@@ -8,7 +8,8 @@
 	     target platform has no Maven address. It is NOT a module of the main build, because it must not
 	     change the target platform or the products of this repository. Build it, then test the result:
 	       ./mvnw -f tools/sbom/folder-product clean package
-	       ./mvnw -f tools/sbom test -Dtest=FolderProductTest -Dfolder.product=folder-product -->
+	       ./mvnw -f tools/sbom test -Dtest=FolderProductTest -Dfolder.product=folder-product -Dimport.kit=../../import-kit
+	     Without import.kit, the test of the scan does not run (docs/sbom.md). -->
 	<groupId>com.kk.sbom.folder</groupId>
 	<artifactId>folder-product</artifactId>
 	<version>1.0.0-SNAPSHOT</version>

@@ -97,14 +97,15 @@ class ScanTest extends ScanFixture {
 		assertTrue(err.toString().contains("no scanner at " + kit.resolve("osv-scanner")), err::toString);
 	}
 
+	/** For example, the kit contains the scanner for a different system. */
 	@Test
 	void aScannerThatDoesNotStartIsAFailure() throws IOException {
 		Files.delete(scanner());
-		Files.createDirectory(scanner());
+		Files.writeString(kit.resolve(WINDOWS ? "osv-scanner.exe" : "osv-scanner"), "not a program");
 
 		assertEquals(1, scan());
 
-		assertTrue(err.toString().contains("no scanner at " + kit.resolve("osv-scanner")), err::toString);
+		assertTrue(err.toString().contains(output() + ": Cannot run program"), err::toString);
 	}
 
 	@Test

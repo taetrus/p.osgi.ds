@@ -8,10 +8,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import com.kk.sbom.json.Json;
 
 /** The SBOMs that {@code scan} reads, and what it tells about the libraries that the scanner cannot examine. */
 class ScannedSbomTest extends ScanFixture {
@@ -50,6 +53,50 @@ class ScannedSbomTest extends ScanFixture {
 		assertTrue(unidentified().contains("com.kk.pde.ds.api 1.0.0.202612310308 (plugins/com.kk.pde.ds.api_1.0.0.202612310308.jar)"),
 				err::toString);
 		assertFalse(Files.exists(answers.resolve("calls.txt")), "the scanner must not start");
+	}
+
+	/** With a wrong prefix, a bundle of a vendor looks like our own bundle. The recorded reason is stronger. */
+	@Test
+	void aWrongPrefixCannotHideALibraryThatIsNotChecked() throws IOException {
+		raw(text -> text.replace("pkg:maven/org.owasp.encoder/encoder@1.2.3", "pkg:p2/org.owasp.encoder@1.2.3?classifier=osgi.bundle"));
+		identities("""
+				{"bundles": [{"bundle": "org.owasp.encoder", "version": "1.2.3", "noPublicIdentity": "A vendor changed it."}]}""");
+		assertEquals(0, finish(), err::toString);
+		Files.writeString(config, Files.readString(config).replace("com.kk.pde.ds.", "o"));
+		String own = Files.readString(output()).replace("\"com.kk.pde.ds.", "\"o.");
+		Files.writeString(output(), own);
+		answer(PRODUCT, 0, recorded(CLEAN), "");
+
+		assertEquals(0, scan(), err::toString);
+
+		assertTrue(text().contains("  not checked: org.owasp.encoder 1.2.3: A vendor changed it."), out::toString);
+		assertTrue(out.toString().contains("examined libraries: 5, not checked: 1"), out::toString);
+	}
+
+	/** The scanner gives the exit code 128 for such an SBOM. The reports of the other products must stay. */
+	@Test
+	void aProductWithNothingToExamineIsNotAFailure() throws IOException {
+		Map<String, Object> sbom = Json.asObject(finished());
+		Json.asList(sbom.get("components")).removeIf(bundle -> !Json.getString(bundle, "name").startsWith("com.kk.pde.ds."));
+		Json.asList(sbom.get("components")).forEach(bundle -> Json.asObject(bundle).remove("components"));
+		Files.writeString(output(), Json.stringify(sbom));
+
+		assertEquals(0, scan(), err::toString);
+
+		assertTrue(out.toString().contains("known faults: 0, examined libraries: 0, not checked: 0"), out::toString);
+		assertFalse(Files.exists(answers.resolve("calls.txt")), "the scanner must not start");
+	}
+
+	@Test
+	void anSbomWithoutAProductIsAFailure() throws IOException {
+		Map<String, Object> sbom = Json.asObject(finished());
+		sbom.remove("metadata");
+		Files.writeString(output(), Json.stringify(sbom));
+
+		assertEquals(1, scan());
+
+		assertTrue(err.toString().contains(output() + " does not name its product"), err::toString);
+		assertFalse(Files.exists(report));
 	}
 
 	/** Our own bundle can contain a jar of the project. */

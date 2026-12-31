@@ -69,19 +69,22 @@ final class FinishedSbom {
 			sbom.add(bundle, bundleName.startsWith(ownBundlePrefix));
 		}
 		sbom.product = Json.get(json.get("metadata"), "component");
+		if (sbom.product() == null) {
+			throw new IOException(file + " does not name its product");
+		}
 		return sbom;
 	}
 
-	/** @param own tells if the project makes this bundle or jar */
+	/** @param own tells if the project makes this bundle or jar. Only then it needs no library identity. */
 	private void add(Object library, boolean own) {
 		String reason = SbomEntry.property(library, SbomEntry.NO_PUBLIC_IDENTITY);
-		if (!own && reason != null) {
+		if (reason != null) {
 			notChecked.add(new NotChecked(SbomEntry.nameAndVersion(library), reason));
-		} else if (!own && SbomEntry.isUnidentified(library)) {
-			unidentified.add(SbomEntry.describe(library));
-		} else if (!own) {
+		} else if (SbomEntry.identity(library) != null) {
 			examined++;
 			ecosystems.add(PackageAddress.ecosystem(Json.getString(library, "purl")));
+		} else if (!own) {
+			unidentified.add(SbomEntry.describe(library));
 		}
 		List<Object> inside = Json.asList(Json.get(library, "components"));
 		if (inside != null) {

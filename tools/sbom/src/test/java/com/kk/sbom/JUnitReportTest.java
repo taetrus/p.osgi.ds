@@ -61,7 +61,7 @@ class JUnitReportTest extends ScanFixture {
 	void theReportHasTheDateOfTheFaultDataAndTheWarning() throws Exception {
 		answer(PRODUCT, 0, recorded(CLEAN), "");
 		LocalDate date = LocalDate.now().minusDays(100);
-		Files.writeString(kit.resolve("fault-data-date.txt"), date.toString());
+		date(date.toString());
 
 		assertEquals(0, scan(), err::toString);
 
