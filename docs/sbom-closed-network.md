@@ -203,7 +203,7 @@ Then copy the file `tools\sbom\target\sbom.jar` to the same location in the clos
 
 | Program | Requests |
 |---------|----------|
-| `import-kit.ps1` | It downloads the files of the kit. The addresses are the same for each project. The requests contain no data about your bundles. |
+| `import-kit.ps1` | It downloads the files of the kit. The requests contain no data about your bundles. |
 | `sbom finish` and `sbom scan` | No request. `scan` starts the scanner with the option `--offline`. |
 | The generator | It asks a Maven server for the jar and the pom of each bundle that has Maven details. |
 
@@ -226,7 +226,7 @@ Never set the option `advisory` of the generator. It sends the names of all bund
 
 1. Change the version:
    - **Scanner:** change the version and the checksum in `tools/sbom/import-kit.ps1`. The checksum is in the file `osv-scanner_SHA256SUMS` of the release. Change also the commands for macOS in [sbom.md](sbom.md#get-the-scanner-and-the-fault-data).
-   - **Generator:** change the property `sbom.generator.repository` in `distribution/pom.xml`.
+   - **Generator:** change the property `sbom.generator.repository` in `distribution/pom.xml`. In this repository, change it also in `tools/sbom/folder-product/product/pom.xml`.
 2. Make a full import kit and import it. A monthly update does not contain the scanner and the generator.
 3. If the generator changed, unpack it into an empty folder.
 

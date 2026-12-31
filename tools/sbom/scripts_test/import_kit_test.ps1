@@ -128,7 +128,7 @@ Check 'check_needs_a_folder' ($code -eq 1 -and ($out -join ' ').Contains('no-suc
 
 # The full kit. The real scanner has the checksum of its publisher, and the substitute gives a different file.
 Start-ImportKit @{ Folder = 'failed' }
-Check 'scanner_with_a_wrong_checksum_leaves_no_kit' (Test-NoKit 'aa70d283726977941ff7a0f227601f763b359b68d81f24e8514e7fe7b90809af')
+Check 'scanner_with_a_wrong_checksum_leaves_no_kit' (Test-NoKit 'and its publisher gives')
 
 # The generator has the same build as the profile sbom, so the pom gives the address of its ZIP file.
 $pom = '<project><properties><sbom.generator.repository>https://download.example.org/nightly/N1/</sbom.generator.repository></properties></project>'

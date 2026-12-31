@@ -1,4 +1,5 @@
-# Makes the import kit: one folder with all that a closed network needs to make and scan SBOMs (docs/sbom.md).
+# Makes the import kit: the folder with which a closed network makes and scans SBOMs. The closed network also needs its
+# Maven mirror (docs/sbom-closed-network.md).
 # Windows PowerShell 5.1 and curl.exe do the work. Both are a part of Windows.
 #   powershell -ExecutionPolicy Bypass -File tools\sbom\import-kit.ps1 import-kit
 # -Update: only the fault data, its date and its checksums, for the monthly update.
@@ -27,7 +28,7 @@ $faultData = [ordered]@{
     'osv-scalibr/Maven/all.zip' = 'https://osv-vulnerabilities.storage.googleapis.com/Maven/all.zip'
     'osv-scalibr/npm/all.zip' = 'https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip'
 }
-function Get-Tools {
+function Get-ToolAddresses {
     $property = ([xml] [IO.File]::ReadAllText((Resolve-Path -LiteralPath $Pom).ProviderPath)).SelectSingleNode("//*[local-name()='sbom.generator.repository']")
     if (-not $property) { throw "no property sbom.generator.repository in $Pom" }
     $repository = $property.InnerText.Trim().TrimEnd('/')
@@ -93,7 +94,7 @@ function Find-Problems([string]$List, [string[]]$Names) {
 try {
     # .NET does not know the current location of PowerShell.
     $Folder = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Folder).TrimEnd('\', '/')
-    if (-not $Update) { $tools = Get-Tools }
+    if (-not $Update) { $tools = Get-ToolAddresses }
 
     if ($Check) {
         if (-not (Test-Path -LiteralPath $Folder -PathType Container)) { throw "no folder $Folder" }

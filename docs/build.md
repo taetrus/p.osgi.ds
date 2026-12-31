@@ -424,7 +424,7 @@ p.osgi.ds/
 ├── mvnw, mvnw.cmd                    # Maven Wrapper (use these, not the system mvn)
 ├── .mvn/wrapper/                     # Wrapper config (pins Maven 3.9.16)
 ├── .github/workflows/build.yml       # CI: 6 jobs on Temurin 21 (see Continuous integration)
-├── .github/verify-windows/           # Harness of the windows-docs-phase job
+├── .github/verify-windows/           # Harness of the windows-docs-phase job, and the closed-network test of the sbom job
 ├── .github/pull_request_template.md  # PR description, with the documentation checklist
 ├── CLAUDE.md                         # IDE guidance
 ├── README.md                         # Project overview
@@ -639,6 +639,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties` | Maven Wrapper (Maven 3.9.16) |
 | `.github/workflows/build.yml` | CI workflow |
 | `.github/verify-windows/verify.ps1`, `lib.ps1` | Harness of the `windows-docs-phase` job: the Windows commands of the docs and their anchors |
+| `.github/verify-windows/closed-network.ps1` | Test of the `sbom` job: makes and scans the SBOM of the main product with the network blocked. It reads its Maven settings from [sbom-closed-network.md](sbom-closed-network.md#the-first-import). |
 | `.github/pull_request_template.md` | PR description template, with the documentation checklist |
 | `com.kk.pde.ds.target/*.target` | Target platform definition |
 
