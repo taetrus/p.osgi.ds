@@ -121,7 +121,7 @@ The first argument is one SBOM, or a folder. In a folder, `scan` reads each file
 
 On 2026-12-31, the scan of the five products took 6 seconds on macOS. It found 20 known faults in the main product and 6 in each of the four other products.
 
-**Not tested:** the commands for Windows in this section, and the scan on Windows.
+On the same day, the CI job `sbom` did this procedure on Windows with PowerShell 7. It used more options for `curl.exe`. The report had the same known faults and the same libraries that are not checked as the report from macOS. **Not tested:** the commands in Windows PowerShell 5.1.
 
 ### Read the report
 
@@ -436,7 +436,7 @@ On Windows, in PowerShell:
 .\mvnw.cmd -f tools/sbom test "-Dtest=FolderProductTest" "-Dfolder.product=folder-product" "-Dimport.kit=..\..\import-kit"
 ```
 
-On 2026-12-31, the CI job `sbom` did the commands for Windows in PowerShell 7, and the tests passed. These commands did not have the option `import.kit`. **Not tested:** this option on Windows.
+On 2026-12-31, the CI job `sbom` did the commands for Windows in PowerShell 7, and the tests passed.
 
 The first command makes the product and its raw SBOM. The second command finishes this SBOM two times. With the entries in `folder-product/sbom/library-identities.json`, the exit code must be 0 and each bundle must have the expected state. Without an entry, the exit code must be 3 and the message must name each unidentified bundle.
 
@@ -501,7 +501,7 @@ CI runs these tests on macOS (job `build`) and on Windows (job `sbom`). The job 
 5. It does the commands of [the small test product](#the-small-test-product).
 6. It uploads the five SBOMs as the artifact `sbom`. In step 3, it uploads the report as the artifact `known-faults`.
 
-**Not tested:** the steps 2, 3 and 4 in CI, and the scan in step 5.
+On 2026-12-31, the job did all these steps, and they passed.
 
 This job is not a required check of `main`. It reads from the Eclipse server and from the server with the fault data, and a fault of these servers must not block a merge.
 
