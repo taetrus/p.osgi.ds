@@ -273,6 +273,8 @@ jobs:
             Write-Host "$library $($faults.Count)"
             if ($faults.Count -eq 0) { Write-Host "::error::The scan found no known fault of $library"; exit 1 }
           }
+          # If not, the step ends with the exit code of the scan. The expected 4 then fails the job.
+          exit 0
 
       # A small product whose bundles come from one folder, with no Maven address. The test finishes its SBOM
       # with the library identity file (exit code 0) and without an entry (exit code 3). Then it scans the SBOM
