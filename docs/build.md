@@ -706,7 +706,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | Tests | 411 in 50 classes across 13 bundles: 398 plain-JVM (`*Test`) and 13 in-framework (`*IT`). On macOS, one of them is skipped, because it needs a Windows file system. JUnit 5 and Mockito. |
 | Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
 | Tests of the SBOM tool | 226 in nine classes. They run with the build of the tool and not in the reactor. A tenth class has 4 tests for the [small product from a folder](sbom.md#the-small-test-product). They run only after the build of this product. |
-| Tests of the import kit script | 21 in one file. The job `sbom` runs them in Windows PowerShell 5.1. The Maven build does not run them. |
+| Tests of the import kit script | 22 in one file. The job `sbom` runs them in Windows PowerShell 5.1. The Maven build does not run them. |
 | Tests of the terminal page script | 45 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |

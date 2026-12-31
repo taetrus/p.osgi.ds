@@ -145,6 +145,11 @@ Check 'pom_without_a_generator_leaves_no_kit' (Test-NoKit 'no property sbom.gene
 Start-ImportKit @{ Folder = 'update'; Check = $true }
 Check 'check_of_a_full_kit_needs_the_tools' ($code -eq 1 -and $out -ccontains '  - checksums-tools.txt is missing')
 
+# The start with -File, as in the document, in a new process. It has the default pom and gives the exit code.
+$out = @(& (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $importKit update -Check)
+$code = $LASTEXITCODE
+Check 'start_with_file_uses_the_default_pom' ($code -eq 1 -and $out -ccontains '  - checksums-tools.txt is missing')
+
 # A full kit gets a new monthly update: a copy of the update into the kit, as in docs/sbom-closed-network.md.
 Set-Content -LiteralPath "$tmp/pom.xml" $pom
 Copy-Item -Recurse -LiteralPath $update "$tmp/kit"

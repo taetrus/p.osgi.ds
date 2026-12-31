@@ -3,14 +3,17 @@
 #   powershell -ExecutionPolicy Bypass -File tools\sbom\import-kit.ps1 import-kit
 # -Update: only the fault data, its date and its checksums, for the monthly update.
 # -Check: examines the files of the folder after the transfer, and downloads nothing.
-# -Pom: the pom with the profile sbom. It pins the build of the generator, so this script does not name one.
+# -Pom: the pom with the profile sbom, if it is not distribution/pom.xml. It pins the build of the generator, so this
+# script does not name one.
 param(
     [Parameter(Mandatory)][string]$Folder,
     [switch]$Update,
     [switch]$Check,
-    [string]$Pom = "$PSScriptRoot/../../distribution/pom.xml"
+    [string]$Pom
 )
 $ErrorActionPreference = 'Stop'
+# Not a default in "param": Windows PowerShell 5.1 does not know $PSScriptRoot there if it starts with -File.
+if (-not $Pom) { $Pom = "$PSScriptRoot/../../distribution/pom.xml" }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 # The checksum comes from osv-scanner_SHA256SUMS of the release. Change the two together, and also the commands for
