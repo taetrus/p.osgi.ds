@@ -1,0 +1,7 @@
+{
+  "ownBundlePrefix": "com.kk.pde.ds.",
+  "license": {
+    "id": "MIT"
+  },
+  "libraryIdentities": "library-identities.json"
+}

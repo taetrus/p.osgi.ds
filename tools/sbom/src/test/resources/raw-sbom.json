@@ -1,0 +1,319 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:e94c0a17-712c-4558-96e2-e2bcedf5e8a9",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-31T03:09:00Z",
+    "component": {
+      "type": "application",
+      "bom-ref": "meta.root.component",
+      "group": "org.eclipse",
+      "name": "org.eclipse.cbi.p2repo.sbom",
+      "version": "0.1.0.v20260920-0826"
+    }
+  },
+  "components": [
+    {
+      "type": "data",
+      "bom-ref": "metadata/com.kk.pde.ds.product_1.0.0.202612310308",
+      "name": "com.kk.pde.ds.product",
+      "version": "1.0.0.202612310308",
+      "description": "com.kk.pde.ds.product",
+      "scope": "required",
+      "purl": "pkg:p2/com.kk.pde.ds.product@1.0.0.202612310308?classifier=metadata&repository_url=file:/D:/work/project/distribution/target/products/com.kk.pde.ds.product/win32/win32/x86_64/p2/org.eclipse.equinox.p2.engine/profileRegistry/DefaultProfile.profile/"
+    },
+    {
+      "type": "data",
+      "bom-ref": "metadata/tooling.osgi.bundle.default_1.0.0",
+      "name": "tooling.osgi.bundle.default",
+      "version": "1.0.0",
+      "scope": "required",
+      "purl": "pkg:p2/tooling.osgi.bundle.default@1.0.0?classifier=metadata&repository_url=file:/D:/work/project/distribution/target/products/com.kk.pde.ds.product/win32/win32/x86_64/p2/org.eclipse.equinox.p2.engine/profileRegistry/DefaultProfile.profile/"
+    },
+    {
+      "type": "data",
+      "bom-ref": "metadata/toolingwin32.win32.x86_64org.eclipse.equinox.console_1.0.0.202612310308",
+      "name": "toolingwin32.win32.x86_64org.eclipse.equinox.console",
+      "version": "1.0.0.202612310308",
+      "scope": "required",
+      "purl": "pkg:p2/toolingwin32.win32.x86_64org.eclipse.equinox.console@1.0.0.202612310308?classifier=metadata&repository_url=file:/D:/work/project/distribution/target/products/com.kk.pde.ds.product/win32/win32/x86_64/p2/org.eclipse.equinox.p2.engine/profileRegistry/DefaultProfile.profile/"
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/ch.qos.logback.core_1.2.13.jar",
+      "publisher": "QOS.ch",
+      "name": "ch.qos.logback.core",
+      "version": "1.2.13",
+      "description": "Logback Core Module - ​logback-core module",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "07b1586faf220c05821d0f3ed8e2e417e214c83f40641f76e8a90b134c31ff6b"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "EPL-1.0",
+            "url": "https://spdx.org/licenses/EPL-1.0.html"
+          }
+        },
+        {
+          "license": {
+            "id": "LGPL-2.1-only",
+            "url": "https://spdx.org/licenses/LGPL-2.1-only.html"
+          }
+        }
+      ],
+      "purl": "pkg:maven/ch.qos.logback/logback-core@1.2.13",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "http://www.qos.ch"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/com.kk.pde.ds.api_1.0.0.202612310308.jar",
+      "publisher": "KK",
+      "name": "com.kk.pde.ds.api",
+      "version": "1.0.0.202612310308",
+      "description": "com.kk.pde.ds.api",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "eb3e94956144fcda74385ae79a1bc143d0e82e14767c9e39523bc70543ad3fe8"
+        }
+      ],
+      "purl": "pkg:p2/com.kk.pde.ds.api@1.0.0.202612310308?classifier=osgi.bundle&repository_url=file:/D:/work/project/distribution/target/products/com.kk.pde.ds.product/win32/win32/x86_64/"
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/com.kk.pde.ds.chatbot_1.0.0.202612310308.jar",
+      "publisher": "KK",
+      "name": "com.kk.pde.ds.chatbot",
+      "version": "1.0.0.202612310308",
+      "description": "com.kk.pde.ds.chatbot",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bc515b099baf483bac8b3b8a915ed00e0ad2898fd61b3ff393ef660f51f415ea"
+        }
+      ],
+      "purl": "pkg:p2/com.kk.pde.ds.chatbot@1.0.0.202612310308?classifier=osgi.bundle&repository_url=file:/D:/work/project/distribution/target/products/com.kk.pde.ds.product/win32/win32/x86_64/",
+      "components": [
+        {
+          "type": "library",
+          "bom-ref": "plugins/com.kk.pde.ds.chatbot_1.0.0.202612310308.jar^lib/commonmark-0.21.0.jar",
+          "group": "org.commonmark",
+          "name": "commonmark",
+          "version": "0.21.0",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "81084a7035046fe306f0dbf16ef57a68d08ee5c97004ea867e62b5db46e98afb"
+            }
+          ],
+          "purl": "pkg:maven/org.commonmark/commonmark@0.21.0"
+        },
+        {
+          "type": "library",
+          "bom-ref": "plugins/com.kk.pde.ds.chatbot_1.0.0.202612310308.jar^lib/commonmark-ext-gfm-tables-0.21.0.jar",
+          "group": "org.commonmark",
+          "name": "commonmark-ext-gfm-tables",
+          "version": "0.21.0",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "fc05fe991f2254ab0c8f6ccb9f0b6ec1c2b6df350389ed3e411ac6f52e7a75e5"
+            }
+          ],
+          "purl": "pkg:maven/org.commonmark/commonmark-ext-gfm-tables@0.21.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/com.kk.pde.ds.webconsole.terminal_1.0.0.202612310308.jar",
+      "publisher": "KK",
+      "name": "com.kk.pde.ds.webconsole.terminal",
+      "version": "1.0.0.202612310308",
+      "description": "com.kk.pde.ds.webconsole.terminal",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a8ecb43fb94800135e0355734ed579df5939ea040717a40145db9247d5d0ef7a"
+        }
+      ],
+      "purl": "pkg:p2/com.kk.pde.ds.webconsole.terminal@1.0.0.202612310308?classifier=osgi.bundle&repository_url=file:/D:/work/project/distribution/target/products/com.kk.pde.ds.product/win32/win32/x86_64/"
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/org.apache.felix.webconsole_4.3.16.jar",
+      "publisher": "The Apache Software Foundation",
+      "name": "org.apache.felix.webconsole",
+      "version": "4.3.16",
+      "description": "Apache Felix Web Management Console - ​Web Based Management Console for OSGi Frameworks. See http://felix.apache.org/site/apache-felix-web-console.html for more information on this bundle.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5fa8a460bc2c55bc67a09b2b14b323c85085295cf5d2133d6b834d4f5b83b9f6"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0",
+            "url": "https://spdx.org/licenses/Apache-2.0.html"
+          }
+        }
+      ],
+      "purl": "pkg:maven/org.apache.felix/org.apache.felix.webconsole@4.3.16",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "http://felix.apache.org/site/apache-felix-web-console.html"
+        },
+        {
+          "type": "vcs",
+          "url": "scm:svn:http://svn.apache.org/repos/asf/felix/releases/org.apache.felix.webconsole-4.3.16"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/org.eclipse.equinox.console_1.4.800.v20240513-1104.jar",
+      "publisher": "Eclipse.org - Equinox",
+      "name": "org.eclipse.equinox.console",
+      "version": "1.4.800.v20240513-1104",
+      "description": "Console plug-in",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "09f561434ecb1402ba5955104a19538217956eaaa4379903e6cd226384ca3105"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "EPL-2.0",
+            "url": "https://spdx.org/licenses/EPL-2.0.html"
+          }
+        }
+      ],
+      "purl": "pkg:maven/org.eclipse.platform/org.eclipse.equinox.console@1.4.800",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "scm:git:https://github.com/eclipse-equinox/equinox.git?path=bundles/org.eclipse.equinox.console&tag=I20240513-1800&commitId=77ad2e4843eaebf933d4d8ebc100b42538131cf5"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/eclipse-equinox/equinox/issues"
+        },
+        {
+          "type": "website",
+          "url": "https://projects.eclipse.org/projects/eclipse.equinox"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/org.owasp.encoder_1.2.3.jar",
+      "publisher": "OWASP (Open Web-Application Security Project)",
+      "name": "org.owasp.encoder",
+      "version": "1.2.3",
+      "description": "Java Encoder - ​The OWASP Encoders package is a collection of high-performance low-overhead contextual encoders, that when utilized correctly, is an effective tool in preventing Web Application security vulnerabilities such as Cross-Site Scripting.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b09e2cd5c36a7127e091df9be628278b1166b40bc08b9de8196ccddb0cccd67f"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "indeterminate",
+            "url": "https://www.opensource.org/licenses/BSD-3-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:maven/org.owasp.encoder/encoder@1.2.3",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.owasp.org/"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "meta.root.component",
+      "dependsOn": [
+        "metadata/com.kk.pde.ds.product_1.0.0.202612310308",
+        "metadata/tooling.osgi.bundle.default_1.0.0",
+        "metadata/toolingwin32.win32.x86_64org.eclipse.equinox.console_1.0.0.202612310308",
+        "plugins/ch.qos.logback.core_1.2.13.jar",
+        "plugins/com.kk.pde.ds.api_1.0.0.202612310308.jar",
+        "plugins/com.kk.pde.ds.chatbot_1.0.0.202612310308.jar",
+        "plugins/org.eclipse.equinox.console_1.4.800.v20240513-1104.jar",
+        "plugins/org.owasp.encoder_1.2.3.jar",
+        "plugins/com.kk.pde.ds.webconsole.terminal_1.0.0.202612310308.jar",
+        "plugins/org.apache.felix.webconsole_4.3.16.jar"
+      ]
+    },
+    {
+      "ref": "metadata/com.kk.pde.ds.product_1.0.0.202612310308",
+      "dependsOn": [
+        "plugins/org.eclipse.equinox.console_1.4.800.v20240513-1104.jar",
+        "plugins/org.owasp.encoder_1.2.3.jar",
+        "plugins/com.kk.pde.ds.api_1.0.0.202612310308.jar",
+        "plugins/com.kk.pde.ds.chatbot_1.0.0.202612310308.jar",
+        "metadata/tooling.osgi.bundle.default_1.0.0"
+      ]
+    },
+    {
+      "ref": "metadata/tooling.osgi.bundle.default_1.0.0"
+    },
+    {
+      "ref": "metadata/toolingwin32.win32.x86_64org.eclipse.equinox.console_1.0.0.202612310308",
+      "dependsOn": [
+        "plugins/org.eclipse.equinox.console_1.4.800.v20240513-1104.jar"
+      ]
+    },
+    {
+      "ref": "plugins/ch.qos.logback.core_1.2.13.jar",
+      "dependsOn": []
+    },
+    {
+      "ref": "plugins/com.kk.pde.ds.api_1.0.0.202612310308.jar"
+    },
+    {
+      "ref": "plugins/com.kk.pde.ds.chatbot_1.0.0.202612310308.jar",
+      "dependsOn": []
+    },
+    {
+      "ref": "plugins/org.eclipse.equinox.console_1.4.800.v20240513-1104.jar",
+      "dependsOn": []
+    },
+    {
+      "ref": "plugins/org.owasp.encoder_1.2.3.jar"
+    },
+    {
+      "ref": "plugins/com.kk.pde.ds.webconsole.terminal_1.0.0.202612310308.jar"
+    },
+    {
+      "ref": "plugins/org.apache.felix.webconsole_4.3.16.jar"
+    }
+  ]
+}

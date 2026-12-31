@@ -18,6 +18,7 @@ document with the full details.
 2. Push the branch and open a pull request to `main`.
 3. Fill in the pull request template (`.github/pull_request_template.md`): Summary, Verification and Documentation.
 4. Wait for CI. A branch protection rule on `main` requires 4 jobs: `build`, `docs`, `pde2tycho-windows` and `windows-docs`.
+   The job `sbom` is not required.
    The rule needs no review. Force pushes to `main` are blocked. The rule also applies to admins.
 
 CI runs only for a pull request to `main`. If a pull request has a different branch as its base, CI starts after
@@ -44,11 +45,12 @@ build fails (see [troubleshooting.md](troubleshooting.md#maven-310-cannot-build-
 ./mvnw clean verify          # the full build with both test tiers, as CI runs it
 ./mvnw -f fatjar clean package   # the fat JAR and the tests of its launcher, after the full build
 ./mvnw -f tools/pde2tycho verify
+./mvnw -f tools/sbom verify
 node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js   # after a change of the Terminal page script
 ```
 
 - Put tests in the `src_test/` folder of the bundle, never in `src/test/java`. Read [testing.md](testing.md).
-  Only `fatjar` and `tools/pde2tycho` use `src/test/java`, because they are plain Maven projects.
+  Only `fatjar`, `tools/pde2tycho` and `tools/sbom` use `src/test/java`, because they are plain Maven projects.
 - The line editor and the settings rules of the Terminal page have tests for the test runner of Node, in
   `com.kk.pde.ds.webconsole.terminal/res_test/`.
   Read [webconsole-terminal.md](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings).
@@ -80,3 +82,7 @@ node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js   
 Dependabot opens pull requests for the GitHub Actions and the Maven poms. It cannot read the target platform
 file (`com.kk.pde.ds.target/com.kk.pde.ds.target.target`). Update that file by hand. Read
 [build.md, Dependabot](build.md#dependabot).
+
+A bundle from a different project can contain more libraries. When you change the version of such a bundle, or a browser file
+of a different project, the job `sbom` fails until you examine its entry again. Read
+[sbom.md, When `finish` asks for a new review](sbom.md#when-finish-asks-for-a-new-review).

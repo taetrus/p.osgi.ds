@@ -14,3 +14,8 @@ console-tee.ps1 text eol=crlf
 # Maven Wrapper scripts
 mvnw text eol=lf
 *.cmd text eol=crlf
+
+# Browser files of other projects. They keep their bytes, because the SBOM tool compares their SHA-256
+# (distribution/sbom/library-identities.json). The conversion of line endings on Windows changes it.
+com.kk.pde.ds.webconsole.terminal/res/xterm.* -text
+com.kk.pde.ds.webconsole.terminal/res/addon-*.js -text

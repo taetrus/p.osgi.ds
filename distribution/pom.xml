@@ -124,4 +124,109 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<!--
+			The SBOM of each product: ./mvnw clean package -DskipTests -Psbom
+			The normal build does not use this profile and does not contact the Eclipse server.
+			The result is the raw SBOM of the generator. "sbom finish" of tools/sbom makes the
+			finished SBOM from it (docs/sbom.md).
+		-->
+		<profile>
+			<id>sbom</id>
+			<properties>
+				<!-- The p2 repository of the generator, pinned to one build. Eclipse publishes only
+				     nightly builds and can delete old ones. If this build is gone, select a new one from
+				     https://download.eclipse.org/cbi/updates/p2-sbom/products/nightly/
+				     and write it also into tools/sbom/folder-product/product/pom.xml.
+				     A closed network gives a local copy: -Dsbom.generator.repository=file:/... -->
+				<sbom.generator.repository>https://download.eclipse.org/cbi/updates/p2-sbom/products/nightly/N202612141353</sbom.generator.repository>
+			</properties>
+			<build>
+				<plugins>
+					<!-- After the plugins of the main build, so each product is complete (same phase, later in the order). -->
+					<plugin>
+						<groupId>org.eclipse.tycho</groupId>
+						<artifactId>tycho-sbom-plugin</artifactId>
+						<version>${tycho.version}</version>
+						<configuration>
+							<!-- Also the jars on the Bundle-ClassPath of a bundle (commonmark in the chatbot).
+							     This option has no command-line property. -->
+							<process-bundle-classpath>true</process-bundle-classpath>
+							<generatorRepository>
+								<id>cbi-sbom</id>
+								<layout>p2</layout>
+								<url>${sbom.generator.repository}</url>
+							</generatorRepository>
+							<!-- Nobody uses the XML file and the index, but without these options the generator writes
+							     them into target/. Each execution replaces them. -->
+							<xmlOutputs>${project.build.directory}/sbom-raw</xmlOutputs>
+							<index>${project.build.directory}/sbom-raw/index.html</index>
+							<!-- Never set "advisory": it sends the bundle names and the local paths to api.osv.dev. -->
+						</configuration>
+						<!-- One execution and one output folder for each product. The option "installations" (plural)
+						     wrote no SBOM and reported success, and the generator names each file after this module.
+						     The Windows folder is sufficient: the libraries are the same on macOS. -->
+						<executions>
+							<execution>
+								<id>sbom-com.kk.pde.ds.product</id>
+								<phase>package</phase>
+								<goals>
+									<goal>generator</goal>
+								</goals>
+								<configuration>
+									<installation>${project.build.directory}/products/com.kk.pde.ds.product/win32/win32/x86_64</installation>
+									<jsonOutputs>${project.build.directory}/sbom-raw/com.kk.pde.ds.product</jsonOutputs>
+								</configuration>
+							</execution>
+							<execution>
+								<id>sbom-com.kk.pde.ds.ecf.host.product</id>
+								<phase>package</phase>
+								<goals>
+									<goal>generator</goal>
+								</goals>
+								<configuration>
+									<installation>${project.build.directory}/products/com.kk.pde.ds.ecf.host.product/win32/win32/x86_64</installation>
+									<jsonOutputs>${project.build.directory}/sbom-raw/com.kk.pde.ds.ecf.host.product</jsonOutputs>
+								</configuration>
+							</execution>
+							<execution>
+								<id>sbom-com.kk.pde.ds.ecf.consumer.product</id>
+								<phase>package</phase>
+								<goals>
+									<goal>generator</goal>
+								</goals>
+								<configuration>
+									<installation>${project.build.directory}/products/com.kk.pde.ds.ecf.consumer.product/win32/win32/x86_64</installation>
+									<jsonOutputs>${project.build.directory}/sbom-raw/com.kk.pde.ds.ecf.consumer.product</jsonOutputs>
+								</configuration>
+							</execution>
+							<execution>
+								<id>sbom-com.kk.pde.ds.spike.master.product</id>
+								<phase>package</phase>
+								<goals>
+									<goal>generator</goal>
+								</goals>
+								<configuration>
+									<installation>${project.build.directory}/products/com.kk.pde.ds.spike.master.product/win32/win32/x86_64</installation>
+									<jsonOutputs>${project.build.directory}/sbom-raw/com.kk.pde.ds.spike.master.product</jsonOutputs>
+								</configuration>
+							</execution>
+							<execution>
+								<id>sbom-com.kk.pde.ds.spike.detail.product</id>
+								<phase>package</phase>
+								<goals>
+									<goal>generator</goal>
+								</goals>
+								<configuration>
+									<installation>${project.build.directory}/products/com.kk.pde.ds.spike.detail.product/win32/win32/x86_64</installation>
+									<jsonOutputs>${project.build.directory}/sbom-raw/com.kk.pde.ds.spike.detail.product</jsonOutputs>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>

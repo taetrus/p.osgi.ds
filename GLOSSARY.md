@@ -22,6 +22,10 @@ _Avoid_: embedded dependency, transitive dependency
 The public name and version that fault databases use for a library, for example its Maven name. The name of a bundle is not a library identity.
 _Avoid_: coordinates, purl
 
+**Library identity file**:
+The reviewed file that records which library a bundle is, and which hidden libraries are inside it. If a bundle or a library has no library identity, the file gives the reason.
+_Avoid_: mapping file, override file
+
 **Unidentified bundle**:
 A bundle that has no library identity and that nobody reviewed.
 _Avoid_: unknown library

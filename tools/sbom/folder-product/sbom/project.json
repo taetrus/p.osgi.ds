@@ -1,0 +1,7 @@
+{
+  "ownBundlePrefix": "com.example.",
+  "license": {
+    "id": "MIT"
+  },
+  "libraryIdentities": "library-identities.json"
+}

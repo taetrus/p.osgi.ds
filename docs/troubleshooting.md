@@ -8,6 +8,8 @@ This document lists known problems with the build and the running product. Each 
   - [Maven 3.10 cannot build this repository](#maven-310-cannot-build-this-repository)
   - [An old JDK cannot start Tycho](#an-old-jdk-cannot-start-tycho)
   - [`-pl X -am` cannot find an OSGi bundle](#-pl-x--am-cannot-find-an-osgi-bundle)
+  - [The build cannot find the SBOM generator](#the-build-cannot-find-the-sbom-generator)
+  - [The SBOM tool reports a changed browser file that nobody changed](#the-sbom-tool-reports-a-changed-browser-file-that-nobody-changed)
 - [Start problems](#start-problems)
   - [The script cannot find the OSGi jar](#the-script-cannot-find-the-osgi-jar)
   - [The shell script does not support the system](#the-shell-script-does-not-support-the-system)
@@ -96,6 +98,46 @@ For the build procedure, refer to [build.md](build.md).
 ```bash
 ./mvnw verify -pl com.kk.pde.ds.target,com.kk.pde.ds.api,com.kk.pde.ds.imp
 ```
+
+### The build cannot find the SBOM generator
+
+**Symptom:** a build with the profile `sbom` stops at the module `distribution` with this error:
+
+```text
+Failed to load p2 repository with ID 'cbi-sbom' from location https://download.eclipse.org/cbi/updates/p2-sbom/products/nightly/...: No repository found at ...
+```
+
+**Cause:** Eclipse publishes only nightly builds of the generator. The pinned build is gone.
+
+**Fix:**
+
+1. Open <https://download.eclipse.org/cbi/updates/p2-sbom/products/nightly/> and select a new build.
+2. Write its address into the property `sbom.generator.repository` of the profile `sbom` in `distribution/pom.xml`. Write it also into `tools/sbom/folder-product/product/pom.xml`, the test product of the SBOM tool.
+3. Make the SBOMs again. Refer to [sbom.md](sbom.md#make-the-sboms).
+
+The normal build does not use the generator, so this error does not stop it.
+
+### The SBOM tool reports a changed browser file that nobody changed
+
+**Symptom:** on Windows, `sbom finish` gives the exit code 3 with this message, but nobody changed the file:
+
+```text
+com.kk.pde.ds.webconsole.terminal: the file res/xterm.js changed, its SHA-256 is now ...
+```
+
+**Cause:** Git for Windows can change the line endings of a file (`core.autocrlf`). The file then has a different SHA-256.
+The file `.gitattributes` prevents this for the browser files of other projects since 2026-12-31. Git does not change the files
+that are already in your working copy. After the update, `git status` shows them as changed. Do not commit them.
+
+**Fix:**
+
+1. Delete the files `xterm.js`, `xterm.css`, `addon-fit.js` and `addon-search.js` in `com.kk.pde.ds.webconsole.terminal/res/`.
+2. Get them again: `git checkout -- com.kk.pde.ds.webconsole.terminal/res`
+3. Build the products and make the SBOMs again. Refer to [sbom.md](sbom.md#make-the-sboms).
+
+A test on macOS with `core.autocrlf=true` showed the symptom and the fix. This procedure is not tested on Windows.
+
+If you add a browser file of a different project, also add a rule for it to `.gitattributes`.
 
 ## Start problems
 

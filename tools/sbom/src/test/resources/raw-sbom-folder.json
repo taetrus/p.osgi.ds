@@ -1,0 +1,364 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:666740ba-b47a-482e-9aa7-b903f0ad729d",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-31T07:51:35Z",
+    "component": {
+      "type": "application",
+      "bom-ref": "meta.root.component",
+      "group": "org.eclipse",
+      "name": "org.eclipse.cbi.p2repo.sbom",
+      "version": "0.1.0.v20260920-0826"
+    }
+  },
+  "components": [
+    {
+      "type": "data",
+      "bom-ref": "metadata/com.kk.pde.ds.product_1.0.0",
+      "name": "com.kk.pde.ds.product",
+      "version": "1.0.0",
+      "description": "Folder product",
+      "scope": "required",
+      "purl": "pkg:p2/com.kk.pde.ds.product@1.0.0?classifier=metadata&repository_url=file:/D:/work/project/target/products/com.kk.pde.ds.product/win32/win32/x86_64/p2/org.eclipse.equinox.p2.engine/profileRegistry/DefaultProfile.profile/"
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/com.example.app_1.0.0.jar",
+      "name": "com.example.app",
+      "version": "1.0.0",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ade808d2114539cd424bb4629982634d54a32383092ff10f853d828c5d01a92e"
+        }
+      ],
+      "purl": "pkg:p2/com.example.app@1.0.0?classifier=osgi.bundle&repository_url=file:/D:/work/project/target/products/com.kk.pde.ds.product/win32/win32/x86_64/"
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/com.vendor.client_3.1.4.jar",
+      "name": "com.vendor.client",
+      "version": "3.1.4",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8ec45c0143921150aa54a949adced3381921bf032aeda746c7d7f27111387427"
+        }
+      ],
+      "purl": "pkg:p2/com.vendor.client@3.1.4?classifier=osgi.bundle&repository_url=file:/D:/work/project/target/products/com.kk.pde.ds.product/win32/win32/x86_64/"
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/com.vendor.driver_7.0.0",
+      "name": "com.vendor.driver",
+      "version": "7.0.0",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8601367b010606df57ab85fefc1356984ffc44461a1cd64b37add18b0a4bfd62"
+        }
+      ],
+      "purl": "pkg:p2/com.vendor.driver@7.0.0?classifier=osgi.bundle&repository_url=file:/D:/work/project/target/products/com.kk.pde.ds.product/win32/win32/x86_64/"
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/com.vendor.sdk_4.2.0.jar",
+      "name": "com.vendor.sdk",
+      "version": "4.2.0",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "663266a60c81a1729d1c8fc61154081965fb5cbb517ba801082917278dd83c25"
+        }
+      ],
+      "purl": "pkg:p2/com.vendor.sdk@4.2.0?classifier=osgi.bundle&repository_url=file:/D:/work/project/target/products/com.kk.pde.ds.product/win32/win32/x86_64/",
+      "components": [
+        {
+          "type": "library",
+          "bom-ref": "plugins/com.vendor.sdk_4.2.0.jar^lib/parser.jar",
+          "group": "org.commonmark",
+          "name": "commonmark",
+          "version": "0.21.0",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "81084a7035046fe306f0dbf16ef57a68d08ee5c97004ea867e62b5db46e98afb"
+            }
+          ],
+          "purl": "pkg:maven/org.commonmark/commonmark@0.21.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/org.apache.commons.commons-fileupload_1.5.0.jar",
+      "publisher": "The Apache Software Foundation",
+      "name": "org.apache.commons.commons-fileupload",
+      "version": "1.5.0",
+      "description": "Apache Commons FileUpload - ​The Apache Commons FileUpload component provides a simple yet flexible means of adding support for multipart file upload functionality to servlets and web applications.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "51f7b3dcb4e50c7662994da2f47231519ff99707a5c7fb7b05f4c4d3a1728c14"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0",
+            "url": "https://spdx.org/licenses/Apache-2.0.html"
+          }
+        }
+      ],
+      "purl": "pkg:maven/commons-fileupload/commons-fileupload@1.5"
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/org.apache.commons.commons-io_2.11.0.jar",
+      "publisher": "The Apache Software Foundation",
+      "name": "org.apache.commons.commons-io",
+      "version": "2.11.0",
+      "description": "Apache Commons IO - ​The Apache Commons IO library contains utility classes, stream implementations, file filters,file comparators, endian transformation classes, and much more.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d9041bad1d14298458cfc0c97359c06efbba1ee5b733be96187d75708a956355"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0",
+            "url": "https://spdx.org/licenses/Apache-2.0.html"
+          }
+        }
+      ],
+      "purl": "pkg:p2/org.apache.commons.commons-io@2.11.0?classifier=osgi.bundle&repository_url=file:/D:/work/project/target/products/com.kk.pde.ds.product/win32/win32/x86_64/",
+      "pedigree": {
+        "ancestors": [
+          {
+            "type": "library",
+            "bom-ref": "plugins/org.apache.commons.commons-io_2.11.0.jar^",
+            "group": "commons-io",
+            "name": "commons-io",
+            "version": "2.11.0",
+            "hashes": [
+              {
+                "alg": "SHA-256",
+                "content": "961b2f6d87dbacc5d54abf45ab7a6e2495f89b75598962d8c723cea9bc210908"
+              }
+            ],
+            "licenses": [
+              {
+                "license": {
+                  "id": "Apache-2.0",
+                  "url": "https://spdx.org/licenses/Apache-2.0.html"
+                }
+              }
+            ],
+            "purl": "pkg:maven/commons-io/commons-io@2.11.0"
+          }
+        ],
+        "notes": "Added extra.txt"
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/org.eclipse.osgi_3.23.0.v20250228-0640.jar",
+      "publisher": "Eclipse.org - Equinox",
+      "name": "org.eclipse.osgi",
+      "version": "3.23.0.v20250228-0640",
+      "description": "OSGi System Bundle - ​OSGi System Bundle",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1ac113541a19f0c72c0421fb24058defca7e3c6f282e5ee73f14d2768a9ae653"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0",
+            "url": "https://spdx.org/licenses/Apache-2.0.html"
+          }
+        },
+        {
+          "license": {
+            "id": "EPL-2.0",
+            "url": "https://spdx.org/licenses/EPL-2.0.html"
+          }
+        }
+      ],
+      "purl": "pkg:p2/org.eclipse.osgi@3.23.0.v20250228-0640?classifier=osgi.bundle&repository_url=file:/D:/work/project/target/products/com.kk.pde.ds.product/win32/win32/x86_64/"
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/org.owasp.encoder_1.2.3.jar",
+      "publisher": "OWASP (Open Web-Application Security Project)",
+      "name": "org.owasp.encoder",
+      "version": "1.2.3",
+      "description": "Java Encoder - ​The OWASP Encoders package is a collection of high-performance low-overhead contextual encoders, that when utilized correctly, is an effective tool in preventing Web Application security vulnerabilities such as Cross-Site Scripting.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "411c39eac402224ab270cbe530ae35233dc783c3f1b0b21b9d895537f639e9e3"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "indeterminate",
+            "url": "https://www.opensource.org/licenses/BSD-3-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:p2/org.owasp.encoder@1.2.3?classifier=osgi.bundle&repository_url=file:/D:/work/project/target/products/com.kk.pde.ds.product/win32/win32/x86_64/"
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/com.vendor.nested_1.0.0.jar",
+      "name": "com.vendor.nested",
+      "version": "1.0.0",
+      "description": "com.vendor.nested",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "edb44983e0abb5367c11235624b22271017866d4f588d4550cb64c92359c5ff1"
+        }
+      ],
+      "purl": "pkg:p2/com.vendor.nested@1.0.0?classifier=osgi.bundle&repository_url=file:/D:/work/project/target/products/com.kk.pde.ds.product/win32/win32/x86_64/",
+      "components": [
+        {
+          "type": "library",
+          "bom-ref": "plugins/com.vendor.nested_1.0.0.jar^lib/cio.jar",
+          "name": "lib/cio.jar",
+          "version": "2.16.1",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "bb69168902e6e9ddb31cb643524487741838b46b048130b3bb1e632e10ebce23"
+            }
+          ],
+          "licenses": [
+            {
+              "license": {
+                "id": "Apache-2.0",
+                "url": "https://spdx.org/licenses/Apache-2.0.html"
+              }
+            }
+          ],
+          "pedigree": {
+            "ancestors": [
+              {
+                "type": "library",
+                "bom-ref": "plugins/com.vendor.nested_1.0.0.jar^lib/cio.jar^",
+                "group": "commons-io",
+                "name": "commons-io",
+                "version": "2.16.1",
+                "hashes": [
+                  {
+                    "alg": "SHA-256",
+                    "content": "f41f7baacd716896447ace9758621f62c1c6b0a91d89acee488da26fc477c84f"
+                  }
+                ],
+                "licenses": [
+                  {
+                    "license": {
+                      "id": "Apache-2.0",
+                      "url": "https://spdx.org/licenses/Apache-2.0.html"
+                    }
+                  }
+                ],
+                "purl": "pkg:maven/commons-io/commons-io@2.16.1"
+              }
+            ],
+            "notes": "Added extra.txt"
+          }
+        },
+        {
+          "type": "library",
+          "bom-ref": "plugins/com.vendor.nested_1.0.0.jar^lib/secret-1.2.jar",
+          "name": "lib/secret-1.2.jar",
+          "scope": "required",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "0c1a29e7f86dd767f72aa3388a577e91995da399f6f8d69f7d8f852f24c1fb0f"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/com.vendor.suite_1.0.0.jar",
+      "name": "com.vendor.suite",
+      "version": "1.0.0",
+      "description": "com.vendor.suite",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c3afedecfc143b60407f2a7fd5aa027232b10aeb686d7f3183510984c7a96519"
+        }
+      ],
+      "purl": "pkg:p2/com.vendor.suite@1.0.0?classifier=osgi.bundle&repository_url=file:/D:/work/project/target/products/com.kk.pde.ds.product/win32/win32/x86_64/",
+      "pedigree": {
+        "ancestors": [
+          {
+            "type": "library",
+            "bom-ref": "plugins/com.vendor.suite_1.0.0.jar^",
+            "group": "commons-fileupload",
+            "name": "commons-fileupload",
+            "version": "1.5.0",
+            "hashes": [
+              {
+                "alg": "SHA-256",
+                "content": "51f7b3dcb4e50c7662994da2f47231519ff99707a5c7fb7b05f4c4d3a1728c14"
+              }
+            ],
+            "licenses": [
+              {
+                "license": {
+                  "id": "Apache-2.0",
+                  "url": "https://spdx.org/licenses/Apache-2.0.html"
+                }
+              }
+            ],
+            "purl": "pkg:maven/commons-fileupload/commons-fileupload@1.5"
+          }
+        ],
+        "notes": "Added META-INF/maven/commons-io/commons-io/pom.properties, Removed META-INF/LICENSE.txt, Removed META-INF/NOTICE.txt"
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "meta.root.component",
+      "dependsOn": [
+        "metadata/com.kk.pde.ds.product_1.0.0",
+        "plugins/com.example.app_1.0.0.jar",
+        "plugins/com.vendor.client_3.1.4.jar",
+        "plugins/com.vendor.driver_7.0.0",
+        "plugins/com.vendor.sdk_4.2.0.jar",
+        "plugins/org.apache.commons.commons-fileupload_1.5.0.jar",
+        "plugins/org.apache.commons.commons-io_2.11.0.jar",
+        "plugins/org.eclipse.osgi_3.23.0.v20250228-0640.jar",
+        "plugins/org.owasp.encoder_1.2.3.jar",
+        "plugins/com.vendor.nested_1.0.0.jar",
+        "plugins/com.vendor.suite_1.0.0.jar"
+      ]
+    }
+  ]
+}

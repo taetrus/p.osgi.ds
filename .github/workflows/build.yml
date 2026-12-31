@@ -37,6 +37,9 @@ jobs:
       - name: Test pde2tycho (migration tool, outside the Tycho reactor)
         run: ./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify
 
+      - name: Test the SBOM tool (outside the Tycho reactor)
+        run: ./mvnw --batch-mode --no-transfer-progress -f tools/sbom verify
+
       - name: Test the shell scripts (console log file, launcher of the ECF and spike products)
         run: bash distribution/scripts_test/run_sh_test.sh
 
@@ -160,3 +163,59 @@ jobs:
 
       - name: Test pde2tycho on Windows
         run: .\mvnw.cmd --batch-mode --no-transfer-progress -f tools/pde2tycho verify
+
+  sbom:
+    # Makes the SBOM of each product (docs/sbom.md). It runs on Windows, because the target project
+    # of this reference has Windows runners. This job is NOT a required check of main: it reads the
+    # generator from download.eclipse.org, and a fault of that server must not block a merge.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Test the SBOM tool on Windows
+        run: .\mvnw.cmd --batch-mode --no-transfer-progress -f tools/sbom verify
+
+      - name: Build the products and their raw SBOMs
+        run: .\mvnw.cmd --batch-mode --no-transfer-progress clean package -DskipTests -Psbom
+
+      # The same loop as in docs/sbom.md. Change both together.
+      - name: Finish the SBOM of each product
+        run: |
+          foreach ($product in Get-ChildItem distribution\target\products -Directory) {
+            tools\sbom\sbom.bat finish "distribution\target\sbom-raw\$($product.Name)\distribution.json" $product.FullName --config distribution\sbom\project.json -o distribution\target\sbom
+            if ($LASTEXITCODE -ne 0) { break }
+          }
+          exit $LASTEXITCODE
+
+      - name: Five SBOMs, and no local path in them
+        run: |
+          $sboms = @(Get-ChildItem distribution\target\sbom\*.cdx.json)
+          if ($sboms.Count -ne 5) { Write-Host "::error::$($sboms.Count) SBOMs, expected 5"; exit 1 }
+          $paths = 'file:', $env:GITHUB_WORKSPACE.Replace('\', '/'), $env:GITHUB_WORKSPACE.Replace('\', '\\')
+          $hits = @($sboms | Select-String -SimpleMatch -Pattern $paths)
+          if ($hits.Count) { $hits | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+
+      # A small product whose bundles come from one folder, with no Maven address. The test finishes its SBOM
+      # with the library identity file (exit code 0) and without an entry (exit code 3).
+      # The same commands as in docs/sbom.md. Change both together.
+      - name: Build the product from a folder and its raw SBOM
+        run: .\mvnw.cmd --batch-mode --no-transfer-progress -f tools/sbom/folder-product clean package
+
+      - name: Test the SBOM of the product from a folder
+        run: .\mvnw.cmd --batch-mode --no-transfer-progress -f tools/sbom test "-Dtest=FolderProductTest" "-Dfolder.product=folder-product"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sbom
+          path: distribution/target/sbom/*.cdx.json
+          if-no-files-found: error
