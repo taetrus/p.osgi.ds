@@ -112,7 +112,7 @@ Failed to load p2 repository with ID 'cbi-sbom' from location https://download.e
 **Fix:**
 
 1. Open <https://download.eclipse.org/cbi/updates/p2-sbom/products/nightly/> and select a new build.
-2. Write its address into the property `sbom.generator.repository` of the profile `sbom` in `distribution/pom.xml`.
+2. Write its address into the property `sbom.generator.repository` of the profile `sbom` in `distribution/pom.xml`. Write it also into `tools/sbom/folder-product/product/pom.xml`, the test product of the SBOM tool.
 3. Make the SBOMs again. Refer to [sbom.md](sbom.md#make-the-sboms).
 
 The normal build does not use the generator, so this error does not stop it.

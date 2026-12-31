@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?pde version="3.5"?>
+<product name="Folder product" uid="folder.product" version="1.0.0" type="bundles" includeLaunchers="false" autoIncludeRequirements="false">
+	<configIni use="default"/>
+	<plugins>
+		<plugin id="com.example.app"/>
+		<plugin id="com.vendor.client"/>
+		<plugin id="com.vendor.driver"/>
+		<plugin id="com.vendor.sdk"/>
+		<plugin id="org.apache.commons.commons-fileupload"/>
+		<plugin id="org.apache.commons.commons-io"/>
+		<plugin id="org.apache.felix.http.servlet-api"/>
+		<plugin id="org.eclipse.osgi"/>
+		<plugin id="org.owasp.encoder"/>
+	</plugins>
+</product>

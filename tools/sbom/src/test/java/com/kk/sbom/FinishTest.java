@@ -44,7 +44,7 @@ class FinishTest extends FinishFixture {
 		}
 		Collections.reverse(components); // the bundle is now before the product
 		Files.writeString(raw, Json.stringify(sbom));
-		Path product = Files.createDirectories(tmp.resolve("products/com.kk.pde.ds.api"));
+		Path product = Files.move(tmp.resolve("products").resolve(PRODUCT), tmp.resolve("products/com.kk.pde.ds.api"));
 
 		assertEquals(0, run("finish", raw.toString(), product.toString(), "--config", config.toString(), "-o",
 				tmp.resolve("sbom").toString()), err::toString);
@@ -199,7 +199,7 @@ class FinishTest extends FinishFixture {
 	void aMissingProductFolderIsAFailure() throws IOException {
 		assertEquals(0, finish(), err::toString);
 		Path product = tmp.resolve("products").resolve(PRODUCT);
-		Files.delete(product);
+		Files.move(product, tmp.resolve("products/other"));
 
 		assertEquals(1, finish());
 

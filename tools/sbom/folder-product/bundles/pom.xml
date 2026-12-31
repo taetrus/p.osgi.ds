@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<!-- Makes the folder target/bundles with one bundle for each case. The repository does not contain
+	     these bundles: this module downloads the public libraries and makes the other bundles. -->
+	<parent>
+		<groupId>com.kk.sbom.folder</groupId>
+		<artifactId>folder-product</artifactId>
+		<version>1.0.0-SNAPSHOT</version>
+	</parent>
+	<artifactId>folder-product-bundles</artifactId>
+	<packaging>pom</packaging>
+
+	<build>
+		<plugins>
+			<!-- The versions are test data, so they are old on purpose. They are not in <dependencies>, because
+			     this project does not use the libraries. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<version>3.9.0</version>
+				<executions>
+					<execution>
+						<id>download</id>
+						<phase>generate-resources</phase>
+						<goals>
+							<goal>copy</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${project.build.directory}/download</outputDirectory>
+							<artifactItems>
+								<artifactItem>
+									<groupId>commons-fileupload</groupId>
+									<artifactId>commons-fileupload</artifactId>
+									<version>1.5</version>
+								</artifactItem>
+								<artifactItem>
+									<groupId>org.apache.felix</groupId>
+									<artifactId>org.apache.felix.http.servlet-api</artifactId>
+									<version>1.2.0</version>
+								</artifactItem>
+								<artifactItem>
+									<groupId>commons-io</groupId>
+									<artifactId>commons-io</artifactId>
+									<version>2.11.0</version>
+								</artifactItem>
+								<artifactItem>
+									<groupId>org.owasp.encoder</groupId>
+									<artifactId>encoder</artifactId>
+									<version>1.2.3</version>
+								</artifactItem>
+								<artifactItem>
+									<groupId>org.eclipse.platform</groupId>
+									<artifactId>org.eclipse.osgi</artifactId>
+									<version>3.23.0</version>
+								</artifactItem>
+								<artifactItem>
+									<groupId>org.commonmark</groupId>
+									<artifactId>commonmark</artifactId>
+									<version>0.21.0</version>
+								</artifactItem>
+							</artifactItems>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-antrun-plugin</artifactId>
+				<version>3.2.0</version>
+				<executions>
+					<execution>
+						<id>bundles</id>
+						<phase>package</phase>
+						<goals>
+							<goal>run</goal>
+						</goals>
+						<configuration>
+							<target>
+								<property name="download" value="${project.build.directory}/download"/>
+								<property name="bundles" value="${project.build.directory}/bundles"/>
+								<property name="work" value="${project.build.directory}/work"/>
+								<echo file="${work}/extra.txt">This file is not in the public library.</echo>
+
+								<!-- Without changes. The Equinox framework has no Maven details in its jar. -->
+								<copy todir="${bundles}">
+									<fileset dir="${download}" includes="commons-fileupload-*.jar,org.apache.felix.*.jar,org.eclipse.osgi-*.jar"/>
+								</copy>
+
+								<!-- Repacked, with and without the Maven details in META-INF/maven. -->
+								<zip destfile="${bundles}/commons-io-repacked.jar">
+									<zipfileset src="${download}/commons-io-2.11.0.jar"/>
+									<fileset file="${work}/extra.txt"/>
+								</zip>
+								<zip destfile="${bundles}/encoder-repacked.jar">
+									<zipfileset src="${download}/encoder-1.2.3.jar" excludes="META-INF/maven/**"/>
+									<fileset file="${work}/extra.txt"/>
+								</zip>
+
+								<!-- A vendor bundle with a public jar on its class path. -->
+								<jar destfile="${bundles}/vendor-sdk.jar">
+									<zipfileset file="${download}/commonmark-0.21.0.jar" fullpath="lib/parser.jar"/>
+									<manifest>
+										<attribute name="Bundle-ManifestVersion" value="2"/>
+										<attribute name="Bundle-SymbolicName" value="com.vendor.sdk"/>
+										<attribute name="Bundle-Version" value="4.2.0"/>
+										<attribute name="Bundle-ClassPath" value=".,lib/parser.jar"/>
+									</manifest>
+								</jar>
+
+								<!-- A vendor bundle with Maven details. The library is not in a public repository. -->
+								<echo file="${work}/vendor-client/pom.properties">groupId=com.vendor.internal${line.separator}artifactId=vendor-client${line.separator}version=3.1.4${line.separator}</echo>
+								<jar destfile="${bundles}/vendor-client.jar">
+									<zipfileset dir="${work}/vendor-client" prefix="META-INF/maven/com.vendor.internal/vendor-client"/>
+									<manifest>
+										<attribute name="Bundle-ManifestVersion" value="2"/>
+										<attribute name="Bundle-SymbolicName" value="com.vendor.client"/>
+										<attribute name="Bundle-Version" value="3.1.4"/>
+									</manifest>
+								</jar>
+
+								<!-- A vendor bundle that is a directory. -->
+								<mkdir dir="${bundles}/vendor-driver/META-INF"/>
+								<manifest file="${bundles}/vendor-driver/META-INF/MANIFEST.MF">
+									<attribute name="Bundle-ManifestVersion" value="2"/>
+									<attribute name="Bundle-SymbolicName" value="com.vendor.driver"/>
+									<attribute name="Bundle-Version" value="7.0.0"/>
+									<attribute name="Eclipse-BundleShape" value="dir"/>
+								</manifest>
+								<copy file="${work}/extra.txt" todir="${bundles}/vendor-driver"/>
+
+								<!-- A bundle of the project itself. -->
+								<jar destfile="${bundles}/app.jar">
+									<fileset file="${work}/extra.txt"/>
+									<manifest>
+										<attribute name="Bundle-ManifestVersion" value="2"/>
+										<attribute name="Bundle-SymbolicName" value="com.example.app"/>
+										<attribute name="Bundle-Version" value="1.0.0"/>
+									</manifest>
+								</jar>
+							</target>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+</project>

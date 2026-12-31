@@ -56,7 +56,7 @@ apply to them. Before you commit a doc change, run
 | `docs/testing.md` | How to select tests, add them to a bundle, and run them (STE, with diagrams) |
 | `docs/adding-tests-to-a-tycho-project.md` | How to apply the two-tier test layout to a different Tycho/PDE project (parent pom XML, steps for each bundle, troubleshooting by error message) |
 | `docs/pde-to-tycho-migration.md` | How to migrate an Eclipse PDE workspace to Tycho with `tools/pde2tycho` (or by hand). Troubleshooting by error message. |
-| `docs/sbom.md` | How to make the SBOM of each product: profile `sbom`, `tools/sbom`, project configuration, library identity file (hidden libraries), exit codes, the generator |
+| `docs/sbom.md` | How to make the SBOM of each product: profile `sbom`, `tools/sbom`, configuration, library identity file, exit codes, the generator. How to identify hidden libraries and bundles from a folder |
 | `docs/claude-automation-recommendations.md` | Recommended Claude Code automations (hooks, subagents, skills, MCP servers) for this repository |
 | `docs/agents/` | Instructions for the agent skills: issue tracker, triage labels, domain docs (see Agent skills) |
 | `GLOSSARY.md` | The words of this project for the products and their libraries, the tools, the chat and the settings of the chat. Use them in code, issues and documents |
@@ -163,7 +163,7 @@ Full detail: `docs/testing.md`. To apply the layout to a different project: `doc
   Then it runs `run_sh_test.sh` and the Node tests of the terminal page script.
   The job `docs` (on Linux) runs `check-docs.sh`. The job `pde2tycho-windows` runs the pde2tycho tests.
   The job `windows-docs` runs the Windows commands of the docs in 4 parallel phases, through `.github/verify-windows/verify.ps1`.
-  The job `sbom` (on Windows) tests the SBOM tool and makes the SBOM of each product. It is not a required check, because it reads from the Eclipse server.
+  The job `sbom` (on Windows) tests the SBOM tool, makes the SBOM of each product, and tests a product whose bundles come from a folder. It is not a required check, because it reads from the Eclipse server.
   When you add a Windows check, change `expected` of its phase in the workflow. Details: `docs/build.md` (Continuous integration).
 - A change of the base branch of a pull request does not start CI. Push a commit (for example a merge of `main`).
 - Dependabot opens pull requests for the Actions and the poms. It cannot read the `.target` file. Update that file by hand.
@@ -206,6 +206,7 @@ settings/mcp.json      → MCP client config. The build copies it into the produ
 fatjar                 → Fat JAR: carries the built main product and starts it (built separately, not in the reactor)
 tools/pde2tycho        → PDE-workspace-to-Tycho migration CLI (plain Maven, not in the reactor)
 tools/sbom             → SBOM tool: makes the finished SBOM of a product (plain Maven, not in the reactor)
+tools/sbom/folder-product → Test product of the SBOM tool: all bundles come from one folder (separate build, docs/sbom.md)
 tools/doccheck          → Doc checks for CI: ASD-STE100 lint and relative links (check-docs.sh)
 ```
 
@@ -224,7 +225,7 @@ The MCP tool registry has 9 tools: 7 in `mcp.server` (`echo`, `greet`, `system_i
 | `distribution/com.kk.pde.ds.spike.master.product`, `distribution/com.kk.pde.ds.spike.detail.product` | Spike master and spike detail products |
 | `distribution/category.xml` | p2 repository category structure |
 | `distribution/sbom/project.json` | Project configuration of `tools/sbom`: the prefix of our own bundles, the license of the project, the location of the library identity file |
-| `distribution/sbom/library-identities.json` | Library identity file: the hidden libraries inside each bundle. When you change the version of a bundle in the `.target` file, or a browser file of `webconsole.terminal`, examine the entry again (`docs/sbom.md`). |
+| `distribution/sbom/library-identities.json` | Library identity file: which public library a bundle is, or which hidden libraries it contains. When you change the version of a bundle in the `.target` file, or a browser file of `webconsole.terminal`, examine the entry again (`docs/sbom.md`). |
 | `distribution/scripts/launch-product.sh`, `distribution/scripts/launch-product.bat` | Launcher of the ECF and spike products. The 4 `run-ecf-*` and `run-spike-*` scripts give only the product, the label and the minimum Java version. Change a rule here, not in the scripts. `run.sh` and `run.bat` do not use it. |
 | `*/META-INF/MANIFEST.MF` | OSGi bundle metadata |
 | `*/OSGI-INF/*.xml` | DS component declarations (hand-written, see Conventions) |

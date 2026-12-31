@@ -1,0 +1,30 @@
+{
+  "bundles": [
+    {
+      "bundle": "com.vendor.client",
+      "version": "3.1.4",
+      "noPublicIdentity": "A vendor sells it. Its Maven details name a library that is not public."
+    },
+    {
+      "bundle": "com.vendor.driver",
+      "version": "7.0.0",
+      "noPublicIdentity": "A vendor sells it."
+    },
+    {
+      "bundle": "com.vendor.sdk",
+      "version": "4.2.0",
+      "noPublicIdentity": "A vendor sells it."
+    },
+    {
+      "bundle": "org.eclipse.osgi",
+      "version": "3.23.0.v20250228-0640",
+      "is": "pkg:maven/org.eclipse.platform/org.eclipse.osgi@3.23.0"
+    },
+    {
+      "bundle": "org.owasp.encoder",
+      "version": "1.2.3",
+      "is": "pkg:maven/org.owasp.encoder/encoder@1.2.3",
+      "license": { "id": "BSD-3-Clause" }
+    }
+  ]
+}

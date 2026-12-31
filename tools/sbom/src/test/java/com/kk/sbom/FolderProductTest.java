@@ -1,0 +1,57 @@
+package com.kk.sbom;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+
+import com.kk.sbom.json.Json;
+
+/**
+ * The full path with the real generator and a real product: all bundles of {@code folder-product} come from a
+ * folder. Build that product first ({@code folder-product/pom.xml}), then give its folder to this test:
+ * {@code -Dfolder.product=folder-product}. Without this property, the test does not run.
+ */
+@EnabledIfSystemProperty(named = "folder.product", matches = ".+")
+class FolderProductTest extends FinishFixture {
+
+	private final Path project = Path.of(System.getProperty("folder.product", ""));
+	private final Path target = project.resolve("product/target");
+
+	@Test
+	void eachBundleHasTheExpectedState() throws IOException {
+		assertEquals(0, finishFolderProduct(project.resolve("sbom/project.json")), err::toString);
+
+		String text = Files.readString(tmp.resolve("sbom/folder.product.cdx.json"));
+		assertEquals(List.of("com.example.app own", "com.vendor.client not public", "com.vendor.driver not public",
+				"com.vendor.sdk not public", "commons-fileupload 1.5", "commons-io 2.11.0 modified",
+				"org.apache.felix.http.servlet-api 1.2.0", "org.eclipse.osgi 3.23.0", "encoder 1.2.3"),
+				states(Json.parse(text)));
+		assertFalse(text.contains("file:"), text);
+	}
+
+	@Test
+	void withoutAnEntryEachUnidentifiedBundleIsNamed() throws IOException {
+		Files.writeString(config, Files.readString(project.resolve("sbom/project.json")));
+
+		assertEquals(3, finishFolderProduct(config));
+
+		assertEquals(List.of("com.vendor.client 3.1.4 (plugins/com.vendor.client_3.1.4.jar)",
+				"com.vendor.driver 7.0.0 (plugins/com.vendor.driver_7.0.0)",
+				"com.vendor.sdk 4.2.0 (plugins/com.vendor.sdk_4.2.0.jar)",
+				"org.eclipse.osgi 3.23.0.v20250228-0640 (plugins/org.eclipse.osgi_3.23.0.v20250228-0640.jar)",
+				"org.owasp.encoder 1.2.3 (plugins/org.owasp.encoder_1.2.3.jar)"), unidentified());
+	}
+
+	private int finishFolderProduct(Path projectConfig) {
+		return run("finish", target.resolve("sbom-raw/folder-product-product.json").toString(),
+				target.resolve("products/folder.product").toString(), "--config", projectConfig.toString(), "-o",
+				tmp.resolve("sbom").toString());
+	}
+}

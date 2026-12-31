@@ -45,7 +45,16 @@ abstract class FinishFixture {
 		config = Files.writeString(tmp.resolve("project.json"),
 				"{\"ownBundlePrefix\": \"com.kk.pde.ds.\", \"license\": {\"id\": \"MIT\"}, \"libraryIdentities\": \"library-identities.json\"}");
 		identities = Files.writeString(tmp.resolve("library-identities.json"), "{\"bundles\": []}");
-		Files.createDirectories(tmp.resolve("products").resolve(PRODUCT));
+		theProductFolderContainsTheBundles();
+	}
+
+	/** Puts an empty bundle into the Windows folder of the product for each bundle of the raw SBOM. */
+	void theProductFolderContainsTheBundles() throws IOException {
+		for (Object component : Json.asList(Json.get(Json.parse(Files.readString(raw)), "components"))) {
+			if ("library".equals(Json.getString(component, "type"))) {
+				windows(Json.getString(component, "bom-ref"), Map.of());
+			}
+		}
 	}
 
 	/** Changes the recorded SBOM. */
@@ -56,9 +65,18 @@ abstract class FinishFixture {
 		Files.writeString(raw, changed);
 	}
 
+	void identities(String json) throws IOException {
+		Files.writeString(identities, json);
+	}
+
 	/** Puts a bundle into the Windows folder of the product. */
 	void windows(String bundle, Map<String, String> files) throws IOException {
-		jar(tmp.resolve("products").resolve(PRODUCT).resolve("win32/win32/x86_64").resolve(bundle), files);
+		jar(windows(bundle), files);
+	}
+
+	/** The place of a bundle in the Windows folder of the product. */
+	Path windows(String bundle) {
+		return tmp.resolve("products").resolve(PRODUCT).resolve("win32/win32/x86_64").resolve(bundle);
 	}
 
 	/** Puts a bundle into the macOS folder of the product. */
@@ -67,7 +85,7 @@ abstract class FinishFixture {
 				.resolve(bundle), files);
 	}
 
-	private static void jar(Path file, Map<String, String> files) throws IOException {
+	static void jar(Path file, Map<String, String> files) throws IOException {
 		Files.createDirectories(file.getParent());
 		try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(file))) {
 			for (Map.Entry<String, String> entry : files.entrySet()) {
@@ -118,6 +136,24 @@ abstract class FinishFixture {
 		return properties == null ? null
 				: properties.stream().filter(property -> name.equals(Json.getString(property, "name")))
 						.map(property -> Json.getString(property, "value")).findFirst().orElse(null);
+	}
+
+	/** The state of each bundle of a finished SBOM, with the name and the version for a scanner. */
+	static List<String> states(Object sbom) {
+		return Json.asList(Json.get(sbom, "components")).stream().map(bundle -> {
+			String name = Json.getString(bundle, "name");
+			if (property(bundle, "sbom:no-public-identity") != null) {
+				return name + " not public";
+			}
+			return Json.getString(bundle, "purl").startsWith("pkg:p2/") ? name + " own"
+					: name + " " + Json.getString(bundle, "version")
+							+ (property(bundle, "sbom:modified") == null ? "" : " modified");
+		}).toList();
+	}
+
+	/** The bundles that the message names. */
+	List<String> unidentified() {
+		return err.toString().lines().filter(line -> line.startsWith("  - ")).map(line -> line.substring(4)).toList();
 	}
 
 	static String recorded(String name) throws IOException {

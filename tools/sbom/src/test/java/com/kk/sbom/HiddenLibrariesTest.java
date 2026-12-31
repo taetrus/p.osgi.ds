@@ -140,7 +140,7 @@ class HiddenLibrariesTest extends FinishFixture {
 
 	@Test
 	void aProductFolderWithoutTheBundleIsAFailure() throws IOException {
-		identities(XTERM);
+		Files.delete(windows(TERMINAL));
 
 		assertEquals(1, finish());
 
@@ -150,7 +150,7 @@ class HiddenLibrariesTest extends FinishFixture {
 	@Test
 	void aBundleThatIsNotReadableIsAFailureWithTheNameOfTheBundle() throws IOException {
 		windows(TERMINAL, Map.of());
-		Path bundle = tmp.resolve("products").resolve(PRODUCT).resolve("win32/win32/x86_64").resolve(TERMINAL);
+		Path bundle = windows(TERMINAL);
 		Files.writeString(bundle, "not a jar");
 		identities(XTERM);
 
@@ -162,7 +162,8 @@ class HiddenLibrariesTest extends FinishFixture {
 	/** The generator finds the jars on the class path of the chatbot bundle. An entry can add only the license. */
 	@Test
 	void aJarThatTheGeneratorIdentifiedIsNotListedTwoTimes() throws IOException {
-		windows(CHATBOT, Map.of(COMMONMARK, "a jar"));
+		windows(CHATBOT, Map.of(COMMONMARK, "a jar", "META-INF/MANIFEST.MF",
+				"Manifest-Version: 1.0\nBundle-ClassPath: .," + COMMONMARK + "\n"));
 		identities(entryForCommonmark());
 
 		assertEquals(0, finish(), err::toString);
@@ -170,6 +171,16 @@ class HiddenLibrariesTest extends FinishFixture {
 		assertEquals(2, Json.asList(Json.get(library("com.kk.pde.ds.chatbot"), "components")).size());
 		assertEquals("org.commonmark", Json.getString(library("commonmark"), "group"));
 		assertEquals("[{\"license\":{\"id\":\"BSD-2-Clause\"}}]", Json.stringify(Json.get(library("commonmark"), "licenses")));
+	}
+
+	@Test
+	void onlyTheJarThatTheGeneratorDidNotListIsUnidentified() throws IOException {
+		windows(CHATBOT, Map.of(COMMONMARK, "a jar", "lib/other.jar", "a jar", "META-INF/MANIFEST.MF",
+				"Manifest-Version: 1.0\nBundle-ClassPath: .," + COMMONMARK + ",lib/other.jar\n"));
+
+		assertEquals(3, finish());
+
+		assertEquals(List.of("lib/other.jar (" + CHATBOT + "^lib/other.jar)"), unidentified());
 	}
 
 	/** Without the second jar, the command stops and no entry can change it. */
@@ -330,11 +341,13 @@ class HiddenLibrariesTest extends FinishFixture {
 			"{} | needs a list with the name bundles",
 			"{'bundles': [{'version': '1', 'contains': [{'library': 'pkg:npm/a@1'}]}]} | an entry without the name of its bundle",
 			"{'bundles': [{'bundle': 'vendor', 'contains': [{'library': 'pkg:npm/a@1'}]}]} | the entry for vendor needs a version",
-			"{'bundles': [{'bundle': 'vendor', 'version': '1'}]} | the entry for vendor contains no library",
+			"{'bundles': [{'bundle': 'vendor', 'version': '1'}]} | the entry for vendor needs is, noPublicIdentity or contains",
 			"{'bundles': [{'bundle': 'vendor', 'version': '1', 'contains': []}]} | the entry for vendor contains no library",
 			"{'bundles': [{'bundle': 'vendor', 'version': '1', 'contains': [{'library': 'jquery 3.3.1'}]}]} | the entry for vendor has the library jquery 3.3.1. Write",
 			"{'bundles': [{'bundle': 'vendor', 'version': '1', 'contains': [{}]}]} | the entry for vendor has the library null. Write",
 			"{'bundles': [{'bundle': 'vendor', 'version': '1', 'contains': [{'name': 'a', 'version': '1', 'noPublicIdentity': ' '}]}]} | the library a in vendor needs a reason",
+			"{'bundles': [{'bundle': 'vendor', 'version': '1', 'contains': [{'name': 'a', 'version': '1', 'noPublicIdentity': true}]}]} | the library a in vendor needs a reason",
+			"{'bundles': [{'bundle': 'vendor', 'version': '1', 'contains': {'library': 'pkg:npm/a@1'}}]} | the entry for vendor contains no library",
 			"{'bundles': [{'bundle': 'vendor', 'version': '1', 'contains': [{'version': '1', 'noPublicIdentity': 'why'}]}]} | a library without a public identity in vendor needs a name",
 			"{'bundles': [{'bundle': 'vendor', 'version': '1', 'contains': [{'library': 'pkg:npm/a@1', 'noPublicIdentity': 'why'}]}]} | unknown field library",
 			"{'bundles': [{'bundle': 'vendor', 'version': '1', 'contains': [{'library': 'pkg:npm/a@1', 'license': 'MIT'}]}]} | the license of a in vendor needs",
@@ -376,9 +389,5 @@ class HiddenLibrariesTest extends FinishFixture {
 				{"bundles": [{"bundle": "com.kk.pde.ds.chatbot", "contains": [
 				  {"library": "pkg:maven/org.commonmark/commonmark@0.21.0", "license": {"id": "BSD-2-Clause"},
 				   "files": {"%s": "%s"}}]}]}""".formatted(COMMONMARK, A_JAR);
-	}
-
-	private void identities(String json) throws IOException {
-		Files.writeString(identities, json);
 	}
 }

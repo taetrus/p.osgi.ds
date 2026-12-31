@@ -205,6 +205,15 @@ jobs:
           $hits = @($sboms | Select-String -SimpleMatch -Pattern $paths)
           if ($hits.Count) { $hits | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
 
+      # A small product whose bundles come from one folder, with no Maven address. The test finishes its SBOM
+      # with the library identity file (exit code 0) and without an entry (exit code 3).
+      # The same commands as in docs/sbom.md. Change both together.
+      - name: Build the product from a folder and its raw SBOM
+        run: .\mvnw.cmd --batch-mode --no-transfer-progress -f tools/sbom/folder-product clean package
+
+      - name: Test the SBOM of the product from a folder
+        run: .\mvnw.cmd --batch-mode --no-transfer-progress -f tools/sbom test "-Dtest=FolderProductTest" "-Dfolder.product=folder-product"
+
       - uses: actions/upload-artifact@v7
         with:
           name: sbom

@@ -18,6 +18,8 @@ final class SbomFinisher {
 	private static final String BUNDLE_NAME = "osgi:bundle-symbolic-name";
 	/** The property of a library that no scanner can examine. A person examined it, and the value is the reason. */
 	private static final String NO_PUBLIC_IDENTITY = "sbom:no-public-identity";
+	/** The property of a changed library whose identity comes from its own Maven details. */
+	private static final String MODIFIED = "sbom:modified";
 
 	private final ProjectConfig config;
 	private final LibraryIdentities identities;
@@ -49,13 +51,17 @@ final class SbomFinisher {
 		for (Object component : components) {
 			Map<String, Object> bundle = Json.asObject(component);
 			String bundleName = Json.getString(bundle, "name");
+			listClassPath(bundle);
 			for (LibraryIdentities.Entry entry : entriesFor(bundleName, Json.getString(bundle, "version"))) {
+				if (entry.self() != null) {
+					identifyByEntry(bundle, entry.self());
+				}
 				for (LibraryIdentities.Library library : entry.contains()) {
 					examineFiles(bundle, library);
 					addHiddenLibrary(bundle, library);
 				}
 			}
-			finishLibrary(bundle);
+			finishLibrary(bundle, bundleName.startsWith(config.ownBundlePrefix()));
 			addProperty(bundle, BUNDLE_NAME, bundleName);
 		}
 	}
@@ -123,6 +129,22 @@ final class SbomFinisher {
 		}
 	}
 
+	/** Adds each jar on the class path that the generator did not list. It has the same form as an unidentified jar. */
+	private void listClassPath(Map<String, Object> bundle) throws IOException {
+		String bundleRef = Json.getString(bundle, "bom-ref");
+		for (String jar : productFolder.classPath(bundleRef)) {
+			String ref = bundleRef + "^" + jar;
+			List<Object> inside = Json.asList(bundle.computeIfAbsent("components", key -> new ArrayList<>()));
+			if (inside.stream().noneMatch(component -> ref.equals(Json.getString(component, "bom-ref")))) {
+				Map<String, Object> component = new LinkedHashMap<>();
+				component.put("type", "library");
+				component.put("bom-ref", ref);
+				component.put("name", jar);
+				inside.add(component);
+			}
+		}
+	}
+
 	/** The entries for this version of the bundle. A new version can contain different libraries. */
 	private List<LibraryIdentities.Entry> entriesFor(String bundle, String version) {
 		List<LibraryIdentities.Entry> entries = identities.of(bundle);
@@ -134,6 +156,18 @@ final class SbomFinisher {
 					+ version);
 		}
 		return sameVersion;
+	}
+
+	/** The generator compared the content with the public library, so an entry cannot change this identity. */
+	private void identifyByEntry(Map<String, Object> bundle, LibraryIdentities.Library library) {
+		PackageAddress.Identity identity = identityOf(bundle);
+		if (identity == null || identity.equals(PackageAddress.identity(library.address()))) {
+			describe(bundle, library);
+			return;
+		}
+		needReview.add(Json.getString(bundle, "name") + ": the entry says that the bundle "
+				+ (library.address() == null ? "has no public identity" : "is " + library.address())
+				+ ", and the generator found " + Json.getString(bundle, "purl"));
 	}
 
 	/** A file that changed can be a different version of the library, although the bundle has the same version. */
@@ -180,8 +214,8 @@ final class SbomFinisher {
 	}
 
 	private static void describe(Map<String, Object> component, LibraryIdentities.Library library) {
-		// The generator can read a different group and version from the jar.
-		component.keySet().removeAll(List.of("group", "version"));
+		// The generator can read a different group, version and ancestor from the jar.
+		component.keySet().removeAll(List.of("group", "version", "pedigree"));
 		component.put("name", library.name());
 		if (library.version() != null) {
 			component.put("version", library.version());
@@ -207,12 +241,32 @@ final class SbomFinisher {
 				.noneMatch(property -> NO_PUBLIC_IDENTITY.equals(Json.getString(property, "name"))));
 	}
 
-	private void finishLibrary(Map<String, Object> library) {
+	/**
+	 * Identifies a repacked library. The generator reads the Maven details in the jar and compares the jar with the
+	 * public library of this name. If the content is different, it does not give the jar the name. It only writes
+	 * the public library as the ancestor. If the library is not public, it writes no ancestor.
+	 */
+	private void identifyByMavenDetails(Map<String, Object> library) throws IOException {
+		List<Object> ancestors = Json.asList(Json.get(library.get("pedigree"), "ancestors"));
+		if (ancestors == null || ancestors.size() != 1 || identityOf(ancestors.get(0)) == null
+				|| productFolder.countMavenDetails(Json.getString(library, "bom-ref")) != 1) {
+			return;
+		}
+		library.put("purl", Json.getString(ancestors.get(0), "purl"));
+		addProperty(library, MODIFIED, "The content is different from the public library. "
+				+ "The library identity comes from its own Maven details.");
+	}
+
+	/** @param own tells if the project makes this bundle or jar */
+	private void finishLibrary(Map<String, Object> library, boolean own) throws IOException {
 		libraries++;
 		library.computeIfPresent("purl", (key, purl) -> PackageAddress.withoutLocalFiles((String) purl));
 		String name = Json.getString(library, "name");
+		if (!own && isUnidentified(library)) {
+			identifyByMavenDetails(library);
+		}
 		PackageAddress.Identity identity = identityOf(library);
-		if (name.startsWith(config.ownBundlePrefix())) {
+		if (own) {
 			ownBundles++;
 			library.putIfAbsent("licenses", config.licenses());
 		} else if (identity != null) {
@@ -223,13 +277,22 @@ final class SbomFinisher {
 			library.put("name", identity.name());
 			library.put("version", identity.version());
 		} else if (isUnidentified(library)) {
-			unidentified.add(name + " " + Json.getString(library, "version") + " ("
-					+ Json.getString(library, "bom-ref") + ")");
+			String version = Json.getString(library, "version");
+			unidentified.add(name + (version == null ? "" : " " + version) + " (" + Json.getString(library, "bom-ref") + ")");
 		}
 		List<Object> hiddenLibraries = Json.asList(library.get("components"));
 		if (hiddenLibraries != null) {
-			hiddenLibraries.forEach(component -> finishLibrary(Json.asObject(component)));
+			for (Object component : hiddenLibraries) {
+				finishLibrary(Json.asObject(component), own && isOwnJar(component));
+			}
 		}
+	}
+
+	/** The generator gives an unidentified jar inside a bundle the name of its path, for example lib/a.jar. */
+	private boolean isOwnJar(Object component) {
+		String path = Json.getString(component, "name");
+		return isUnidentified(component)
+				&& path.substring(path.lastIndexOf('/') + 1).startsWith(config.ownBundlePrefix());
 	}
 
 	private static void addProperty(Map<String, Object> component, String name, String value) {

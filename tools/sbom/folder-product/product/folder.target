@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<?pde version="3.8"?>
+<target name="folder">
+	<locations>
+		<!-- The name after the slash is the folder of the module. Without a name, Tycho finds no bundle. -->
+		<location path="${project_loc:/bundles}/target/bundles" type="Directory"/>
+	</locations>
+</target>

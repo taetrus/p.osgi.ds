@@ -23,7 +23,7 @@ The public name and version that fault databases use for a library, for example 
 _Avoid_: coordinates, purl
 
 **Library identity file**:
-The reviewed file that records which hidden libraries are inside which bundle. If a library has no library identity, the file gives the reason.
+The reviewed file that records which library a bundle is, and which hidden libraries are inside it. If a bundle or a library has no library identity, the file gives the reason.
 _Avoid_: mapping file, override file
 
 **Unidentified bundle**:

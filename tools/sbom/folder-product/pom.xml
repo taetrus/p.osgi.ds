@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<!-- A small test product for the SBOM tool. All its bundles come from one folder, as in a project whose
+	     target platform has no Maven address. It is NOT a module of the main build, because it must not
+	     change the target platform or the products of this repository. Build it, then test the result:
+	       ./mvnw -f tools/sbom/folder-product clean package
+	       ./mvnw -f tools/sbom test -Dtest=FolderProductTest -Dfolder.product=folder-product -->
+	<groupId>com.kk.sbom.folder</groupId>
+	<artifactId>folder-product</artifactId>
+	<version>1.0.0-SNAPSHOT</version>
+	<packaging>pom</packaging>
+
+	<modules>
+		<!-- This sequence is necessary: the second module reads the folder that the first module makes. -->
+		<module>bundles</module>
+		<module>product</module>
+	</modules>
+</project>
