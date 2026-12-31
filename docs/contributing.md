@@ -82,3 +82,7 @@ node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js   
 Dependabot opens pull requests for the GitHub Actions and the Maven poms. It cannot read the target platform
 file (`com.kk.pde.ds.target/com.kk.pde.ds.target.target`). Update that file by hand. Read
 [build.md, Dependabot](build.md#dependabot).
+
+A bundle from a different project can contain more libraries. When you change the version of such a bundle, or a browser file
+of a different project, the job `sbom` fails until you examine its entry again. Read
+[sbom.md, When `finish` asks for a new review](sbom.md#when-finish-asks-for-a-new-review).

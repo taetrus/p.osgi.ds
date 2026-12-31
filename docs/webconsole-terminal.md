@@ -171,7 +171,8 @@ the page sent `lb terminal` and `lb gogo`.
 
 Vendored browser files (MIT license, in `res/`): xterm.js 6.0.0, addon-search 0.16.0 and
 addon-fit 0.11.0. `res/VERSIONS.txt` lists the source and the SHA-256 of each file. The plugin
-works offline, because it uses no CDN.
+works offline, because it uses no CDN. When you update one of these files, also update its entry in the
+[library identity file](sbom.md#the-library-identity-file) of the SBOM.
 
 ### Export
 

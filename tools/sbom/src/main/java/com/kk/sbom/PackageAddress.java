@@ -10,9 +10,11 @@ import java.util.stream.Collectors;
 /** The package address (purl) of a library: {@code pkg:type/group/name@version?key=value&key=value}. */
 final class PackageAddress {
 
-	private static final Pattern MAVEN = Pattern.compile("pkg:maven/([^/@?#]+)/([^/@?#]+)@([^?#]+)([?#].*)?");
+	private static final Pattern LIBRARY = Pattern
+			.compile("pkg:(?:maven/([^/@?#\\s]+)/|npm/(?:(%40[^/@?#\\s]+)/)?)([^/@?#\\s]+)@([^?#\\s]+)([?#].*)?");
 
-	record Maven(String group, String name, String version) {
+	/** A library identity: the public name and version. The group of an npm library is its scope, or null. */
+	record Identity(String group, String name, String version) {
 	}
 
 	private PackageAddress() {
@@ -30,12 +32,14 @@ final class PackageAddress {
 		return purl.substring(0, query) + (kept.isEmpty() ? "" : "?" + kept);
 	}
 
-	/** The Maven name and version in the address, or null if the address does not give them. */
-	static Maven maven(String purl) {
-		Matcher matcher = MAVEN.matcher(purl == null ? "" : purl);
-		return matcher.matches()
-				? new Maven(decode(matcher.group(1)), decode(matcher.group(2)), decode(matcher.group(3)))
-				: null;
+	/** The library identity in a Maven or npm address, or null for a different address. */
+	static Identity identity(String purl) {
+		Matcher matcher = LIBRARY.matcher(purl == null ? "" : purl);
+		if (!matcher.matches()) {
+			return null;
+		}
+		String group = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+		return new Identity(group == null ? null : decode(group), decode(matcher.group(3)), decode(matcher.group(4)));
 	}
 
 	/** Percent decoding. A plus sign stays a plus sign, because package addresses do not use it for a space. */

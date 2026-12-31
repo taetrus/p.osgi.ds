@@ -139,6 +139,56 @@
     },
     {
       "type": "library",
+      "bom-ref": "plugins/com.kk.pde.ds.webconsole.terminal_1.0.0.202612310308.jar",
+      "publisher": "KK",
+      "name": "com.kk.pde.ds.webconsole.terminal",
+      "version": "1.0.0.202612310308",
+      "description": "com.kk.pde.ds.webconsole.terminal",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a8ecb43fb94800135e0355734ed579df5939ea040717a40145db9247d5d0ef7a"
+        }
+      ],
+      "purl": "pkg:p2/com.kk.pde.ds.webconsole.terminal@1.0.0.202612310308?classifier=osgi.bundle&repository_url=file:/D:/work/project/distribution/target/products/com.kk.pde.ds.product/win32/win32/x86_64/"
+    },
+    {
+      "type": "library",
+      "bom-ref": "plugins/org.apache.felix.webconsole_4.3.16.jar",
+      "publisher": "The Apache Software Foundation",
+      "name": "org.apache.felix.webconsole",
+      "version": "4.3.16",
+      "description": "Apache Felix Web Management Console - ​Web Based Management Console for OSGi Frameworks. See http://felix.apache.org/site/apache-felix-web-console.html for more information on this bundle.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5fa8a460bc2c55bc67a09b2b14b323c85085295cf5d2133d6b834d4f5b83b9f6"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0",
+            "url": "https://spdx.org/licenses/Apache-2.0.html"
+          }
+        }
+      ],
+      "purl": "pkg:maven/org.apache.felix/org.apache.felix.webconsole@4.3.16",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "http://felix.apache.org/site/apache-felix-web-console.html"
+        },
+        {
+          "type": "vcs",
+          "url": "scm:svn:http://svn.apache.org/repos/asf/felix/releases/org.apache.felix.webconsole-4.3.16"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "plugins/org.eclipse.equinox.console_1.4.800.v20240513-1104.jar",
       "publisher": "Eclipse.org - Equinox",
       "name": "org.eclipse.equinox.console",
@@ -217,7 +267,9 @@
         "plugins/com.kk.pde.ds.api_1.0.0.202612310308.jar",
         "plugins/com.kk.pde.ds.chatbot_1.0.0.202612310308.jar",
         "plugins/org.eclipse.equinox.console_1.4.800.v20240513-1104.jar",
-        "plugins/org.owasp.encoder_1.2.3.jar"
+        "plugins/org.owasp.encoder_1.2.3.jar",
+        "plugins/com.kk.pde.ds.webconsole.terminal_1.0.0.202612310308.jar",
+        "plugins/org.apache.felix.webconsole_4.3.16.jar"
       ]
     },
     {
@@ -256,6 +308,12 @@
     },
     {
       "ref": "plugins/org.owasp.encoder_1.2.3.jar"
+    },
+    {
+      "ref": "plugins/com.kk.pde.ds.webconsole.terminal_1.0.0.202612310308.jar"
+    },
+    {
+      "ref": "plugins/org.apache.felix.webconsole_4.3.16.jar"
     }
   ]
 }

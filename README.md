@@ -38,7 +38,7 @@ This repository is a **showcase**. It is a Java 8 OSGi application built with **
 | **Fat JAR launcher** | The full application as one `java -jar` file, next to the p2 product | [`docs/fat-jar.md`](docs/fat-jar.md) |
 | **Two-tier testing** | Tests inside the bundles. `*Test` classes run in a plain JVM. `*IT` classes run inside a live Equinox. JUnit 5 and Mockito. The test count is in [`docs/build.md`](docs/build.md#statistics) | [`docs/testing.md`](docs/testing.md) |
 | **PDE to Tycho migration** | `tools/pde2tycho`, a CLI that moves an Eclipse PDE workspace to a Tycho build | [`docs/pde-to-tycho-migration.md`](docs/pde-to-tycho-migration.md) |
-| **SBOM of each product** | A build profile and `tools/sbom`, a CLI that makes one CycloneDX SBOM for each product, with the names that a scanner can use | [`docs/sbom.md`](docs/sbom.md) |
+| **SBOM of each product** | A build profile and `tools/sbom`, a CLI that makes one CycloneDX SBOM for each product. The SBOM has the names that a scanner can use, and also lists the libraries inside other bundles | [`docs/sbom.md`](docs/sbom.md) |
 | **Few dependencies** | A hand-written JSON parser, OOXML read as a zip (no POI or Tika), and Tesseract as a subprocess (no Tess4J) | [`docs/rag-design.md`](docs/rag-design.md) |
 
 ---

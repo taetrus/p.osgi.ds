@@ -2,54 +2,23 @@ package com.kk.sbom;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.function.UnaryOperator;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.kk.sbom.json.Json;
 
-/**
- * The command {@code finish}, tested only through the command line: arguments and files go in, and the
- * exit code, the finished SBOM and the text come out. {@code raw-sbom.json} is an SBOM that the generator
- * made on macOS, cut down to 5 bundles. Its local paths were replaced with a Windows path by hand.
- */
-class FinishTest {
-
-	static final String PRODUCT = "com.kk.pde.ds.product";
-
-	@TempDir
-	Path tmp;
-
-	final ByteArrayOutputStream out = new ByteArrayOutputStream();
-	final ByteArrayOutputStream err = new ByteArrayOutputStream();
-
-	Path raw;
-	Path config;
-
-	@BeforeEach
-	void project() throws IOException {
-		raw = Files.writeString(tmp.resolve("distribution.json"), recorded("raw-sbom.json"));
-		config = Files.writeString(tmp.resolve("project.json"),
-				"{\"ownBundlePrefix\": \"com.kk.pde.ds.\", \"license\": {\"id\": \"MIT\"}}");
-		Files.createDirectories(tmp.resolve("products").resolve(PRODUCT));
-	}
+/** What {@code finish} changes in the raw SBOM, and how it fails. */
+class FinishTest extends FinishFixture {
 
 	@Test
 	void theSubjectIsTheProductWithItsNameAndVersion() throws IOException {
@@ -242,8 +211,9 @@ class FinishTest {
 	@ParameterizedTest
 	@ValueSource(strings = { "{\"license\": {\"id\": \"MIT\"}}", "{\"ownBundlePrefix\": \" \", \"license\": {\"id\": \"MIT\"}}",
 			"{\"ownBundlePrefix\": \"com.kk.\"}", "{\"ownBundlePrefix\": \"com.kk.\", \"license\": \"MIT\"}",
-			"{\"ownBundlePrefix\": \"com.kk.\", \"license\": {}}", "not JSON" })
-	void aProjectConfigurationWithoutPrefixOrLicenseIsAFailure(String text) throws IOException {
+			"{\"ownBundlePrefix\": \"com.kk.\", \"license\": {}}",
+			"{\"ownBundlePrefix\": \"com.kk.\", \"license\": {\"id\": \"MIT\"}}", "not JSON" })
+	void anIncompleteProjectConfigurationIsAFailure(String text) throws IOException {
 		Files.writeString(config, text);
 
 		assertEquals(1, finish());
@@ -262,7 +232,8 @@ class FinishTest {
 
 	@Test
 	void aProjectCanHaveALicenseThatIsNotInTheSpdxList() throws IOException {
-		Files.writeString(config, "{\"ownBundlePrefix\": \"com.kk.pde.ds.\", \"license\": {\"name\": \"Internal use\"}}");
+		Files.writeString(config, "{\"ownBundlePrefix\": \"com.kk.pde.ds.\", \"license\": {\"name\": \"Internal use\"},"
+				+ " \"libraryIdentities\": \"library-identities.json\"}");
 
 		assertEquals(0, finish(), err::toString);
 
@@ -285,63 +256,6 @@ class FinishTest {
 		assertEquals(0, finish(), err::toString);
 
 		assertTrue(out.toString().contains(output().toString()), out::toString);
-		assertTrue(out.toString().contains("7 libraries, 2 of them our own bundles"), out::toString);
-	}
-
-	/** Changes the recorded SBOM. */
-	void raw(UnaryOperator<String> change) throws IOException {
-		String text = Files.readString(raw);
-		String changed = change.apply(text);
-		assertNotEquals(text, changed);
-		Files.writeString(raw, changed);
-	}
-
-	Path output() {
-		return tmp.resolve("sbom").resolve(PRODUCT + ".cdx.json");
-	}
-
-	int finish() {
-		return run("finish", raw.toString(), tmp.resolve("products").resolve(PRODUCT).toString(), "--config",
-				config.toString(), "-o", tmp.resolve("sbom").toString());
-	}
-
-	int run(String... args) {
-		return Main.run(args, new PrintStream(out, true), new PrintStream(err, true));
-	}
-
-	Object finished() throws IOException {
-		return Json.parse(Files.readString(output()));
-	}
-
-	/** The library of the finished SBOM with this name, at the top level or inside a bundle. */
-	Object library(String name) throws IOException {
-		return library(Json.asList(Json.get(finished(), "components")), name);
-	}
-
-	private static Object library(List<Object> components, String name) {
-		for (Object component : components) {
-			if (name.equals(Json.getString(component, "name"))) {
-				return component;
-			}
-			List<Object> inside = Json.asList(Json.get(component, "components"));
-			Object found = inside == null ? null : library(inside, name);
-			if (found != null) {
-				return found;
-			}
-		}
-		return null;
-	}
-
-	static String property(Object library, String name) {
-		List<Object> properties = Json.asList(Json.get(library, "properties"));
-		return properties == null ? null
-				: properties.stream().filter(property -> name.equals(Json.getString(property, "name")))
-						.map(property -> Json.getString(property, "value")).findFirst().orElse(null);
-	}
-
-	static String recorded(String name) throws IOException {
-		try (InputStream in = FinishTest.class.getResourceAsStream("/" + name)) {
-			return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-		}
+		assertTrue(out.toString().contains("9 libraries, 3 of them our own bundles"), out::toString);
 	}
 }

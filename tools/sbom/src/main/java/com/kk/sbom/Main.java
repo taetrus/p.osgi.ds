@@ -21,7 +21,8 @@ public final class Main {
 	/** The command could not do its work. An exception that nothing catches gives the same exit code. */
 	private static final int FAILURE = 1;
 	private static final int WRONG_COMMAND_LINE = 2;
-	private static final int UNIDENTIFIED_BUNDLE = 3;
+	/** An unidentified bundle, or an entry of the library identity file that needs a new review. */
+	private static final int REVIEW_NECESSARY = 3;
 
 	private Main() {
 	}
@@ -98,7 +99,9 @@ public final class Main {
 		if (!Files.isDirectory(productFolder)) {
 			throw new IOException("no product folder at " + productFolder);
 		}
-		SbomFinisher finisher = new SbomFinisher(ProjectConfig.read(config));
+		ProjectConfig project = ProjectConfig.read(config);
+		SbomFinisher finisher = new SbomFinisher(project,
+				LibraryIdentities.read(project.libraryIdentities(), project.ownBundlePrefix()), new ProductFolder(productFolder));
 		Map<String, Object> sbom = JsonFile.read(raw, "SBOM");
 		if (!"CycloneDX".equals(sbom.get("bomFormat"))) {
 			throw new IOException(raw + " is not a CycloneDX SBOM");
@@ -111,7 +114,13 @@ public final class Main {
 		if (!finisher.unidentified().isEmpty()) {
 			err.println("sbom: " + product + ": these bundles have no library identity:");
 			finisher.unidentified().forEach(bundle -> err.println("  - " + bundle));
-			return UNIDENTIFIED_BUNDLE;
+		}
+		if (!finisher.needReview().isEmpty()) {
+			err.println("sbom: " + product + ": examine these entries of " + project.libraryIdentities() + " again:");
+			finisher.needReview().forEach(entry -> err.println("  - " + entry));
+		}
+		if (!finisher.unidentified().isEmpty() || !finisher.needReview().isEmpty()) {
+			return REVIEW_NECESSARY;
 		}
 		Files.createDirectories(folder);
 		Files.writeString(output, Json.stringifyPretty(sbom));
