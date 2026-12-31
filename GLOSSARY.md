@@ -1,6 +1,6 @@
 # OSGi DS demo
 
-The words of this project for the tools, the chat and the settings of the chat. Use these words in code, issues and documents.
+The words of this project for the products and their libraries, the tools, the chat and the settings of the chat. Use these words in code, issues and documents.
 
 ## Language
 
