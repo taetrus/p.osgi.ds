@@ -92,6 +92,8 @@ final class AcceptedFaults {
 		String value = field.group(2);
 		check(!entries.isEmpty(), "write [[IgnoredVulns]] before the first " + name);
 		check(field != date || isDate(value), "there is no date " + value);
+		// This is the value of an empty date in the language Go. In the time zone UTC, such an entry never ends.
+		check(!value.equals("0001-01-01"), "the scanner reads 0001-01-01 as no date");
 		check(entries.get(entries.size() - 1).put(name, value) == null, "the entry has two lines with " + name);
 	}
 

@@ -49,13 +49,41 @@ class DatedVersionTest extends ScanFixture {
 	@Test
 	void aFaultThatHasItsFixInTheVersionWithTheDateIsNotAKnownFault() throws IOException {
 		product("jetty-xml@9.4.52.v20230823");
-		String jettyXml = recorded(DATED);
-		int start = jettyXml.lastIndexOf("\"package\": {", jettyXml.indexOf("\"version\": \"9.4.52\""));
-		answer(PRODUCT, 1, "{\"results\": [{\"packages\": [{" + jettyXml.substring(start), "");
+		answer(PRODUCT, 1, jettyXmlWithoutTheDate(), "");
 
 		assertEquals(0, scan(), err::toString);
 
 		assertFalse(out.toString().contains("GHSA-58qw-p7qm-5rvh"), out::toString);
+	}
+
+	@Test
+	void aProductCanAlsoContainTheVersionWithoutTheDate() throws IOException {
+		product("jetty-xml@9.4.52.v20230823", "jetty-xml@9.4.52");
+		answer(PRODUCT, 1, jettyXmlWithoutTheDate(), "");
+
+		assertEquals(4, scan(), err::toString);
+
+		assertEquals(List.of("GHSA-58qw-p7qm-5rvh"), faults("org.eclipse.jetty:jetty-xml 9.4.52"));
+		assertEquals(List.of(), faults("org.eclipse.jetty:jetty-xml 9.4.52.v20230823"));
+	}
+
+	@Test
+	void eachOfTwoDatesOfOneVersionHasTheFault() throws IOException {
+		product("jetty-http@9.4.58.v20250814", "jetty-http@9.4.58.v20250101");
+		answer(PRODUCT, 1, recorded(DATED), "");
+
+		assertEquals(4, scan(), err::toString);
+
+		String fault = "GHSA-wjpw-4j6x-6rwh (CVE-2025-11143)";
+		assertTrue(faults("org.eclipse.jetty:jetty-http 9.4.58.v20250814").contains(fault), out::toString);
+		assertTrue(faults("org.eclipse.jetty:jetty-http 9.4.58.v20250101").contains(fault), out::toString);
+	}
+
+	/** The part of the recorded result for jetty-xml 9.4.52. */
+	private static String jettyXmlWithoutTheDate() throws IOException {
+		String result = recorded(DATED);
+		int start = result.lastIndexOf("\"package\": {", result.indexOf("\"version\": \"9.4.52\""));
+		return "{\"results\": [{\"packages\": [{" + result.substring(start);
 	}
 
 	/** Makes a product that contains these Jetty modules. */
@@ -72,6 +100,6 @@ class DatedVersionTest extends ScanFixture {
 	private List<String> faults(String library) {
 		String start = "  known fault: " + library + ": ";
 		return text().stream().filter(line -> line.startsWith(start)).map(line -> line.substring(start.length()))
-				.map(line -> line.substring(0, line.indexOf("):") + 1)).sorted().toList();
+				.map(line -> line.substring(0, line.indexOf(": "))).sorted().toList();
 	}
 }

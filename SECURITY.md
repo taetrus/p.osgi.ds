@@ -75,7 +75,7 @@ Before other people can connect to any port of the product, do all of these step
     `-Dorg.apache.felix.http.host=127.0.0.1` (see [Network interfaces](#network-interfaces)).
 14. **Block the ECF ports** 3288 and 3289 with a firewall, or do not run the ECF and spike products on a shared network.
 15. **Do not use a reverse proxy as the only protection of port 8080.** Jetty 9.4.58 has the known fault CVE-2026-2332.
-    On 2026-12-31, the example of its advisory gave two responses to one request here. Thus a client can possibly
+    On 2026-12-31, the example in the description of this fault gave two responses to one request here. Thus a client can possibly
     send a request that the proxy does not see (not tested with a proxy). Also do item 1, so that the product itself
     examines each request.
 16. **Examine each [accepted fault](distribution/sbom/accepted-faults.toml) again.** Its reason can be wrong when other people can connect.

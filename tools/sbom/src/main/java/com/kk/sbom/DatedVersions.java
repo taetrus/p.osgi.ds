@@ -1,9 +1,11 @@
 package com.kk.sbom;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -19,19 +21,27 @@ final class DatedVersions {
 
 	private static final Pattern DATED = Pattern.compile("(pkg:maven/[^@]+@([^@?#]+))(\\.v\\d{8})(?:[?#].*)?");
 
+	/** Each library of the SBOM, with the name and the version that the result of the scanner has for a Maven library. */
+	private final Set<String> names = new HashSet<>();
 	/** The entries without the date. The key is the name and the version in the result of the scanner. */
 	private final Map<String, Object> shortEntries = new LinkedHashMap<>();
-	private final Map<String, String> datedNames = new LinkedHashMap<>();
+	private final Map<String, List<String>> datedNames = new LinkedHashMap<>();
 
+	/** Adds a library of the SBOM. */
 	void add(String purl) {
+		PackageAddress.Identity library = PackageAddress.identity(purl);
+		names.add(name(library, library.version()));
 		Matcher dated = DATED.matcher(purl);
 		if (dated.matches()) {
-			PackageAddress.Identity library = PackageAddress.identity(purl);
-			String shortName = library.group() + ":" + library.name() + " " + dated.group(2);
+			String shortName = name(library, dated.group(2));
 			shortEntries.put(shortName, Map.of("type", "library", "group", library.group(), "name", library.name(), "version",
 					dated.group(2), "purl", dated.group(1)));
-			datedNames.put(shortName, shortName + dated.group(3));
+			datedNames.computeIfAbsent(shortName, name -> new ArrayList<>()).add(name(library, library.version()));
 		}
+	}
+
+	private static String name(PackageAddress.Identity library, String version) {
+		return library.group() + ":" + library.name() + " " + version;
 	}
 
 	boolean isEmpty() {
@@ -47,9 +57,14 @@ final class DatedVersions {
 		return copy;
 	}
 
-	/** The name and the version with the date, or null if this is not an entry without the date. */
-	String datedName(String nameAndVersion) {
-		return datedNames.get(nameAndVersion);
+	/** Tells if only {@link #addTo} added this library. The SBOM can also contain the version without the date. */
+	boolean isOnlyAdded(String nameAndVersion) {
+		return datedNames.containsKey(nameAndVersion) && !names.contains(nameAndVersion);
+	}
+
+	/** The libraries of the SBOM that have this name and version, and also a date. */
+	List<String> datedNames(String nameAndVersion) {
+		return datedNames.getOrDefault(nameAndVersion, List.of());
 	}
 
 	/**

@@ -135,7 +135,7 @@ com.kk.pde.ds.product 1.0.0.202612310951: known faults: 1, accepted faults: 20, 
   not checked: jquery.cookies 2.2.0: We found no npm package of this library.
 ```
 
-- **known fault:** the library, its version, the identifier in the fault data, the CVE number and a summary. The project did not accept this fault.
+- **known fault:** in the report, a known fault that is not an accepted fault. The line gives the library, its version, the identifier in the fault data, the CVE number and a summary.
 - **accepted fault:** a known fault that has an entry in the [accepted faults file](#accept-a-known-fault). It does not change the exit code.
 - **not checked:** a bundle or a library with [no public identity](#a-library-with-no-public-identity), and the reason. The scanner does not examine it and does not tell this.
 - **examined libraries:** the number of libraries with a library identity. Our own bundles are not in this number and not in the report.
@@ -159,7 +159,7 @@ reason = "The fault is in the option altField of the date picker. No page script
 | Field | Meaning |
 |-------|---------|
 | `id` | The identifier from the report. You can also write the CVE number. |
-| `effectiveUntil` | The review date. On this date, the fault is a known fault again. |
+| `effectiveUntil` | The review date. The acceptance ends at the start of this date, and the exit code is 4 again. |
 | `reason` | How the project uses the library, and why the fault can stay. |
 
 All three fields are mandatory. If an entry has no reason or no review date, `scan` stops with the exit code 3 and names the entry. The scanner itself accepts such an entry.
@@ -177,6 +177,8 @@ If the fault cannot stay, write no entry. The fault then stays in the report unt
 **An entry applies to all products.** The format has no field for a product or a library. When a product gets a new library, read the accepted faults of this product in the report. Make sure that each reason is also correct for this product.
 
 On the review date, examine the fault again and correct the reason. Do not change only the date. After an update of a library, delete the entries of the faults that are gone. The report does not tell that an entry has no effect.
+
+Write only one entry for each fault. The tool refuses two entries with the same identifier. It does not refuse one entry with the GHSA identifier and one with the CVE number of the same fault. The later review date then applies.
 
 The tool knows only the part of TOML that the example shows, and comments. Write each field on one line, with double quotation marks for a text and none for the date. For each other line, `scan` stops with the exit code 1 and gives the number of the line. The scanner knows more, for example `[[PackageOverrides]]`, and this table can hide all faults of a library.
 
@@ -489,7 +491,7 @@ On Windows, in PowerShell:
 .\mvnw.cmd -f tools/sbom test "-Dtest=FolderProductTest" "-Dfolder.product=folder-product" "-Dimport.kit=..\..\import-kit"
 ```
 
-On 2026-12-31, the CI job `sbom` did the commands for Windows in PowerShell 7, and the tests passed.
+On 2026-12-31, the CI job `sbom` did the commands for Windows in PowerShell 7, and the tests passed. **Not tested on Windows:** the test that accepts two faults. It is newer than this run.
 
 The first command makes the product and its raw SBOM. The second command finishes this SBOM two times. With the entries in `folder-product/sbom/library-identities.json`, the exit code must be 0 and each bundle must have the expected state. Without an entry, the exit code must be 3 and the message must name each unidentified bundle.
 
@@ -554,7 +556,7 @@ CI runs these tests on macOS (job `build`) and on Windows (job `sbom`). The job 
 5. It does the commands of [the small test product](#the-small-test-product).
 6. It uploads the five SBOMs as the artifact `sbom`. In step 3, it uploads the report as the artifact `known-faults`.
 
-On 2026-12-31, the job did all these steps, and they passed. **Not tested:** the accepted faults file in step 3 and the second scan in step 4.
+On 2026-12-31, the job did all these steps, and they passed. **Not tested:** the accepted faults file in step 3, the second scan in step 4, and the test in step 5 that accepts two faults.
 
 This job is not a required check of `main`. It reads from the Eclipse server and from the server with the fault data, and a fault of these servers must not block a merge.
 

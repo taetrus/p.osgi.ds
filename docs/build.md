@@ -334,7 +334,7 @@ The test libraries (JUnit, Mockito, ByteBuddy) are not in the target platform. T
 
 Some libraries in the products contain known faults that stay. The usual cause is that only a newer major line has the fix, or that the fixed version did not work here. The file [`distribution/sbom/accepted-faults.toml`](../distribution/sbom/accepted-faults.toml) lists each of these faults, with a reason and a review date. Refer to [Accept a known fault](sbom.md#accept-a-known-fault).
 
-[SECURITY.md](../SECURITY.md) explains why these faults are acceptable for a demo that runs on a trusted computer.
+The reasons apply to a demo that runs on a trusted computer. [SECURITY.md](../SECURITY.md) tells what to do before other people can connect.
 
 #### Dependabot
 
@@ -702,7 +702,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | Application bundles | 18 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, openrouter, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
 | Tests | 411 in 50 classes across 13 bundles: 398 plain-JVM (`*Test`) and 13 in-framework (`*IT`). On macOS, one of them is skipped, because it needs a Windows file system. JUnit 5 and Mockito. |
 | Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
-| Tests of the SBOM tool | 223 in nine classes. They run with the build of the tool and not in the reactor. A tenth class has 4 tests for the [small product from a folder](sbom.md#the-small-test-product). They run only after the build of this product. |
+| Tests of the SBOM tool | 226 in nine classes. They run with the build of the tool and not in the reactor. A tenth class has 4 tests for the [small product from a folder](sbom.md#the-small-test-product). They run only after the build of this product. |
 | Tests of the terminal page script | 45 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |

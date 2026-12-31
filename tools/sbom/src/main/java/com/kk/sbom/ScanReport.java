@@ -22,7 +22,7 @@ final class ScanReport {
 	private final String warning;
 	private final Map<FinishedSbom, Result> results = new LinkedHashMap<>();
 
-	private record Result(List<KnownFault> faults, List<KnownFault> accepted) {
+	private record Result(List<KnownFault> notAccepted, List<KnownFault> accepted) {
 	}
 
 	ScanReport(FaultData faultData) throws IOException {
@@ -40,7 +40,7 @@ final class ScanReport {
 	}
 
 	boolean hasFaults() {
-		return results.values().stream().anyMatch(result -> !result.faults().isEmpty());
+		return results.values().stream().anyMatch(result -> !result.notAccepted().isEmpty());
 	}
 
 	void print(PrintStream out) {
@@ -49,9 +49,10 @@ final class ScanReport {
 			out.println("WARNING: " + warning);
 		}
 		results.forEach((sbom, result) -> {
-			out.println(sbom.productAndVersion() + ": known faults: " + result.faults().size() + ", accepted faults: "
-					+ result.accepted().size() + ", examined libraries: " + sbom.examined() + ", not checked: " + sbom.notChecked().size());
-			print(out, "  known fault: ", result.faults());
+			out.println(sbom.productAndVersion() + ": known faults: " + result.notAccepted().size() + ", accepted faults: "
+					+ result.accepted().size() + ", examined libraries: " + sbom.examined() + ", not checked: "
+					+ sbom.notChecked().size());
+			print(out, "  known fault: ", result.notAccepted());
 			print(out, "  accepted fault: ", result.accepted());
 			sbom.notChecked()
 					.forEach(library -> out.println("  not checked: " + library.library() + ": " + library.reason()));
@@ -85,7 +86,7 @@ final class ScanReport {
 	}
 
 	private void writeSuite(XMLStreamWriter xml, FinishedSbom sbom, Result result) throws XMLStreamException {
-		List<KnownFault> faults = result.faults();
+		List<KnownFault> faults = result.notAccepted();
 		int skipped = result.accepted().size() + sbom.notChecked().size();
 		start(xml, "testsuite", "name", sbom.productAndVersion(), "tests", String.valueOf(faults.size() + skipped),
 				"failures", String.valueOf(faults.size()), "errors", "0", "skipped", String.valueOf(skipped));

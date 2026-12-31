@@ -85,8 +85,15 @@ class FolderProductTest extends FinishFixture {
 				config.toString(), "-o", tmp.resolve("known-faults.xml").toString()), err::toString);
 
 		assertTrue(out.toString().contains(", accepted faults: 1, "), out::toString);
-		assertFalse(out.toString().contains("CVE-2025-48976"), out::toString);
-		assertTrue(out.toString().contains("CVE-2024-47554"), out::toString);
+		assertEquals(List.of("CVE-2025-48976"), cves("  accepted fault: "), out::toString);
+		assertTrue(cves("  known fault: ").contains("CVE-2024-47554"), out::toString);
+		assertFalse(cves("  known fault: ").contains("CVE-2025-48976"), out::toString);
+	}
+
+	/** The CVE numbers in the lines of the report with this start. */
+	private List<String> cves(String start) {
+		return out.toString().lines().filter(line -> line.startsWith(start))
+				.map(line -> line.replaceFirst(".*?\\((CVE-[-0-9]+)\\).*", "$1")).toList();
 	}
 
 	private static String acceptedFault(String id, LocalDate reviewDate) {

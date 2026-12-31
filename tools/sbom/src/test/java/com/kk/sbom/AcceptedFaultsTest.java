@@ -134,6 +134,7 @@ class AcceptedFaultsTest extends ScanFixture {
 			"id = \"CVE-1\" | line 1: write [[IgnoredVulns]] before the first id",
 			"[[IgnoredVulns]];id = \"CVE-1\";id = \"CVE-2\" | line 3: the entry has two lines with id",
 			"[[IgnoredVulns]];id = \"CVE-1\";effectiveUntil = 2027-02-30;reason = \"text\" | line 3: there is no date 2027-02-30",
+			"[[IgnoredVulns]];id = \"CVE-1\";effectiveUntil = 0001-01-01;reason = \"text\" | line 3: the scanner reads 0001-01-01 as no date",
 			"[[IgnoredVulns]];effectiveUntil = 2027-06-30;reason = \"text\" | there is an entry without an id",
 			"[[IgnoredVulns]];id = \" \";effectiveUntil = 2027-06-30;reason = \"text\" | there is an entry without an id",
 			"[[IgnoredVulns]];id = \"CVE-1\";[[IgnoredVulns]];id = \"CVE-1\" | there are two entries for CVE-1" })

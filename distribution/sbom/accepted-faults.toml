@@ -1,8 +1,8 @@
 # Accepted faults: the known faults that this project keeps, each with a reason and a review date.
 # osv-scanner and tools/sbom read this file. The procedure is in docs/sbom.md, "Accept a known fault".
 #
-# An entry applies to all five products. On the date in effectiveUntil, the fault is a known fault again.
-# Then examine it again, and correct the reason. Do not change only the date.
+# An entry applies to all five products. The acceptance ends on the date in effectiveUntil.
+# Then examine the fault again, and correct the reason. Do not change only the date.
 # A reason states only facts that a person examined in the code or in the product.
 
 # ---- Logback Core 1.2.13, in all five products -----------------------------------------------------------------
@@ -51,13 +51,13 @@ reason = "The fault is in the log server of Logback (SimpleSocketServer). The Lo
 [[IgnoredVulns]]
 id = "GHSA-355h-qmc2-wpwf"
 effectiveUntil = 2027-06-30
-reason = "The product has this fault: on 2026-12-31, the example of the advisory gave two responses to one request. This is a risk if a proxy in front of the server examines the requests. The project has no proxy, so a client can also send the second request directly. SECURITY.md tells what to do before you use a proxy."
+reason = "The product has this fault: on 2026-12-31, the example in the description of the fault gave two responses to one request. This is a risk if a proxy in front of the server examines the requests. The project has no proxy, so a client can also send the second request directly. SECURITY.md tells what to do before you use a proxy."
 
 # CVE-2024-6763, jetty-http
 [[IgnoredVulns]]
 id = "GHSA-qh8g-58pp-2wxh"
 effectiveUntil = 2027-06-30
-reason = "The fault applies to a program that examines addresses with the class HttpURI. The advisory says that Jetty itself is not affected. No other bundle in the product uses this class."
+reason = "The fault applies to a program that examines addresses with the class HttpURI. The description of the fault says that Jetty itself is not affected. No other bundle in the product uses this class."
 
 # CVE-2025-11143, jetty-http. The fault data gives the last affected version without the date. The command scan finds it.
 [[IgnoredVulns]]
@@ -89,7 +89,7 @@ reason = "Only the WebConsole uses the faulty code. In a test, a request without
 [[IgnoredVulns]]
 id = "GHSA-78wr-2p64-hpwj"
 effectiveUntil = 2027-06-30
-reason = "The fault is in the class XmlStreamReader. No other class in the Felix HTTP bundle uses it, and the bundle does not export its package. The other bundles use the bundle Commons IO 2.16.1, which has the fix."
+reason = "The fault is in the class XmlStreamReader. In the Felix HTTP bundle, only the class XmlStreamWriter refers to it, for one constant, and no other class refers to XmlStreamWriter. The bundle does not export these packages. The other bundles use the bundle Commons IO 2.16.1, which has the fix."
 
 # ---- Felix WebConsole 4.3.16, in the main product --------------------------------------------------------------
 
@@ -112,13 +112,13 @@ reason = "The fault needs a deep copy of data from an attacker with jQuery.exten
 [[IgnoredVulns]]
 id = "GHSA-gxr4-xjj5-5px2"
 effectiveUntil = 2027-06-30
-reason = "The fault makes HTML from an attacker dangerous although a program cleaned it. The page scripts give jQuery only text of the installed bundles, their services and the configuration. A person who can change this text can already run code in the product. The log page and our Terminal page do not give log text to jQuery as HTML."
+reason = "The fault makes HTML from an attacker dangerous although a program cleaned it. No page script cleans HTML and then relies on the result. The page scripts give jQuery text of the installed bundles, their services and the configuration. A person who can change this text can already run code in the product. They also give jQuery the path of the page and the answer of the server to a failed request. Not tested: if an attacker can put HTML into these two. The log page and our Terminal page do not give log text to jQuery as HTML."
 
 # CVE-2020-11023
 [[IgnoredVulns]]
 id = "GHSA-jpcq-cgw6-v4j6"
 effectiveUntil = 2027-06-30
-reason = "This is the same fault as CVE-2020-11022, for HTML with option elements. The page scripts give jQuery only text of the installed bundles, their services and the configuration. A person who can change this text can already run code in the product."
+reason = "The fault makes HTML with option elements from an attacker dangerous although a program cleaned it. No page script cleans HTML and then relies on the result. The input of jQuery is the same as for CVE-2020-11022, with the same statement that is not tested."
 
 # ---- jQuery UI 1.12.1 in the WebConsole ------------------------------------------------------------------------
 # We examined the same scripts as for jQuery.
