@@ -42,6 +42,11 @@ final class PackageAddress {
 		return new Identity(group == null ? null : decode(group), decode(matcher.group(3)), decode(matcher.group(4)));
 	}
 
+	/** The name that the fault data uses for the type of a library identity. */
+	static String ecosystem(String purl) {
+		return purl.startsWith("pkg:npm/") ? "npm" : "Maven";
+	}
+
 	/** Percent decoding. A plus sign stays a plus sign, because package addresses do not use it for a space. */
 	private static String decode(String text) {
 		return URLDecoder.decode(text.replace("+", "%2B"), StandardCharsets.UTF_8);

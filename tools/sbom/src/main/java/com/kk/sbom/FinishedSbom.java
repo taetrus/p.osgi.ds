@@ -1,0 +1,123 @@
+package com.kk.sbom;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Stream;
+
+import com.kk.sbom.json.Json;
+
+/** The SBOM of one product, made by the command {@code finish}. */
+final class FinishedSbom {
+
+	/** A library with no public identity, and the reason. */
+	record NotChecked(String library, String reason) {
+	}
+
+	private static final String FILE_NAME_END = ".cdx.json";
+
+	private final Path file;
+	private final String ownBundlePrefix;
+	private Object product;
+	private int examined;
+	private final Set<String> ecosystems = new TreeSet<>();
+	private final List<NotChecked> notChecked = new ArrayList<>();
+	private final List<String> unidentified = new ArrayList<>();
+
+	private FinishedSbom(Path file, String ownBundlePrefix) {
+		this.file = file;
+		this.ownBundlePrefix = ownBundlePrefix;
+	}
+
+	/** Reads one SBOM, or each file {@code *.cdx.json} in a folder and in the folders inside it. */
+	static List<FinishedSbom> readAll(Path sboms, String ownBundlePrefix) throws IOException {
+		if (!Files.isDirectory(sboms)) {
+			return List.of(read(sboms, ownBundlePrefix));
+		}
+		List<Path> files;
+		try (Stream<Path> paths = Files.walk(sboms)) {
+			files = paths.filter(path -> path.toString().endsWith(FILE_NAME_END)).sorted().toList();
+		}
+		if (files.isEmpty()) {
+			throw new IOException("no file *" + FILE_NAME_END + " in " + sboms);
+		}
+		List<FinishedSbom> all = new ArrayList<>();
+		for (Path file : files) {
+			all.add(read(file, ownBundlePrefix));
+		}
+		return all;
+	}
+
+	private static FinishedSbom read(Path file, String ownBundlePrefix) throws IOException {
+		FinishedSbom sbom = new FinishedSbom(file, ownBundlePrefix);
+		Map<String, Object> json = JsonFile.read(file, "SBOM");
+		List<Object> bundles = Json.asList(json.get("components"));
+		if (bundles == null || bundles.isEmpty()) {
+			throw new IOException(file + " contains no library");
+		}
+		for (Object bundle : bundles) {
+			String bundleName = SbomEntry.property(bundle, SbomEntry.BUNDLE_NAME);
+			if (bundleName == null) {
+				// The scanner compares the name field, and other SBOMs have the name of the bundle there.
+				throw new IOException(file + " is not a finished SBOM. Make it with the command finish");
+			}
+			sbom.add(bundle, bundleName.startsWith(ownBundlePrefix));
+		}
+		sbom.product = Json.get(json.get("metadata"), "component");
+		return sbom;
+	}
+
+	/** @param own tells if the project makes this bundle or jar */
+	private void add(Object library, boolean own) {
+		String reason = SbomEntry.property(library, SbomEntry.NO_PUBLIC_IDENTITY);
+		if (!own && reason != null) {
+			notChecked.add(new NotChecked(SbomEntry.nameAndVersion(library), reason));
+		} else if (!own && SbomEntry.isUnidentified(library)) {
+			unidentified.add(SbomEntry.describe(library));
+		} else if (!own) {
+			examined++;
+			ecosystems.add(PackageAddress.ecosystem(Json.getString(library, "purl")));
+		}
+		List<Object> inside = Json.asList(Json.get(library, "components"));
+		if (inside != null) {
+			inside.forEach(hidden -> add(hidden, own && SbomEntry.isOwnJar(hidden, ownBundlePrefix)));
+		}
+	}
+
+	Path file() {
+		return file;
+	}
+
+	String product() {
+		return Json.getString(product, "name");
+	}
+
+	String productAndVersion() {
+		return SbomEntry.nameAndVersion(product);
+	}
+
+	/** The number of libraries that a scanner can examine. */
+	int examined() {
+		return examined;
+	}
+
+	/** The ecosystems of these libraries. A scan needs the fault data of each of them. */
+	Set<String> ecosystems() {
+		return ecosystems;
+	}
+
+	/** Each library with no public identity. A scanner does not examine it and does not tell this. */
+	List<NotChecked> notChecked() {
+		return notChecked;
+	}
+
+	/** Each library that has no library identity and that nobody reviewed. */
+	List<String> unidentified() {
+		return unidentified;
+	}
+}

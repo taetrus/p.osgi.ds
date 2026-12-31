@@ -6,16 +6,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import com.kk.sbom.json.Json;
 
-/** Command line: make the finished SBOM of a product from the raw SBOM of the generator. */
+/** Command line: make the finished SBOM of a product, and scan finished SBOMs for known faults. */
 public final class Main {
 
 	static final String USAGE = String.join("\n", "Usage:",
-			"  sbom finish <raw-sbom> <product-folder> --config <project.json> -o <sbom-folder>");
+			"  sbom finish <raw-sbom> <product-folder> --config <project.json> -o <sbom-folder>",
+			"  sbom scan <sbom-or-folder> --kit <import-kit> --config <project.json> -o <report.xml>");
 
 	private static final int OK = 0;
 	/** The command could not do its work. An exception that nothing catches gives the same exit code. */
@@ -23,6 +25,7 @@ public final class Main {
 	private static final int WRONG_COMMAND_LINE = 2;
 	/** An unidentified bundle, or an entry of the library identity file that needs a new review. */
 	private static final int REVIEW_NECESSARY = 3;
+	private static final int KNOWN_FAULT = 4;
 
 	private Main() {
 	}
@@ -39,8 +42,11 @@ public final class Main {
 		try {
 			return switch (args[0]) {
 				case "finish" -> finish(rest, out, err);
+				case "scan" -> scan(rest, out, err);
 				default -> usage(err, "unknown command " + args[0]);
 			};
+		} catch (UsageException e) {
+			return usage(err, e.getMessage());
 		} catch (IOException e) {
 			err.println("sbom: " + e.getMessage());
 			return FAILURE;
@@ -55,38 +61,46 @@ public final class Main {
 		return WRONG_COMMAND_LINE;
 	}
 
-	private static int finish(List<String> args, PrintStream out, PrintStream err) throws IOException {
-		Path config = null;
-		Path folder = null;
-		List<String> positional = new ArrayList<>();
-		for (int i = 0; i < args.size(); i++) {
-			String arg = args.get(i);
-			boolean hasValue = i + 1 < args.size();
-			switch (arg) {
-				case "--config" -> {
-					if (!hasValue) {
-						return usage(err, "--config needs a file name");
+	/** The arguments of one command. Each option is mandatory and has a value. */
+	private record Arguments(List<Path> files, Map<String, Path> options) {
+
+		/** @param options each option with the words for its value, for example "a folder" */
+		static Arguments parse(List<String> args, int files, Map<String, String> options, String summary)
+				throws UsageException {
+			Arguments parsed = new Arguments(new ArrayList<>(), new HashMap<>());
+			for (int i = 0; i < args.size(); i++) {
+				String arg = args.get(i);
+				if (options.containsKey(arg)) {
+					if (i + 1 == args.size()) {
+						throw new UsageException(arg + " needs " + options.get(arg));
 					}
-					config = Path.of(args.get(++i));
-				}
-				case "-o" -> {
-					if (!hasValue) {
-						return usage(err, "-o needs a folder");
-					}
-					folder = Path.of(args.get(++i));
-				}
-				default -> {
-					if (arg.startsWith("-")) {
-						return usage(err, "unknown option " + arg);
-					}
-					positional.add(arg);
+					parsed.options.put(arg, Path.of(args.get(++i)));
+				} else if (arg.startsWith("-")) {
+					throw new UsageException("unknown option " + arg);
+				} else {
+					parsed.files.add(Path.of(arg));
 				}
 			}
+			if (parsed.files.size() != files || parsed.options.size() != options.size()) {
+				throw new UsageException(summary);
+			}
+			return parsed;
 		}
-		if (positional.size() != 2 || config == null || folder == null) {
-			return usage(err, "finish needs <raw-sbom>, <product-folder>, --config and -o");
+	}
+
+	private static final class UsageException extends Exception {
+		private static final long serialVersionUID = 1L;
+
+		UsageException(String message) {
+			super(message);
 		}
-		return finish(Path.of(positional.get(0)), Path.of(positional.get(1)), config, folder, out, err);
+	}
+
+	private static int finish(List<String> args, PrintStream out, PrintStream err) throws IOException, UsageException {
+		Arguments parsed = Arguments.parse(args, 2, Map.of("--config", "a file name", "-o", "a folder"),
+				"finish needs <raw-sbom>, <product-folder>, --config and -o");
+		return finish(parsed.files.get(0), parsed.files.get(1), parsed.options.get("--config"), parsed.options.get("-o"),
+				out, err);
 	}
 
 	private static int finish(Path raw, Path productFolder, Path config, Path folder, PrintStream out,
@@ -111,15 +125,12 @@ public final class Main {
 		} catch (IOException e) {
 			throw new IOException(raw + " " + e.getMessage(), e);
 		}
-		if (!finisher.unidentified().isEmpty()) {
-			err.println("sbom: " + product + ": these bundles have no library identity:");
-			finisher.unidentified().forEach(bundle -> err.println("  - " + bundle));
-		}
+		boolean unidentified = printUnidentified(product, finisher.unidentified(), err);
 		if (!finisher.needReview().isEmpty()) {
 			err.println("sbom: " + product + ": examine these entries of " + project.libraryIdentities() + " again:");
 			finisher.needReview().forEach(entry -> err.println("  - " + entry));
 		}
-		if (!finisher.unidentified().isEmpty() || !finisher.needReview().isEmpty()) {
+		if (unidentified || !finisher.needReview().isEmpty()) {
 			return REVIEW_NECESSARY;
 		}
 		Files.createDirectories(folder);
@@ -127,5 +138,52 @@ public final class Main {
 		out.println("Wrote " + output + ": " + finisher.libraries() + " libraries, " + finisher.ownBundles()
 				+ " of them our own bundles");
 		return OK;
+	}
+
+	private static int scan(List<String> args, PrintStream out, PrintStream err) throws IOException, UsageException {
+		Arguments parsed = Arguments.parse(args, 1,
+				Map.of("--kit", "a folder", "--config", "a file name", "-o", "a file name"),
+				"scan needs <sbom-or-folder>, --kit, --config and -o");
+		return scan(parsed.files.get(0), parsed.options.get("--kit"), parsed.options.get("--config"),
+				parsed.options.get("-o"), out, err);
+	}
+
+	private static int scan(Path sboms, Path kit, Path config, Path junitReport, PrintStream out, PrintStream err)
+			throws IOException {
+		if (Files.isDirectory(junitReport)) {
+			throw new IOException(junitReport + " is a folder. Give the name of a file for the report");
+		}
+		// The report of an earlier run must not look like the result of a run that failed.
+		Files.deleteIfExists(junitReport);
+
+		List<FinishedSbom> all = FinishedSbom.readAll(sboms, ProjectConfig.read(config).ownBundlePrefix());
+		boolean unidentified = false;
+		for (FinishedSbom sbom : all) {
+			unidentified |= printUnidentified(sbom.file().toString(), sbom.unidentified(), err);
+		}
+		if (unidentified) {
+			return REVIEW_NECESSARY;
+		}
+		OsvScanner scanner = new OsvScanner(kit);
+		FaultData faultData = new FaultData(kit);
+		for (String ecosystem : all.stream().flatMap(sbom -> sbom.ecosystems().stream()).distinct().toList()) {
+			faultData.examine(ecosystem);
+		}
+		ScanReport report = new ScanReport(faultData);
+		for (FinishedSbom sbom : all) {
+			report.add(sbom, scanner.scan(sbom.file()));
+		}
+		report.writeJUnit(junitReport);
+		report.print(out);
+		return report.hasFaults() ? KNOWN_FAULT : OK;
+	}
+
+	/** @return true if there is an unidentified bundle */
+	private static boolean printUnidentified(String place, List<String> bundles, PrintStream err) {
+		if (!bundles.isEmpty()) {
+			err.println("sbom: " + place + ": these bundles have no library identity:");
+			bundles.forEach(bundle -> err.println("  - " + bundle));
+		}
+		return !bundles.isEmpty();
 	}
 }

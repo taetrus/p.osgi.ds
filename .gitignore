@@ -37,6 +37,9 @@ out/
 # The chatbot makes this file in <working directory>/settings. It can hold an API key in plaintext.
 chatbot.properties
 
+# The scanner and the fault data for the scan of the SBOMs (docs/sbom.md)
+/import-kit/
+
 # Claude Code local settings
 .claude/settings.local.json
 

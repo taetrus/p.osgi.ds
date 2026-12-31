@@ -34,6 +34,14 @@ _Avoid_: unknown library
 A security fault of a library that a public database lists for the version in the product.
 _Avoid_: finding, issue
 
+**Fault data**:
+The local copy of the public database of known faults. It has a date.
+_Avoid_: vulnerability database, advisories
+
+**Import kit**:
+The folder with the scanner and the fault data. A scan needs no network, because it reads only this folder.
+_Avoid_: offline bundle, scanner folder
+
 **Accepted fault**:
 A known fault that the project keeps, with a written reason.
 _Avoid_: ignored fault, suppressed fault

@@ -89,7 +89,7 @@ GitHub Actions runs the workflow on each push to `main` and on each pull request
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
 
-The `sbom` job runs on `windows-latest`. It runs the tests of the SBOM tool, builds the products with the profile `sbom`, and finishes the SBOM of each product. It fails if the number of SBOMs is not five, or if an SBOM contains a local path. It also fails if a bundle or a browser file needs a [new review](sbom.md#when-finish-asks-for-a-new-review). Then it builds and tests the [small product from a folder](sbom.md#the-small-test-product). Last, it uploads the SBOMs as the artifact `sbom`. Refer to [sbom.md](sbom.md#tests-and-ci).
+The `sbom` job runs on `windows-latest`. It runs the tests of the SBOM tool, builds the products with the profile `sbom`, and finishes the SBOM of each product. It fails if the number of SBOMs is not five, or if an SBOM contains a local path. It also fails if a bundle or a browser file needs a [new review](sbom.md#when-finish-asks-for-a-new-review). Then it [scans the SBOMs](sbom.md#scan-the-sboms) for known faults with `osv-scanner` in offline mode. A known fault gives only a warning. Each other problem of the scan fails the job. The job also builds and tests the [small product from a folder](sbom.md#the-small-test-product). It uploads the SBOMs as the artifact `sbom` and the scan report as the artifact `known-faults`. Refer to [sbom.md](sbom.md#tests-and-ci).
 
 The `windows-docs-phase` job runs the Windows commands of the docs on `windows-latest`. It runs each command exactly as the doc shows it, in `cmd.exe`, Windows PowerShell 5.1 and PowerShell 7. The job has 24 checks:
 
@@ -129,7 +129,7 @@ The workflow uses the wrapper and not the system `mvn` of the runner. The reason
 
 The wrapper downloads Maven 3.9.16 from Maven Central when `~/.m2/wrapper/dists` does not contain it. With the cache, a job does not download it again. Thus a short Maven Central outage does not stop the job before Maven starts. The cache key is a hash of `.mvn/wrapper/maven-wrapper.properties`. When you change the Maven version in that file, the next run downloads the new version one time.
 
-A branch protection rule on `main` makes 4 of the 6 jobs required. A pull request can merge only when `build`, `docs`, `pde2tycho-windows` and `windows-docs` pass. The job `sbom` is not required, because a fault of the Eclipse server must not block a merge. The rule needs no review. It blocks force pushes to `main` and the deletion of `main`. It also applies to repository admins. If you rename a job, also change the rule. Otherwise GitHub waits for a check with the old name, and no pull request can merge.
+A branch protection rule on `main` makes 4 of the 6 jobs required. A pull request can merge only when `build`, `docs`, `pde2tycho-windows` and `windows-docs` pass. The job `sbom` is not required, because a fault of the Eclipse server or of the server with the fault data must not block a merge. The rule needs no review. It blocks force pushes to `main` and the deletion of `main`. It also applies to repository admins. If you rename a job, also change the rule. Otherwise GitHub waits for a check with the old name, and no pull request can merge.
 
 ---
 
@@ -348,7 +348,7 @@ These faults have a fix only in a newer major line, or the fixed version did not
 [.github/dependabot.yml](../.github/dependabot.yml) makes GitHub open a pull request each week for new versions of the GitHub Actions and of the Maven poms (root, `fatjar`, `tools/pde2tycho`, `tools/sbom`). It does not read `tools/sbom/folder-product`, because the versions there are test data. When you update Tycho, change the version there by hand.
 It opens no pull request for a new major version. Do a major update by hand, after a plan. On 2026-12-17, after this rule, Dependabot closed its major-version pull requests for `actions/checkout` and `actions/upload-artifact` (#56, #57). These two updates came by hand on 2026-12-30, to `actions/checkout@v7` and `actions/upload-artifact@v7`. GitHub showed a warning for the old versions, because they use Node 20. All actions of the workflow now use Node 24.
 It also ignores the two versions in `.mvn/wrapper/maven-wrapper.properties`: Maven and the wrapper itself. For these updates, Dependabot starts Maven in a temporary folder without the bundles. Tycho then fails with `Manifest file not found`, and GitHub shows the run as failed. This occurred on 2026-12-24 (Maven 3.10.3) and on 2026-12-30 (wrapper 3.4.0). Update the wrapper by hand, and read [Maven 3.10 cannot build this repository](troubleshooting.md#maven-310-cannot-build-this-repository) first.
-Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Equinox is one of these bundles, also for the fat JAR, because `fatjar/pom.xml` has no version of it. Check them by hand, for example with the OSV database.
+Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Equinox is one of these bundles, also for the fat JAR, because `fatjar/pom.xml` has no version of it. The [scan of the SBOMs](sbom.md#scan-the-sboms) shows their known faults. The job `sbom` does this scan in each CI run.
 
 ---
 
@@ -707,7 +707,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | Application bundles | 18 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, openrouter, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
 | Tests | 411 in 50 classes across 13 bundles: 398 plain-JVM (`*Test`) and 13 in-framework (`*IT`). On macOS, one of them is skipped, because it needs a Windows file system. JUnit 5 and Mockito. |
 | Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
-| Tests of the SBOM tool | 124 in three classes. They run with the build of the tool and not in the reactor. A fourth class has 2 tests for the [small product from a folder](sbom.md#the-small-test-product). They run only after the build of this product. |
+| Tests of the SBOM tool | 188 in seven classes. They run with the build of the tool and not in the reactor. An eighth class has 3 tests for the [small product from a folder](sbom.md#the-small-test-product). They run only after the build of this product. |
 | Tests of the terminal page script | 45 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |

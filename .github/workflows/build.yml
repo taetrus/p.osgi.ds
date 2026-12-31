@@ -165,10 +165,15 @@ jobs:
         run: .\mvnw.cmd --batch-mode --no-transfer-progress -f tools/pde2tycho verify
 
   sbom:
-    # Makes the SBOM of each product (docs/sbom.md). It runs on Windows, because the target project
-    # of this reference has Windows runners. This job is NOT a required check of main: it reads the
-    # generator from download.eclipse.org, and a fault of that server must not block a merge.
+    # Makes the SBOM of each product and scans it for known faults (docs/sbom.md). It runs on Windows,
+    # because the target project of this reference has Windows runners. This job is NOT a required check
+    # of main: it reads the generator from download.eclipse.org and the fault data from the OSV server,
+    # and a fault of these servers must not block a merge.
     runs-on: windows-latest
+    env:
+      # The checksum comes from osv-scanner_SHA256SUMS of the release. Change the two together, and also docs/sbom.md.
+      OSV_SCANNER_VERSION: 2.8.1
+      OSV_SCANNER_SHA256: aa70d283726977941ff7a0f227601f763b359b68d81f24e8514e7fe7b90809af
     defaults:
       run:
         shell: pwsh
@@ -205,14 +210,72 @@ jobs:
           $hits = @($sboms | Select-String -SimpleMatch -Pattern $paths)
           if ($hits.Count) { $hits | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
 
+      # The import kit: the scanner and the fault data. The same commands as in docs/sbom.md. Change both together.
+      - name: Get the scanner
+        run: |
+          curl.exe -fsSL --retry 3 --create-dirs -o import-kit\osv-scanner.exe "https://github.com/google/osv-scanner/releases/download/v$env:OSV_SCANNER_VERSION/osv-scanner_windows_amd64.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $sha256 = (Get-FileHash import-kit\osv-scanner.exe).Hash
+          if ($sha256 -ne $env:OSV_SCANNER_SHA256) { Write-Host "::error::the scanner has the SHA-256 $sha256"; exit 1 }
+
+      # A new week has a new key, so the fault data is never older than one week.
+      - name: Find the current week
+        id: week
+        run: '"week=$(Get-Date -UFormat %G-%V)" >> $env:GITHUB_OUTPUT'
+
+      - name: Keep the fault data between the runs
+        id: fault-data
+        uses: actions/cache@v6
+        with:
+          path: |
+            import-kit/osv-scalibr
+            import-kit/fault-data-date.txt
+          key: fault-data-${{ steps.week.outputs.week }}
+
+      - name: Get the fault data
+        if: steps.fault-data.outputs.cache-hit != 'true'
+        run: |
+          foreach ($ecosystem in 'Maven', 'npm') {
+            curl.exe -fsSLR --retry 3 --create-dirs -o "import-kit\osv-scalibr\$ecosystem\all.zip" "https://osv-vulnerabilities.storage.googleapis.com/$ecosystem/all.zip"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          (Get-Item import-kit\osv-scalibr\*\all.zip | Sort-Object LastWriteTimeUtc)[0].LastWriteTimeUtc.ToString('yyyy-MM-dd') | Set-Content import-kit\fault-data-date.txt
+
+      # In this repository, a known fault (exit code 4) is only a warning, because a pull request did not cause it.
+      # Each other exit code fails the job.
+      - name: Scan the five SBOMs for known faults
+        run: |
+          tools\sbom\sbom.bat scan distribution\target\sbom --kit import-kit --config distribution\sbom\project.json -o distribution\target\known-faults.xml
+          if ($LASTEXITCODE -eq 4) { Write-Host '::warning::The products have known faults. Read the log of this step or the artifact known-faults.'; exit 0 }
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: known-faults
+          path: distribution/target/known-faults.xml
+          if-no-files-found: error
+
+      # A scan that does not work can look like a scan that finds nothing. The main product has known faults in these
+      # libraries, so the scan must find them. Do not compare the number, because the fault data changes. If an update
+      # of a library removes its known faults, delete the library from this list.
+      - name: The scan finds the known faults of Logback, Jetty and jQuery
+        run: |
+          [xml] $report = Get-Content distribution\target\known-faults.xml
+          foreach ($library in 'ch.qos.logback:logback-core ', 'org.eclipse.jetty:jetty-', 'jquery ') {
+            $faults = $report.SelectNodes("//testcase[@classname='com.kk.pde.ds.product' and failure and starts-with(@name, '$library')]")
+            Write-Host "$library $($faults.Count)"
+            if ($faults.Count -eq 0) { Write-Host "::error::The scan found no known fault of $library"; exit 1 }
+          }
+
       # A small product whose bundles come from one folder, with no Maven address. The test finishes its SBOM
-      # with the library identity file (exit code 0) and without an entry (exit code 3).
+      # with the library identity file (exit code 0) and without an entry (exit code 3). Then it scans the SBOM
+      # and examines the list of the bundles that the scan does not check.
       # The same commands as in docs/sbom.md. Change both together.
       - name: Build the product from a folder and its raw SBOM
         run: .\mvnw.cmd --batch-mode --no-transfer-progress -f tools/sbom/folder-product clean package
 
       - name: Test the SBOM of the product from a folder
-        run: .\mvnw.cmd --batch-mode --no-transfer-progress -f tools/sbom test "-Dtest=FolderProductTest" "-Dfolder.product=folder-product"
+        run: .\mvnw.cmd --batch-mode --no-transfer-progress -f tools/sbom test "-Dtest=FolderProductTest" "-Dfolder.product=folder-product" "-Dimport.kit=..\..\import-kit"
 
       - uses: actions/upload-artifact@v7
         with:

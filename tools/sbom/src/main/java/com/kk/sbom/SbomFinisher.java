@@ -14,13 +14,6 @@ import com.kk.sbom.json.Json;
 /** Changes the raw SBOM of the generator into the finished SBOM of one product. */
 final class SbomFinisher {
 
-	/** The property that keeps the name of the bundle, because the name field gets the Maven name. */
-	private static final String BUNDLE_NAME = "osgi:bundle-symbolic-name";
-	/** The property of a library that no scanner can examine. A person examined it, and the value is the reason. */
-	private static final String NO_PUBLIC_IDENTITY = "sbom:no-public-identity";
-	/** The property of a changed library whose identity comes from its own Maven details. */
-	private static final String MODIFIED = "sbom:modified";
-
 	private final ProjectConfig config;
 	private final LibraryIdentities identities;
 	private final ProductFolder productFolder;
@@ -62,7 +55,7 @@ final class SbomFinisher {
 				}
 			}
 			finishLibrary(bundle, bundleName.startsWith(config.ownBundlePrefix()));
-			addProperty(bundle, BUNDLE_NAME, bundleName);
+			SbomEntry.addProperty(bundle, SbomEntry.BUNDLE_NAME, bundleName);
 		}
 	}
 
@@ -160,7 +153,7 @@ final class SbomFinisher {
 
 	/** The generator compared the content with the public library, so an entry cannot change this identity. */
 	private void identifyByEntry(Map<String, Object> bundle, LibraryIdentities.Library library) {
-		PackageAddress.Identity identity = identityOf(bundle);
+		PackageAddress.Identity identity = SbomEntry.identity(bundle);
 		if (identity == null || identity.equals(PackageAddress.identity(library.address()))) {
 			describe(bundle, library);
 			return;
@@ -195,13 +188,13 @@ final class SbomFinisher {
 		String ref = bundleRef + (identity != null ? library.address()
 				: library.name() + (library.version() == null ? "" : "@" + library.version()));
 
-		List<Object> components = inside.stream().filter(SbomFinisher::isUnidentified)
+		List<Object> components = inside.stream().filter(SbomEntry::isUnidentified)
 				.filter(jar -> library.files().keySet().stream()
 						.anyMatch(file -> (bundleRef + file).equals(Json.getString(jar, "bom-ref"))))
 				.toList();
 		if (components.isEmpty()) {
 			components = inside.stream().filter(component -> ref.equals(Json.getString(component, "bom-ref"))
-					|| identity != null && identity.equals(identityOf(component))).toList();
+					|| identity != null && identity.equals(SbomEntry.identity(component))).toList();
 		}
 		if (components.isEmpty()) {
 			Map<String, Object> component = new LinkedHashMap<>();
@@ -225,20 +218,9 @@ final class SbomFinisher {
 		}
 		if (library.address() != null) {
 			component.put("purl", library.address());
-		} else if (isUnidentified(component)) {
-			addProperty(component, NO_PUBLIC_IDENTITY, library.noPublicIdentity());
+		} else if (SbomEntry.isUnidentified(component)) {
+			SbomEntry.addProperty(component, SbomEntry.NO_PUBLIC_IDENTITY, library.noPublicIdentity());
 		}
-	}
-
-	private static PackageAddress.Identity identityOf(Object component) {
-		return PackageAddress.identity(Json.getString(component, "purl"));
-	}
-
-	/** A library is unidentified if it has no library identity and nobody wrote the reason for it. */
-	private static boolean isUnidentified(Object component) {
-		List<Object> properties = Json.asList(Json.get(component, "properties"));
-		return identityOf(component) == null && (properties == null || properties.stream()
-				.noneMatch(property -> NO_PUBLIC_IDENTITY.equals(Json.getString(property, "name"))));
 	}
 
 	/**
@@ -248,12 +230,12 @@ final class SbomFinisher {
 	 */
 	private void identifyByMavenDetails(Map<String, Object> library) throws IOException {
 		List<Object> ancestors = Json.asList(Json.get(library.get("pedigree"), "ancestors"));
-		if (ancestors == null || ancestors.size() != 1 || identityOf(ancestors.get(0)) == null
+		if (ancestors == null || ancestors.size() != 1 || SbomEntry.identity(ancestors.get(0)) == null
 				|| productFolder.countMavenDetails(Json.getString(library, "bom-ref")) != 1) {
 			return;
 		}
 		library.put("purl", Json.getString(ancestors.get(0), "purl"));
-		addProperty(library, MODIFIED, "The content is different from the public library. "
+		SbomEntry.addProperty(library, SbomEntry.MODIFIED, "The content is different from the public library. "
 				+ "The library identity comes from its own Maven details.");
 	}
 
@@ -261,11 +243,10 @@ final class SbomFinisher {
 	private void finishLibrary(Map<String, Object> library, boolean own) throws IOException {
 		libraries++;
 		library.computeIfPresent("purl", (key, purl) -> PackageAddress.withoutLocalFiles((String) purl));
-		String name = Json.getString(library, "name");
-		if (!own && isUnidentified(library)) {
+		if (!own && SbomEntry.isUnidentified(library)) {
 			identifyByMavenDetails(library);
 		}
-		PackageAddress.Identity identity = identityOf(library);
+		PackageAddress.Identity identity = SbomEntry.identity(library);
 		if (own) {
 			ownBundles++;
 			library.putIfAbsent("licenses", config.licenses());
@@ -276,29 +257,14 @@ final class SbomFinisher {
 			}
 			library.put("name", identity.name());
 			library.put("version", identity.version());
-		} else if (isUnidentified(library)) {
-			String version = Json.getString(library, "version");
-			unidentified.add(name + (version == null ? "" : " " + version) + " (" + Json.getString(library, "bom-ref") + ")");
+		} else if (SbomEntry.isUnidentified(library)) {
+			unidentified.add(SbomEntry.describe(library));
 		}
 		List<Object> hiddenLibraries = Json.asList(library.get("components"));
 		if (hiddenLibraries != null) {
 			for (Object component : hiddenLibraries) {
-				finishLibrary(Json.asObject(component), own && isOwnJar(component));
+				finishLibrary(Json.asObject(component), own && SbomEntry.isOwnJar(component, config.ownBundlePrefix()));
 			}
 		}
-	}
-
-	/** The generator gives an unidentified jar inside a bundle the name of its path, for example lib/a.jar. */
-	private boolean isOwnJar(Object component) {
-		String path = Json.getString(component, "name");
-		return isUnidentified(component)
-				&& path.substring(path.lastIndexOf('/') + 1).startsWith(config.ownBundlePrefix());
-	}
-
-	private static void addProperty(Map<String, Object> component, String name, String value) {
-		Map<String, Object> property = new LinkedHashMap<>();
-		property.put("name", name);
-		property.put("value", value);
-		Json.asList(component.computeIfAbsent("properties", key -> new ArrayList<>())).add(property);
 	}
 }

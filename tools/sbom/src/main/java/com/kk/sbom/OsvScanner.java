@@ -1,0 +1,119 @@
+package com.kk.sbom;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import com.kk.sbom.json.Json;
+
+/** The program osv-scanner in the import kit. It compares an SBOM with the fault data in the kit. */
+final class OsvScanner {
+
+	private static final int NO_FAULT = 0;
+	private static final int FAULTS = 1;
+	private static final int LOG_LINES = 5;
+
+	private final Path kit;
+	private final Path program;
+
+	OsvScanner(Path importKit) throws IOException {
+		if (!Files.isDirectory(importKit)) {
+			throw new IOException("no import kit at " + importKit);
+		}
+		kit = importKit.toAbsolutePath().normalize();
+		// On Windows, a script can start a scanner that is in a different folder.
+		List<String> names = File.separatorChar == '\\' ? List.of("osv-scanner.exe", "osv-scanner.cmd")
+				: List.of("osv-scanner");
+		program = names.stream().map(kit::resolve).filter(Files::isRegularFile).findFirst()
+				.orElseThrow(() -> new IOException("no scanner at " + importKit.resolve(names.get(0))));
+	}
+
+	/**
+	 * The known faults of one SBOM. Only the exit code tells if there is a fault, because the text can look clean
+	 * after an error. Scan one SBOM at a time: if one of two has a fault, the scanner does not tell that it could not
+	 * read the other one.
+	 */
+	List<KnownFault> scan(Path sbom) throws IOException {
+		Path work = Files.createTempDirectory("sbom-scan");
+		Path config = work.resolve("osv-scanner.toml");
+		Path log = work.resolve("scanner.log");
+		try {
+			// Without this option, the scanner uses a configuration next to the SBOM, and this file can hide faults.
+			Files.createFile(config);
+			// The colon tells the scanner that the rest is a path. A path on Windows also contains a colon.
+			ProcessBuilder command = new ProcessBuilder(program.toString(), "scan", "source", "--offline", "--format", "json",
+					"--config", config.toString(), "-L", ":" + sbom.toAbsolutePath());
+			command.environment().put("OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY", kit.toString());
+			Process process = command.redirectError(log.toFile()).start();
+			String result = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+			int exitCode = process.waitFor();
+			return switch (exitCode) {
+				case NO_FAULT -> List.of();
+				case FAULTS -> knownFaults(result);
+				default -> throw new IOException("the scanner gave the exit code " + exitCode + ":\n" + end(log));
+			};
+		} catch (IOException e) {
+			throw new IOException(sbom + ": " + e.getMessage(), e);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IOException(sbom + ": the scan was interrupted", e);
+		} finally {
+			Files.deleteIfExists(config);
+			Files.deleteIfExists(log);
+			Files.delete(work);
+		}
+	}
+
+	private static String end(Path log) throws IOException {
+		List<String> lines = new String(Files.readAllBytes(log), StandardCharsets.UTF_8).lines().toList();
+		return String.join("\n", lines.subList(Math.max(0, lines.size() - LOG_LINES), lines.size()));
+	}
+
+	private static List<KnownFault> knownFaults(String json) throws IOException {
+		Object result;
+		try {
+			result = Json.parse(json);
+		} catch (Json.JsonException e) {
+			throw new IOException("the scanner found a known fault, but its result is not valid JSON: " + e.getMessage(), e);
+		}
+		List<KnownFault> faults = new ArrayList<>();
+		for (Object source : list(result, "results")) {
+			for (Object entry : list(source, "packages")) {
+				String library = SbomEntry.nameAndVersion(Json.get(entry, "package"));
+				// One group is one fault. It can have an entry in more than one database.
+				for (Object group : list(entry, "groups")) {
+					faults.add(knownFault(library, group, list(entry, "vulnerabilities")));
+				}
+			}
+		}
+		if (faults.isEmpty()) {
+			throw new IOException("the scanner found a known fault, but its result does not contain one");
+		}
+		return faults;
+	}
+
+	private static KnownFault knownFault(String library, Object group, List<Object> details) throws IOException {
+		List<Object> ids = list(group, "ids");
+		String cve = list(group, "aliases").stream().map(Json::asString)
+				.filter(alias -> alias.startsWith("CVE-") && !ids.contains(alias)).collect(Collectors.joining(", "));
+		String identifier = ids.stream().map(Json::asString).collect(Collectors.joining(", "))
+				+ (cve.isEmpty() ? "" : " (" + cve + ")");
+		String summary = details.stream().filter(fault -> ids.contains(Json.get(fault, "id")))
+				.map(fault -> Json.getString(fault, "summary")).filter(text -> text != null).findFirst().orElse("");
+		// Other people write this text. XML does not permit most control characters, and a new line breaks the text report.
+		return new KnownFault(library, identifier, summary.replaceAll("[\\s\\p{Cntrl}]+", " "));
+	}
+
+	private static List<Object> list(Object json, String field) throws IOException {
+		List<Object> list = Json.asList(Json.get(json, field));
+		if (list == null) {
+			throw new IOException("the scanner found a known fault, but its result has no list " + field);
+		}
+		return list;
+	}
+}
