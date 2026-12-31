@@ -338,7 +338,7 @@ On Windows, in PowerShell:
 .\mvnw.cmd -f tools/sbom test "-Dtest=FolderProductTest" "-Dfolder.product=folder-product"
 ```
 
-The commands for Windows are not tested.
+On 2026-12-31, the CI job `sbom` did the commands for Windows in PowerShell 7, and the tests passed.
 
 The first command makes the product and its raw SBOM. The second command finishes this SBOM two times. With the entries in `folder-product/sbom/library-identities.json`, the exit code must be 0 and each bundle must have the expected state. Without an entry, the exit code must be 3 and the message must name each unidentified bundle.
 
