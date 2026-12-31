@@ -6,6 +6,7 @@ Contents:
 
 - [Make the SBOMs](#make-the-sboms)
 - [Scan the SBOMs](#scan-the-sboms)
+- [Dependabot alerts for the libraries](#dependabot-alerts-for-the-libraries)
 - [The two steps](#the-two-steps)
 - [What `finish` changes](#what-finish-changes)
 - [Exit codes](#exit-codes)
@@ -209,6 +210,39 @@ Only the exit code of the scanner tells if there is a known fault. With no fault
 | The fault data gives the last affected version without the date in our version. | One known fault was missing. | Refer to [A version that ends with a date](#a-version-that-ends-with-a-date). |
 
 For each problem with the fault data, `scan` stops with the exit code 1 and names the file.
+
+---
+
+## Dependabot alerts for the libraries
+
+Dependabot opens an alert when a library in the dependency graph of GitHub has a known fault. GitHub fills this graph from files such as the poms, and it cannot read the target platform. Thus CI sends the libraries of the five products to GitHub after each push to `main`. For a new fault, Dependabot then needs no build.
+
+Only this repository needs this, so the SBOM tool has no command for it. Two CI jobs do the work:
+
+1. The job `sbom` converts the five finished SBOMs to one file, the snapshot. This is the format of the [dependency submission API](https://docs.github.com/en/rest/dependency-graph/dependency-submission) of GitHub. The job examines the snapshot and uploads it as the artifact `dependency-snapshot`. It does this also for a pull request, so you can examine a change of the conversion before the merge.
+2. The job `dependency-submission` sends the snapshot to GitHub. It runs only for a push to `main`. Only this job has the write permission for the repository. Thus it does not check out the repository, and it runs no code of the repository.
+
+The file `.github/dependency-snapshot.jq` contains the conversion. To see the snapshot on your computer, [make the SBOMs](#make-the-sboms) first. Then use this command, which needs `jq`:
+
+```bash
+jq -n -f .github/dependency-snapshot.jq distribution/target/sbom/*.cdx.json
+```
+
+| In the finished SBOM | In the snapshot |
+|----------------------|-----------------|
+| Public library | Its [library identity](#the-library-identity-file), as a package address. Each product is a manifest of its own, so a library that is in more than one product is in more than one manifest. |
+| Hidden library in a public library | It is `indirect`, and the public library names it. |
+| Hidden library in our own bundle, for example commonmark | It is `direct`, because our own bundle is not in the snapshot. |
+| Our own bundle | Not sent |
+| Bundle or library with [no public identity](#a-library-with-no-public-identity) | Not sent. GitHub does not tell that something is missing. The [report of `scan`](#read-the-report) names these libraries as not checked. |
+
+- **A new snapshot replaces the previous one.** Thus a library that is no longer in a product goes away. The API description tells that GitHub uses only the latest snapshot with the same `correlator` and the same `detector.name`. Do not change these two texts, because GitHub then also keeps the old snapshot.
+- **Only the result `SUCCESS` passes.** The API description names two other results, `ACCEPTED` and `INVALID`. GitHub then did not change the dependency graph, although the HTTP status can be 201. The job then fails, and its log shows the answer.
+- **The job is not a required check.** If the job `sbom` fails, the job `dependency-submission` does not run. GitHub then possibly keeps the libraries of the last successful run (not tested).
+- **The automatic security updates of Dependabot must stay off.** Dependabot cannot change the target platform. This command must show `"enabled":false`: `gh api repos/taetrus/p.osgi.ds/automated-security-fixes`. It showed this on 2027-01-01.
+- **An alert does not know the [accepted faults file](#accept-a-known-fault).** Thus GitHub can also open an alert for an accepted fault.
+
+On 2027-01-01, we converted the five SBOMs on macOS, and the job `sbom` converted them on Windows. Each snapshot had the same 78 libraries for the main product and the same 34 for each of the four other products. The two snapshots agreed with the schema in the OpenAPI description of GitHub. CI does not do this check. **Not tested:** the submission to GitHub, the replacement of a snapshot and the alerts. A test is possible only after the merge to `main`.
 
 ---
 
@@ -544,14 +578,15 @@ The tests start the command line of the tool with small, recorded SBOMs. In the 
 CI runs these tests on macOS (job `build`) and on Windows (job `sbom`). The job `sbom` also does these steps:
 
 1. It does the Windows commands of [Make the SBOMs](#make-the-sboms) and examines the five SBOMs for local paths.
-2. It tests the script of the import kit in Windows PowerShell 5.1. Then it makes the import kit with this script and examines the checksums, also with one changed file. A cache keeps the kit for one week. A change of the script or of `distribution/pom.xml` makes a new kit.
-3. It scans the five SBOMs with the real scanner and the accepted faults file. The exit code 4 gives only a warning, because a pull request does not cause a new known fault. The exit codes 1, 2 and 3 fail the job.
-4. It scans the SBOMs again without the accepted faults file and examines the report of the main product. If the report contains no known fault of Logback, Jetty or jQuery, the job fails. It also fails if CVE-2025-11143 of Jetty is missing. This step shows that the scan really finds faults. It does not compare the number, because the fault data changes.
-5. It makes and scans the SBOM of the main product again, with the network blocked. Refer to [sbom-closed-network.md](sbom-closed-network.md#tests).
-6. It does the commands of [the small test product](#the-small-test-product).
-7. It uploads the five SBOMs as the artifact `sbom`. In step 3, it uploads the report as the artifact `known-faults`.
+2. It converts the SBOMs to the snapshot for GitHub and examines it. Refer to [Dependabot alerts for the libraries](#dependabot-alerts-for-the-libraries). The step fails if a product is missing, or if the snapshot contains our own bundle. It also fails if Logback, Jetty, jQuery or commonmark is missing.
+3. It tests the script of the import kit in Windows PowerShell 5.1. Then it makes the import kit with this script and examines the checksums, also with one changed file. A cache keeps the kit for one week. A change of the script or of `distribution/pom.xml` makes a new kit.
+4. It scans the five SBOMs with the real scanner and the accepted faults file. The exit code 4 gives only a warning, because a pull request does not cause a new known fault. The exit codes 1, 2 and 3 fail the job.
+5. It scans the SBOMs again without the accepted faults file and examines the report of the main product. If the report contains no known fault of Logback, Jetty or jQuery, the job fails. It also fails if CVE-2025-11143 of Jetty is missing. This step shows that the scan really finds faults. It does not compare the number, because the fault data changes.
+6. It makes and scans the SBOM of the main product again, with the network blocked. Refer to [sbom-closed-network.md](sbom-closed-network.md#tests).
+7. It does the commands of [the small test product](#the-small-test-product).
+8. It uploads the five SBOMs as the artifact `sbom`. In step 2, it uploads the snapshot as the artifact `dependency-snapshot`. In step 4, it uploads the report as the artifact `known-faults`.
 
-On 2026-12-31, the job did all these steps, and they passed.
+On 2026-12-31, the job did step 1 and the steps 3 to 8, and they passed. On 2027-01-01, it also did step 2 and uploaded the snapshot.
 
 This job is not a required check of `main`. It reads from the Eclipse server and from the server with the fault data, and a fault of these servers must not block a merge.
 
@@ -571,4 +606,5 @@ The job `sbom` also compares the SHA-256 of the browser files on Windows. The fi
 - If a product has no library with a library identity, `scan` does not start the scanner for it. The report then shows 0 examined libraries, and the exit code is 0 if there is no other problem.
 - `scan` compares the checksums in the ZIP files of the fault data. It does not know if the public server delivered wrong data.
 - The SBOM does not list source code that a project copied into its own packages, for example one class of Commons Collections in `org.eclipse.equinox.registry`. It is not a library with a name and a version.
+- An older CI run can send its snapshot after a newer run. GitHub then possibly shows the older libraries until the next push to `main` (not tested).
 - There is no SBOM for the [fat JAR](fat-jar.md). It carries the bundles of the main product.

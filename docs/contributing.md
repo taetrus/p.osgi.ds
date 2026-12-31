@@ -18,7 +18,7 @@ document with the full details.
 2. Push the branch and open a pull request to `main`.
 3. Fill in the pull request template (`.github/pull_request_template.md`): Summary, Verification and Documentation.
 4. Wait for CI. A branch protection rule on `main` requires 4 jobs: `build`, `docs`, `pde2tycho-windows` and `windows-docs`.
-   The job `sbom` is not required.
+   The job `sbom` is not required. The job `dependency-submission` runs only after the merge, for the push to `main`.
    The rule needs no review. Force pushes to `main` are blocked. The rule also applies to admins.
 
 CI runs only for a pull request to `main`. If a pull request has a different branch as its base, CI starts after
@@ -82,6 +82,10 @@ node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js   
 Dependabot opens pull requests for the GitHub Actions and the Maven poms. It cannot read the target platform
 file (`com.kk.pde.ds.target/com.kk.pde.ds.target.target`). Update that file by hand. Read
 [build.md, Dependabot](build.md#dependabot).
+
+Dependabot can also open an alert for a library in a product, because CI sends the list of these libraries to GitHub. There is no
+pull request for such an alert. Read
+[sbom.md, Dependabot alerts for the libraries](sbom.md#dependabot-alerts-for-the-libraries).
 
 A bundle from a different project can contain more libraries. When you change the version of such a bundle, or a browser file
 of a different project, the job `sbom` fails until you examine its entry again. Read

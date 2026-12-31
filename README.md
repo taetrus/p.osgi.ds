@@ -38,7 +38,7 @@ This repository is a **showcase**. It is a Java 8 OSGi application built with **
 | **Fat JAR launcher** | The full application as one `java -jar` file, next to the p2 product | [`docs/fat-jar.md`](docs/fat-jar.md) |
 | **Two-tier testing** | Tests inside the bundles. `*Test` classes run in a plain JVM. `*IT` classes run inside a live Equinox. JUnit 5 and Mockito. The test count is in [`docs/build.md`](docs/build.md#statistics) | [`docs/testing.md`](docs/testing.md) |
 | **PDE to Tycho migration** | `tools/pde2tycho`, a CLI that moves an Eclipse PDE workspace to a Tycho build | [`docs/pde-to-tycho-migration.md`](docs/pde-to-tycho-migration.md) |
-| **SBOM of each product** | A build profile and `tools/sbom`, a CLI that makes one CycloneDX SBOM for each product. The SBOM has the names that a scanner can use, and also lists the libraries inside other bundles. The tool also scans the SBOMs for known faults with no network. A reviewed file gives the reason for each accepted fault | [`docs/sbom.md`](docs/sbom.md) |
+| **SBOM of each product** | A build profile and `tools/sbom`, a CLI that makes one CycloneDX SBOM for each product. The SBOM has the names that a scanner can use, and also lists the libraries inside other bundles. The tool also scans the SBOMs for known faults with no network. A reviewed file gives the reason for each accepted fault. CI sends the libraries to the dependency graph of GitHub | [`docs/sbom.md`](docs/sbom.md) |
 | **Few dependencies** | A hand-written JSON parser, OOXML read as a zip (no POI or Tika), and Tesseract as a subprocess (no Tess4J) | [`docs/rag-design.md`](docs/rag-design.md) |
 
 ---
@@ -156,7 +156,7 @@ All documentation is in [`docs/`](docs/). It follows ASD-STE100 Simplified Techn
 | [`docs/testing.md`](docs/testing.md) | How to select, add and run tests in this repository |
 | [`docs/adding-tests-to-a-tycho-project.md`](docs/adding-tests-to-a-tycho-project.md) | How to apply the two-tier test layout to a different Tycho or PDE project |
 | [`docs/pde-to-tycho-migration.md`](docs/pde-to-tycho-migration.md) | How to move an Eclipse PDE workspace to Tycho with `tools/pde2tycho` |
-| [`docs/sbom.md`](docs/sbom.md) | How to make the SBOM of each product with the profile `sbom` and `tools/sbom`. How to scan it for known faults with no network, and how to accept a known fault |
+| [`docs/sbom.md`](docs/sbom.md) | How to make the SBOM of each product with the profile `sbom` and `tools/sbom`. How to scan it for known faults with no network, and how to accept a known fault. How CI sends the libraries to GitHub for the Dependabot alerts |
 | [`docs/sbom-closed-network.md`](docs/sbom-closed-network.md) | How to carry the scanner, the fault data and the SBOM generator into a closed network with one folder, the import kit. How to use them there, and how to update the fault data each month |
 | [`docs/claude-automation-recommendations.md`](docs/claude-automation-recommendations.md) | Recommended Claude Code automations for this repository |
 | [`docs/agents/`](docs/agents/) | Instructions for the agent skills: issue tracker, triage labels, domain docs |
