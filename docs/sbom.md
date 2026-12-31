@@ -55,7 +55,7 @@ You need JDK 21 or later and a connection to `download.eclipse.org`. Do the comm
 
 3. Read the result. `distribution/target/sbom/` contains one file for each of the five products, `<product>.cdx.json`. The format is CycloneDX JSON.
 
-The build in step 1 took 18 seconds on macOS on 2026-12-31, with filled caches. The commands for Windows are **not tested** until the first run of the CI job `sbom`.
+The build in step 1 took 18 seconds on macOS on 2026-12-31, with filled caches. On the same day, the CI job `sbom` did the commands for Windows in PowerShell 7. The five SBOMs from Windows had the same libraries as the SBOMs from macOS.
 
 The normal build does not use the profile. It does not contact the Eclipse server.
 
@@ -201,5 +201,4 @@ On 2026-12-31, the five finished SBOMs agreed with the JSON schema of CycloneDX 
 ## Limits
 
 - The SBOM does not list each hidden library. The generator finds a jar on the class path of a bundle, for example commonmark. It does not find Jetty in the Felix HTTP bundle, or jQuery in the WebConsole.
-- The generator is **not tested** on Windows until the first run of the CI job `sbom`.
 - There is no SBOM for the [fat JAR](fat-jar.md). It carries the bundles of the main product.
