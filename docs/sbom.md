@@ -1,10 +1,11 @@
 # SBOM of each product
 
-This document tells you how to make the SBOM of each product. An SBOM lists all libraries of one product, with the version and the license of each. It also tells you how the tool `tools/sbom` works, and how to use it in a different Tycho project.
+This document tells you how to make the SBOM of each product, and how to scan it for known faults with no network. An SBOM lists all libraries of one product, with the version and the license of each. This document also tells you how the tool `tools/sbom` works, and how to use it in a different Tycho project.
 
 Contents:
 
 - [Make the SBOMs](#make-the-sboms)
+- [Scan the SBOMs](#scan-the-sboms)
 - [The two steps](#the-two-steps)
 - [What `finish` changes](#what-finish-changes)
 - [Exit codes](#exit-codes)
@@ -21,7 +22,7 @@ Contents:
 Related documents:
 
 - [ADR 0002](adr/0002-make-the-sbom-from-the-built-product.md): why the SBOM comes from the built product.
-- [GLOSSARY.md](../GLOSSARY.md): the words SBOM, library identity, library identity file, unidentified bundle and hidden library.
+- [GLOSSARY.md](../GLOSSARY.md): the words SBOM, library identity, library identity file, unidentified bundle, hidden library, known fault, fault data and import kit.
 - [build.md](build.md): the build and CI.
 
 ---
@@ -61,6 +62,100 @@ You need JDK 21 or later and a connection to `download.eclipse.org`. Do the comm
 The build in step 1 took 18 seconds on macOS on 2026-12-31, with filled caches. On the same day, the CI job `sbom` did the commands for Windows in PowerShell 7. The five SBOMs from Windows had the same libraries as the SBOMs from macOS.
 
 The normal build does not use the profile. It does not contact the Eclipse server.
+
+---
+
+## Scan the SBOMs
+
+The command `scan` compares finished SBOMs with a local copy of the public fault data. It needs no network, no product and no build. Thus it can also scan the SBOM of an old release.
+
+### Get the scanner and the fault data
+
+You need a connection to the internet for this procedure only. The result is the folder `import-kit/`. Git ignores it.
+
+On macOS with Apple silicon:
+
+```bash
+curl -fL --create-dirs -o import-kit/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_darwin_arm64
+echo "93c32a5854767fe0d99a5065ee082d9d9f62a20499b3dae2d0d7d21e62d84fe5  import-kit/osv-scanner" | shasum -a 256 -c - && chmod +x import-kit/osv-scanner
+for ecosystem in Maven npm; do
+  curl -fLR --create-dirs -o "import-kit/osv-scalibr/$ecosystem/all.zip" "https://osv-vulnerabilities.storage.googleapis.com/$ecosystem/all.zip" || break
+done
+TZ=UTC stat -f %Sm -t %F import-kit/osv-scalibr/*/all.zip | sort | head -1 > import-kit/fault-data-date.txt
+```
+
+On Windows, in PowerShell:
+
+```powershell
+curl.exe -fL --create-dirs -o import-kit\osv-scanner.exe https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_windows_amd64.exe
+(Get-FileHash import-kit\osv-scanner.exe).Hash -eq 'aa70d283726977941ff7a0f227601f763b359b68d81f24e8514e7fe7b90809af'
+foreach ($ecosystem in 'Maven', 'npm') {
+  curl.exe -fLR --create-dirs -o "import-kit\osv-scalibr\$ecosystem\all.zip" "https://osv-vulnerabilities.storage.googleapis.com/$ecosystem/all.zip"
+}
+(Get-Item import-kit\osv-scalibr\*\all.zip | Sort-Object LastWriteTimeUtc)[0].LastWriteTimeUtc.ToString('yyyy-MM-dd') | Set-Content import-kit\fault-data-date.txt
+```
+
+On Windows, the second command must show `True`. If it shows `False`, do not use the scanner. For a different processor, get the file and its checksum from the [release page](https://github.com/google/osv-scanner/releases/tag/v2.8.1).
+
+| File in `import-kit/` | Content |
+|-----------------------|---------|
+| `osv-scanner` or `osv-scanner.exe` | The scanner. |
+| `osv-scalibr/Maven/all.zip`, `osv-scalibr/npm/all.zip` | The fault data. The npm data is necessary only if a product contains an npm library, for example jQuery. |
+| `fault-data-date.txt` | The date of the fault data, for example `2026-12-31`. The commands above use the older date of the two files on the server. |
+
+### Do the scan
+
+On macOS:
+
+```bash
+tools/sbom/sbom.sh scan distribution/target/sbom --kit import-kit --config distribution/sbom/project.json -o distribution/target/known-faults.xml
+```
+
+On Windows:
+
+```powershell
+tools\sbom\sbom.bat scan distribution\target\sbom --kit import-kit --config distribution\sbom\project.json -o distribution\target\known-faults.xml
+```
+
+The first argument is one SBOM, or a folder. In a folder, `scan` reads each file with the name `*.cdx.json`, also in the folders inside it. The name of one SBOM must also have this form, because the scanner selects the format by the name.
+
+On 2026-12-31, the scan of the five products took 6 seconds on macOS. It found 20 known faults in the main product and 6 in each of the four other products.
+
+On the same day, the CI job `sbom` did this procedure on Windows with PowerShell 7. It used more options for `curl.exe`. The report had the same known faults and the same libraries that are not checked as the report from macOS. **Not tested:** the commands in Windows PowerShell 5.1.
+
+### Read the report
+
+The text report has one line for each product, each known fault and each library that is not checked:
+
+```text
+Fault data of 2026-12-30
+com.kk.pde.ds.product 1.0.0.202612310758: known faults: 20, examined libraries: 80, not checked: 7
+  known fault: ch.qos.logback:logback-core 1.2.13: GHSA-25qh-j22f-pwp8 (CVE-2025-11226): QOS.CH logback-core is vulnerable to Arbitrary Code Execution through file processing
+  not checked: jquery.cookies 2.2.0: We found no npm package of this library.
+```
+
+- **known fault:** the library, its version, the identifier in the fault data, the CVE number and a summary.
+- **not checked:** a bundle or a library with [no public identity](#a-library-with-no-public-identity), and the reason. The scanner does not examine it and does not tell this.
+- **examined libraries:** the number of libraries with a library identity. Our own bundles are not in this number and not in the report.
+
+The file after `-o` contains the same result in the JUnit XML format, for example for GitLab. Each product is a test suite. A known fault is a failed test case, and a library that is not checked is a skipped test case. We did not test the file with GitLab.
+
+If the fault data is more than 45 days old, the report shows a warning. It also shows a warning if the date is missing or cannot be correct. The warnings do not change the exit code.
+
+### How `scan` uses the scanner
+
+`scan` starts `osv-scanner` one time for each SBOM, always with the option `--offline`. On 2026-12-31, the result with a blocked network was the same as with a network.
+
+Only the exit code of the scanner tells if there is a known fault. With no fault data, `osv-scanner` 2.8.1 gave a result that looks clean, and the exit code 127. But the exit code does not tell each problem. In tests on 2026-12-31, the scanner did not report these problems correctly:
+
+| Problem | Result of `osv-scanner` 2.8.1 | What `scan` does |
+|---------|-------------------------------|------------------|
+| The Maven data is missing or incomplete, and there is a fault in an npm library. | The exit code 1, as for a usual scan with a known fault. 13 of the 20 known faults were missing. | It examines the file of each necessary ecosystem before the scan. |
+| The Maven data and the npm data contain no entry. | The exit code 0. | The same |
+| One entry in the ZIP file is damaged. | One known fault was missing. The exit code and the log did not tell it. | It compares the checksum of each entry. This takes 2 seconds. |
+| A file `osv-scanner.toml` is next to the SBOM. | The scanner used it and hid known faults. | It gives the scanner an empty configuration, so this file has no effect. |
+
+For each problem with the fault data, `scan` stops with the exit code 1 and names the file.
 
 ---
 
@@ -106,14 +201,17 @@ The name of the product is the name of the product folder.
 
 ## Exit codes
 
-| Code | Meaning |
-|------|---------|
-| 0 | The finished SBOM is complete. |
-| 1 | The command could not do its work. For example, the raw SBOM is missing or contains no library. Or a bundle of the SBOM is not in the product folder, or the library identity file has a mistake. |
-| 2 | The command line is wrong. |
-| 3 | A person must examine something. A bundle, or a jar on the class path of a bundle, has no library identity. Or an entry of the library identity file needs a [new review](#when-finish-asks-for-a-new-review). |
+| Code | Meaning for `finish` | Meaning for `scan` |
+|------|----------------------|--------------------|
+| 0 | The finished SBOM is complete. | There is no known fault. |
+| 1 | The command could not do its work. For example, the raw SBOM is missing or contains no library. Or a bundle of the SBOM is not in the product folder, or the library identity file has a mistake. | The command could not do its work. For example, the scanner or the fault data is missing, or the scanner gave an unexpected exit code. Or an SBOM is missing, or `finish` did not make it. |
+| 2 | The command line is wrong. | The command line is wrong. |
+| 3 | A person must examine something. A bundle, or a jar on the class path of a bundle, has no library identity. Or an entry of the library identity file needs a [new review](#when-finish-asks-for-a-new-review). | A bundle in an SBOM has no library identity. This occurs if you give the project configuration of a different project. |
+| 4 | Not used | There is a known fault. |
 
-If the exit code is not 0, `finish` writes no SBOM. If it read the command line, it also deletes the SBOM of an earlier run. Thus an old file cannot look like a new result.
+If a folder contains more than one SBOM, a problem with one of them is stronger than a known fault. Thus the exit code 4 always means that `scan` examined all SBOMs.
+
+If the exit code is not 0, `finish` writes no SBOM. If the exit code is not 0 or 4, `scan` writes no report. If the command line is correct, each command deletes the output file of an earlier run first. Thus an old file cannot look like a new result.
 
 ---
 
@@ -230,7 +328,7 @@ For a full bundle, for example from a vendor, write `noPublicIdentity` next to `
 { "bundle": "com.vendor.sdk", "version": "4.2.0", "noPublicIdentity": "A vendor sells it." }
 ```
 
-The library or bundle is then in the SBOM, with the property `sbom:no-public-identity`. A scan report needs this property, because the result of a scanner does not contain such a library. On 2026-12-31, `osv-scanner` 2.8.1 wrote only the line `Neither CPE nor PURL found` into its log for each of the seven libraries of this type. It writes the same line for each of our own bundles, and the exit code does not change.
+The library or bundle is then in the SBOM, with the property `sbom:no-public-identity`. The command `scan` reads this property and [reports the library as not checked](#read-the-report), because the result of a scanner does not contain such a library. On 2026-12-31, `osv-scanner` 2.8.1 wrote only the line `Neither CPE nor PURL found` into its log for each of the seven libraries of this type. It writes the same line for each of our own bundles, and the exit code does not change.
 
 The reason is mandatory. Do not use the name of a public library that is only similar. The scanner then reports the faults of a different library.
 
@@ -328,19 +426,21 @@ When you replace a jar in the folder and the version of the bundle changes, `fin
 
 ```bash
 ./mvnw -f tools/sbom/folder-product clean package
-./mvnw -f tools/sbom test -Dtest=FolderProductTest -Dfolder.product=folder-product
+./mvnw -f tools/sbom test -Dtest=FolderProductTest -Dfolder.product=folder-product -Dimport.kit=../../import-kit
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
 .\mvnw.cmd -f tools/sbom/folder-product clean package
-.\mvnw.cmd -f tools/sbom test "-Dtest=FolderProductTest" "-Dfolder.product=folder-product"
+.\mvnw.cmd -f tools/sbom test "-Dtest=FolderProductTest" "-Dfolder.product=folder-product" "-Dimport.kit=..\..\import-kit"
 ```
 
 On 2026-12-31, the CI job `sbom` did the commands for Windows in PowerShell 7, and the tests passed.
 
 The first command makes the product and its raw SBOM. The second command finishes this SBOM two times. With the entries in `folder-product/sbom/library-identities.json`, the exit code must be 0 and each bundle must have the expected state. Without an entry, the exit code must be 3 and the message must name each unidentified bundle.
+
+The option `import.kit` gives the folder with the [scanner and the fault data](#get-the-scanner-and-the-fault-data), relative to `tools/sbom`. The second command then also scans the finished SBOM. The report must name the three vendor bundles as not checked. It must also contain known faults of Commons FileUpload 1.5 and of the repacked Commons IO 2.11.0. Without this option, the test of the scan does not run.
 
 ---
 
@@ -386,13 +486,24 @@ The tool needs Java 17 or later. It has no runtime dependency.
 
 ## Tests and CI
 
-The tests start the command line of the tool with small, recorded SBOMs:
+The tests start the command line of the tool with small, recorded SBOMs. In the tests of `scan`, a small substitute program gives recorded results of `osv-scanner`:
 
 ```bash
 ./mvnw -f tools/sbom verify
 ```
 
-CI runs these tests on macOS (job `build`) and on Windows (job `sbom`). The job `sbom` also does the Windows commands of [Make the SBOMs](#make-the-sboms) and examines the five SBOMs for local paths. Then it does the commands of [the small test product](#the-small-test-product), and uploads the five SBOMs as the artifact `sbom`. This job is not a required check of `main`, because a fault of the Eclipse server must not block a merge.
+CI runs these tests on macOS (job `build`) and on Windows (job `sbom`). The job `sbom` also does these steps:
+
+1. It does the Windows commands of [Make the SBOMs](#make-the-sboms) and examines the five SBOMs for local paths.
+2. It gets the scanner and the fault data, and compares the checksum of the scanner. A cache keeps the fault data for one week.
+3. It scans the five SBOMs with the real scanner. The exit code 4 gives only a warning, because a pull request does not cause a new known fault. The exit codes 1, 2 and 3 fail the job.
+4. It examines the report of the main product. If the report contains no known fault of Logback, Jetty or jQuery, the job fails. This step shows that the scan really finds faults. It does not compare the number, because the fault data changes.
+5. It does the commands of [the small test product](#the-small-test-product).
+6. It uploads the five SBOMs as the artifact `sbom`. In step 3, it uploads the report as the artifact `known-faults`.
+
+On 2026-12-31, the job did all these steps, and they passed.
+
+This job is not a required check of `main`. It reads from the Eclipse server and from the server with the fault data, and a fault of these servers must not block a merge.
 
 On 2026-12-31, the five finished SBOMs agreed with the JSON schema of CycloneDX 1.7. CI does not do this check.
 
@@ -406,5 +517,8 @@ The job `sbom` also compares the SHA-256 of the browser files on Windows. The fi
 - The tool does not find a wrong bundle name in an entry, because the entry can be for a different product. Examine the SBOM after you add an entry.
 - A vendor bundle can contain the Maven details of only one library, which is a library inside it. The bundle then gets the name of this library and the property `sbom:modified`. The scanner examines the library, but the SBOM does not tell that the bundle has no public identity. Add an entry with `noPublicIdentity` and `contains`.
 - The tool does not compare the `id` of a license with the SPDX list.
+- `scan` accepts only an SBOM that `finish` made. Other SBOMs can have the name of the bundle in the name field, and the scanner then misses known faults.
+- If a product has no library with a library identity, `scan` does not start the scanner for it. The report then shows 0 examined libraries, and the exit code is 0 if there is no other problem.
+- `scan` compares the checksums in the ZIP files of the fault data. It does not know if the public server delivered wrong data.
 - The SBOM does not list source code that a project copied into its own packages, for example one class of Commons Collections in `org.eclipse.equinox.registry`. It is not a library with a name and a version.
 - There is no SBOM for the [fat JAR](fat-jar.md). It carries the bundles of the main product.

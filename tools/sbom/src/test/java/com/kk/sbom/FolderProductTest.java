@@ -2,6 +2,7 @@ package com.kk.sbom;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -16,7 +17,8 @@ import com.kk.sbom.json.Json;
 /**
  * The full path with the real generator and a real product: all bundles of {@code folder-product} come from a
  * folder. Build that product first ({@code folder-product/pom.xml}), then give its folder to this test:
- * {@code -Dfolder.product=folder-product}. Without this property, the test does not run.
+ * {@code -Dfolder.product=folder-product}. Without this property, the test does not run. The test of the scan also
+ * needs the real scanner and the fault data: {@code -Dimport.kit=<folder>}.
  */
 @EnabledIfSystemProperty(named = "folder.product", matches = ".+")
 class FolderProductTest extends FinishFixture {
@@ -47,6 +49,24 @@ class FolderProductTest extends FinishFixture {
 				"com.vendor.sdk 4.2.0 (plugins/com.vendor.sdk_4.2.0.jar)",
 				"org.eclipse.osgi 3.23.0.v20250228-0640 (plugins/org.eclipse.osgi_3.23.0.v20250228-0640.jar)",
 				"org.owasp.encoder 1.2.3 (plugins/org.owasp.encoder_1.2.3.jar)"), unidentified());
+	}
+
+	@Test
+	@EnabledIfSystemProperty(named = "import.kit", matches = ".+")
+	void theScanFindsTheKnownFaultsAndTheBundlesThatItDoesNotCheck() {
+		String projectConfig = project.resolve("sbom/project.json").toString();
+		assertEquals(0, finishFolderProduct(Path.of(projectConfig)), err::toString);
+		out.reset();
+
+		assertEquals(4, run("scan", tmp.resolve("sbom").toString(), "--kit", System.getProperty("import.kit"), "--config",
+				projectConfig, "-o", tmp.resolve("known-faults.xml").toString()), err::toString);
+
+		assertEquals(List.of("  not checked: com.vendor.client 3.1.4: A vendor sells it. Its Maven details name a library that is not public.",
+				"  not checked: com.vendor.driver 7.0.0: A vendor sells it.", "  not checked: com.vendor.sdk 4.2.0: A vendor sells it."),
+				out.toString().lines().filter(line -> line.startsWith("  not checked: ")).sorted().toList());
+		// One of the two bundles is a repacked jar. Do not compare the number of faults, because the fault data changes.
+		assertTrue(out.toString().contains("  known fault: commons-fileupload:commons-fileupload 1.5: "), out::toString);
+		assertTrue(out.toString().contains("  known fault: commons-io:commons-io 2.11.0: "), out::toString);
 	}
 
 	private int finishFolderProduct(Path projectConfig) {

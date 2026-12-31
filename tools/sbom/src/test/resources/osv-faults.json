@@ -1,0 +1,126 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "/work/sbom/com.kk.pde.ds.product.cdx.json",
+        "type": "sbom"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "jquery",
+            "version": "3.3.1",
+            "ecosystem": "npm",
+            "purl": "pkg:npm/jquery@3.3.1"
+          },
+          "groups": [
+            {
+              "ids": [
+                "GHSA-6c3j-c64m-qhgq"
+              ],
+              "aliases": [
+                "CVE-2019-11358",
+                "DRUPAL-CORE-2019-006",
+                "GHSA-6c3j-c64m-qhgq",
+                "PYSEC-2026-628",
+                "SNYK-JS-JQUERY-174006"
+              ],
+              "max_severity": "6.1"
+            }
+          ],
+          "vulnerabilities": [
+            {
+              "id": "GHSA-6c3j-c64m-qhgq",
+              "aliases": [
+                "CVE-2019-11358",
+                "DRUPAL-CORE-2019-006",
+                "PYSEC-2026-628",
+                "SNYK-JS-JQUERY-174006"
+              ],
+              "modified": "2026-07-08T05:56:09.047237467Z",
+              "published": "2019-04-26T16:29:11Z",
+              "summary": "XSS in jQuery as used in Drupal, Backdrop CMS, and other products",
+              "severity": [
+                {
+                  "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+                  "type": "CVSS_V3"
+                }
+              ],
+              "schema_version": "1.9.0"
+            }
+          ]
+        },
+        {
+          "package": {
+            "name": "ch.qos.logback:logback-core",
+            "version": "1.2.13",
+            "ecosystem": "Maven",
+            "purl": "pkg:maven/ch.qos.logback/logback-core@1.2.13"
+          },
+          "groups": [
+            {
+              "ids": [
+                "GHSA-25qh-j22f-pwp8"
+              ],
+              "aliases": [
+                "CVE-2025-11226",
+                "GHSA-25qh-j22f-pwp8"
+              ],
+              "max_severity": "5.9"
+            },
+            {
+              "ids": [
+                "GHSA-6v67-2wr5-gvf4"
+              ],
+              "aliases": [
+                "CVE-2024-12801",
+                "GHSA-6v67-2wr5-gvf4"
+              ],
+              "max_severity": "2.4"
+            }
+          ],
+          "vulnerabilities": [
+            {
+              "id": "GHSA-25qh-j22f-pwp8",
+              "aliases": [
+                "CVE-2025-11226"
+              ],
+              "modified": "2026-09-10T03:50:29.081250287Z",
+              "published": "2025-10-01T09:30:24Z",
+              "summary": "QOS.CH logback-core is vulnerable to Arbitrary Code Execution through file processing",
+              "severity": [
+                {
+                  "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:H/UI:P/VC:H/VI:L/VA:L/SC:H/SI:L/SA:L",
+                  "type": "CVSS_V4"
+                }
+              ],
+              "schema_version": "1.9.0"
+            },
+            {
+              "id": "GHSA-6v67-2wr5-gvf4",
+              "aliases": [
+                "CVE-2024-12801"
+              ],
+              "modified": "2026-09-10T03:50:21.323991997Z",
+              "published": "2024-12-19T18:31:37Z",
+              "summary": "QOS.CH logback-core Server-Side Request Forgery vulnerability",
+              "severity": [
+                {
+                  "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:P/VC:L/VI:N/VA:L/SC:H/SI:H/SA:H/V:D/U:Clear",
+                  "type": "CVSS_V4"
+                }
+              ],
+              "schema_version": "1.9.0"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "experimental_config": {
+    "licenses": {
+      "summary": false,
+      "allowlist": null
+    }
+  }
+}

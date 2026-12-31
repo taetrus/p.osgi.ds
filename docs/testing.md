@@ -478,7 +478,8 @@ command in paragraph C.1 first.
 
 For the contents of the fat JAR tests, refer to [fat-jar.md](fat-jar.md#tests).
 
-The last command does not do the 2 tests of the class `FolderProductTest`. They need a small product that is a different build.
+The last command does not do the tests of the class `FolderProductTest`. They need a small product that is a different build.
+One of them also needs the real scanner and the fault data.
 For the commands, refer to [sbom.md](sbom.md#the-small-test-product). In CI, the job `sbom` does them.
 
 CI runs these commands in this sequence:
