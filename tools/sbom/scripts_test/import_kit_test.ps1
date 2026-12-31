@@ -145,6 +145,29 @@ Check 'pom_without_a_generator_leaves_no_kit' (Test-NoKit 'no property sbom.gene
 Start-ImportKit @{ Folder = 'update'; Check = $true }
 Check 'check_of_a_full_kit_needs_the_tools' ($code -eq 1 -and $out -ccontains '  - checksums-tools.txt is missing')
 
+# A full kit gets a new monthly update: a copy of the update into the kit, as in docs/sbom-closed-network.md.
+Set-Content -LiteralPath "$tmp/pom.xml" $pom
+Copy-Item -Recurse -LiteralPath $update "$tmp/kit"
+$sums = foreach ($name in 'osv-scanner.exe', 'generator/CBI-p2-SBOM-Products-Updates-N1.zip', 'spdx/licenses/licenses.json', 'spdx/licenses/exceptions.json') {
+    New-Item -ItemType Directory -Force (Split-Path "$tmp/kit/$name") | Out-Null
+    Set-Content -LiteralPath "$tmp/kit/$name" $name
+    "$((Get-FileHash -LiteralPath "$tmp/kit/$name").Hash.ToLowerInvariant())  $name"
+}
+Set-Content -LiteralPath "$tmp/kit/checksums-tools.txt" $sums
+$serverDate = @{ Maven = '2027-01-30T12:00:00Z'; npm = '2027-01-31T12:00:00Z' }
+Start-ImportKit @{ Folder = 'new-update'; Update = $true }
+Copy-Item new-update/fault-data-date.txt kit
+Start-ImportKit @{ Folder = 'kit'; Check = $true; Pom = 'pom.xml' }
+Check 'check_finds_a_partial_update' ($code -eq 1 -and $out -ccontains '  - fault-data-date.txt changed or is not complete')
+Copy-Item new-update/* kit -Recurse -Force
+Start-ImportKit @{ Folder = 'kit'; Check = $true; Pom = 'pom.xml' }
+Check 'check_accepts_a_kit_with_a_new_update' ($code -eq 0 -and ($out -join ' ').Contains('2027-01-30'))
+
+# After a change of the generator in the pom, the kit does not agree with the profile.
+Set-Content -LiteralPath "$tmp/pom.xml" $pom.Replace('N1', 'N2')
+Start-ImportKit @{ Folder = 'kit'; Check = $true; Pom = 'pom.xml' }
+Check 'check_finds_a_kit_with_an_old_generator' ($code -eq 1 -and $out -ccontains '  - generator/CBI-p2-SBOM-Products-Updates-N2.zip is missing')
+
 Set-Location $PSScriptRoot
 Remove-Item -Recurse -Force -LiteralPath $tmp
 if ($script:failed) { exit 1 }

@@ -39,8 +39,16 @@ The local copy of the public database of known faults. It has a date.
 _Avoid_: vulnerability database, advisories
 
 **Import kit**:
-The folder with the scanner and the fault data. A scan needs no network, because it reads only this folder.
+The folder with the scanner, the fault data and the SBOM generator. A closed network makes and scans SBOMs with this folder and its Maven mirror.
 _Avoid_: offline bundle, scanner folder
+
+**Closed network**:
+A network with no connection to the internet. Files get into it only as a transfer that a person does.
+_Avoid_: air-gapped network, offline environment
+
+**Monthly update**:
+The part of the import kit that becomes old: the fault data and its date.
+_Avoid_: delta kit, database refresh
 
 **Accepted fault**:
 A known fault that the project keeps, with a written reason and a review date. The acceptance ends on this date.
