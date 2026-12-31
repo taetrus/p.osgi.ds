@@ -88,7 +88,8 @@ try {
     $tested = 'java', 'jwebserver', 'curl', 'pwsh', 'powershell', 'cmd'
     Get-Process | Where-Object { $_.Path -and $_.Name -notin $tested } | Select-Object -ExpandProperty Path -Unique | ForEach-Object {
         # The firewall does not accept the path of each process of Windows.
-        try { New-NetFirewallRule -DisplayName $rule -Direction Outbound -Action Allow -Program $_ | Out-Null } catch { Write-Host "No rule for ${_}: $($_.Exception.Message)" }
+        $program = $_
+        try { New-NetFirewallRule -DisplayName $rule -Direction Outbound -Action Allow -Program $program | Out-Null } catch { Write-Host "No rule for ${program}: $($_.Exception.Message)" }
     }
     Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Block
     $after = @(Get-Reachable)

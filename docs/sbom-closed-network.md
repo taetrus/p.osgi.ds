@@ -236,10 +236,33 @@ After this change, `-Check` finds an old kit. It reports that the scanner does n
 
 ## Tests
 
-On 2026-12-31, we made and scanned the SBOM of the main product on macOS, with the network blocked. The local Maven repository, the folder of the Maven Wrapper and the cache of the generator were empty. A local web server was the Maven mirror. The SBOM had the same libraries and licenses as the SBOM that we made with a network. The scan had the same result.
+The CI job `sbom` makes the import kit with the script in Windows PowerShell 5.1. Then the script `.github/verify-windows/closed-network.ps1` does [the first import](#the-first-import) with the settings of this document:
+
+1. It makes a new copy of the repository. The local Maven repository, the folder of the Maven Wrapper and the cache of the generator are empty.
+2. It starts a local web server as the Maven mirror. The server has the files of the builds that the job did before.
+3. It connects to five public servers with `java.exe` and with `curl.exe`. All 10 connections must be possible. If not, the test cannot prove the block and stops.
+4. It blocks the outgoing connections in the Windows firewall and tries the 10 connections again. None of them must be possible. Only the programs that ran before the block keep their network, because the computer must stay connected to GitHub.
+5. It makes and scans the SBOM of the main product.
+6. It compares the libraries with the SBOM that the job made with a network. It also examines the requests to the mirror and the files of the kit.
+
+The results on 2026-12-31:
+
+| Check | Result |
+|-------|--------|
+| Possible connections before the block | 10 of 10 |
+| Possible connections with the block | 0 of 10 |
+| Build, `finish` and `scan` with the block | Exit code 0 |
+| Libraries in the SBOM, without our own bundles | 87, with the same names and versions as with a network |
+| Report of the scan | 21 accepted faults, 80 examined libraries and 7 libraries that are not checked, as with a network |
+| Requests to the mirror | 1707. None of them contained the name of one of our bundles. |
+| Import kit after the scan | No changed file and no new file |
+
+On the same day, a test on macOS with a blocked network had the same report. This test used the scanner for macOS.
 
 **Not tested:**
 
+- The first import in Windows PowerShell 5.1. The CI job does it in PowerShell 7. Only the script `import-kit.ps1` ran in Windows PowerShell 5.1.
+- The download of a monthly update on Windows. The tests of the script use a substitute for `curl.exe`. The real download with `-Update` ran on macOS in PowerShell 7.
 - A real Nexus or Artifactory server as the mirror. The tests used a simple web server with HTTP and without a password.
 - A mirror with HTTPS and a certificate of your organization.
 - A computer that needs a proxy for the internet.

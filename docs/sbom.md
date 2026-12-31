@@ -121,7 +121,7 @@ The first argument is one SBOM, or a folder. In a folder, `scan` reads each file
 
 On 2026-12-31, the scan of the five products took 10 seconds on macOS. It found 21 known faults in the main product and 6 in each of the four other products. The project [accepts](#accept-a-known-fault) all of them, so the exit code was 0.
 
-On the same day, the CI job `sbom` did this procedure on Windows with PowerShell 7. It used more options for `curl.exe`. The report had the same accepted faults and the same libraries that are not checked as the report from macOS. **Not tested:** the commands in Windows PowerShell 5.1.
+On the same day, the CI job `sbom` made the folder with the script in Windows PowerShell 5.1 and did the scan in PowerShell 7. The report had the same number of accepted faults and of libraries that are not checked as the report from macOS. **Not tested:** the scan command in Windows PowerShell 5.1.
 
 ### Read the report
 
