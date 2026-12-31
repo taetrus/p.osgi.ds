@@ -12,6 +12,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Each job can only read the repository. Only the job dependency-submission gets more.
+permissions:
+  contents: read
+
 jobs:
   build:
     # The project targets Windows and macOS. This job is the build on macOS, and the windows-docs
@@ -206,6 +210,35 @@ jobs:
           $hits = @($sboms | Select-String -SimpleMatch -Pattern $paths)
           if ($hits.Count) { $hits | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
 
+      # The job dependency-submission sends this file to GitHub after a push to main. This job makes it, so that each
+      # pull request examines the conversion, and so that the job with the write permission runs no code of the repository.
+      - name: Convert the SBOMs for the dependency graph of GitHub
+        shell: bash
+        run: jq -n -f .github/dependency-snapshot.jq distribution/target/sbom/*.cdx.json > distribution/target/dependency-snapshot.json
+
+      - name: The snapshot has the libraries of each product, and only public libraries
+        shell: bash
+        run: |
+          snapshot=distribution/target/dependency-snapshot.json
+          jq -r '.manifests[] | "\(.name): \(.resolved | length) libraries"' $snapshot
+          check() { jq -e "$2" $snapshot > /dev/null || { echo "::error::$1"; exit 1; }; }
+          check 'The snapshot does not have exactly the five products' '.manifests | keys == ["com.kk.pde.ds.ecf.consumer.product",
+            "com.kk.pde.ds.ecf.host.product", "com.kk.pde.ds.product", "com.kk.pde.ds.spike.detail.product", "com.kk.pde.ds.spike.master.product"]'
+          check 'A bundle or library in the snapshot is not public' '[.manifests[].resolved[].package_url] | all(test("^pkg:(maven|npm)/") and (contains("com.kk.pde") | not))'
+          check 'Logback is not in each product' '.manifests | all(.resolved | any(keys[]; startswith("pkg:maven/ch.qos.logback/logback-core@")))'
+          check 'Jetty is not a hidden library of Felix HTTP Jetty' '.manifests["com.kk.pde.ds.product"].resolved
+            | (.[] | select(.package_url | startswith("pkg:maven/org.apache.felix/org.apache.felix.http.jetty@")).dependencies[] | select(contains("/jetty-http@"))) as $jetty
+            | .[$jetty].relationship == "indirect"'
+          # jQuery is inside a bundle of a different project, and commonmark is inside our own bundle.
+          check 'jQuery or commonmark is not in the main product' '.manifests["com.kk.pde.ds.product"].resolved | keys
+            | any(startswith("pkg:npm/jquery@")) and any(startswith("pkg:maven/org.commonmark/commonmark@"))'
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dependency-snapshot
+          path: distribution/target/dependency-snapshot.json
+          if-no-files-found: error
+
       # The operator of a closed network has only Windows PowerShell 5.1. "powershell" is this version.
       - name: Test the script of the import kit
         run: powershell -ExecutionPolicy Bypass -File tools\sbom\scripts_test\import_kit_test.ps1
@@ -295,3 +328,26 @@ jobs:
           name: sbom
           path: distribution/target/sbom/*.cdx.json
           if-no-files-found: error
+
+  dependency-submission:
+    # Sends the libraries of the five products to the dependency graph of GitHub (docs/sbom.md). Dependabot then opens an
+    # alert for each known fault, without a build. Only this job can write to the repository. Thus it has no checkout and
+    # runs no code of the repository. It is NOT a required check of main.
+    needs: sbom
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dependency-snapshot
+
+      # GitHub can answer with HTTP 201 and not use the snapshot. Only the result SUCCESS means that the graph changed.
+      - name: Send the libraries to GitHub
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/dependency-graph/snapshots" --input dependency-snapshot.json | tee answer.json
+          jq -e '.result == "SUCCESS"' answer.json

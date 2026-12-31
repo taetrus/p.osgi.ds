@@ -56,7 +56,7 @@ apply to them. Before you commit a doc change, run
 | `docs/testing.md` | How to select tests, add them to a bundle, and run them (STE, with diagrams) |
 | `docs/adding-tests-to-a-tycho-project.md` | How to apply the two-tier test layout to a different Tycho/PDE project (parent pom XML, steps for each bundle, troubleshooting by error message) |
 | `docs/pde-to-tycho-migration.md` | How to migrate an Eclipse PDE workspace to Tycho with `tools/pde2tycho` (or by hand). Troubleshooting by error message. |
-| `docs/sbom.md` | How to make the SBOM of each product: profile `sbom`, `tools/sbom`, configuration, library identity file, exit codes, the generator. How to identify hidden libraries and bundles from a folder. How to scan the SBOMs for known faults with no network (`scan`, import kit). How to accept a known fault, with a reason and a review date |
+| `docs/sbom.md` | How to make the SBOM of each product: profile `sbom`, `tools/sbom`, configuration, library identity file, exit codes, the generator. How to identify hidden libraries and bundles from a folder. How to scan the SBOMs for known faults with no network (`scan`, import kit). How to accept a known fault, with a reason and a review date. How CI sends the libraries to GitHub for the Dependabot alerts |
 | `docs/sbom-closed-network.md` | How to make the import kit with `tools/sbom/import-kit.ps1`. How to use it on a closed network: first import, monthly update, `settings.xml`, Maven mirror. Which requests the generator sends |
 | `docs/claude-automation-recommendations.md` | Recommended Claude Code automations (hooks, subagents, skills, MCP servers) for this repository |
 | `docs/agents/` | Instructions for the agent skills: issue tracker, triage labels, domain docs (see Agent skills) |
@@ -165,9 +165,11 @@ Full detail: `docs/testing.md`. To apply the layout to a different project: `doc
   The job `docs` (on Linux) runs `check-docs.sh`. The job `pde2tycho-windows` runs the pde2tycho tests.
   The job `windows-docs` runs the Windows commands of the docs in 4 parallel phases, through `.github/verify-windows/verify.ps1`.
   The job `sbom` (on Windows) tests the SBOM tool and the script of the import kit. It makes the SBOM of each product and scans it for known faults, also with the network blocked (`.github/verify-windows/closed-network.ps1`). A fault that is not in the accepted faults file gives only a warning. The job also tests a product whose bundles come from a folder. It is not a required check, because it reads from the Eclipse server and from the server with the fault data.
+  The job `dependency-submission` sends the libraries of the products to the dependency graph of GitHub, only for a push to `main`. Only this job has the write permission for the repository. The job `sbom` makes its file with `.github/dependency-snapshot.jq`, also for a pull request.
   When you add a Windows check, change `expected` of its phase in the workflow. Details: `docs/build.md` (Continuous integration).
 - A change of the base branch of a pull request does not start CI. Push a commit (for example a merge of `main`).
 - Dependabot opens pull requests for the Actions and the poms. It cannot read the `.target` file. Update that file by hand.
+  Its automatic security updates must stay off. Its alerts can include the libraries of the products (`docs/sbom.md`, Dependabot alerts for the libraries).
 - On Maven 3.10.2, the full build of this repository fails at `com.kk.pde.ds.chatbot` (`Invalid Collect Request`).
   The wrapper pins Maven 3.9.16, the version that CI uses. Tycho 5.0.4 uses the path of each `Bundle-ClassPath` jar
   (`lib/commonmark-0.21.0.jar`) as a Maven classifier, and Maven Resolver 2.x refuses a `/` in a classifier
@@ -229,6 +231,7 @@ The MCP tool registry has 9 tools: 7 in `mcp.server` (`echo`, `greet`, `system_i
 | `distribution/sbom/project.json` | Project configuration of `tools/sbom`: the prefix of our own bundles, the license of the project, the locations of the two reviewed files below |
 | `distribution/sbom/library-identities.json` | Library identity file: which public library a bundle is, or which hidden libraries it contains. When you change the version of a bundle in the `.target` file, or a browser file of `webconsole.terminal`, examine the entry again (`docs/sbom.md`). |
 | `distribution/sbom/accepted-faults.toml` | Accepted faults file: the known faults that stay, each with a reason and a review date. It applies to all products. When you update a library, delete the entries of the faults that are gone. A reason states only facts that a person examined (`docs/sbom.md`). |
+| `.github/dependency-snapshot.jq` | Converts the finished SBOMs to the snapshot that CI sends to GitHub. Do not change `correlator` or the name of `detector`: GitHub then also keeps the old snapshot (`docs/sbom.md`). |
 | `distribution/scripts/launch-product.sh`, `distribution/scripts/launch-product.bat` | Launcher of the ECF and spike products. The 4 `run-ecf-*` and `run-spike-*` scripts give only the product, the label and the minimum Java version. Change a rule here, not in the scripts. `run.sh` and `run.bat` do not use it. |
 | `*/META-INF/MANIFEST.MF` | OSGi bundle metadata |
 | `*/OSGI-INF/*.xml` | DS component declarations (hand-written, see Conventions) |

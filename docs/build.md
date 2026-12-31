@@ -78,7 +78,7 @@ For the test commands, see [testing.md](testing.md).
 
 Maven Tycho builds this Eclipse PDE / OSGi DS project without an IDE. Tycho resolves the target platform from Maven Central. Then it makes a p2 repository and runnable products for each platform.
 
-GitHub Actions runs the workflow on each push to `main` and on each pull request to `main`. The workflow is [.github/workflows/build.yml](../.github/workflows/build.yml). It has six jobs. The project targets Windows and macOS, so the `build` job runs on macOS. The label is `macos-26-intel`, an x86_64 runner, and the macOS product is also for x86_64. Do not use `macos-latest`, an arm64 runner: on 2026-12-29, GitHub had no free arm64 runner for 4 of 9 runs. GitHub then cancels the job after 15 minutes. The job has these steps:
+GitHub Actions runs the workflow on each push to `main` and on each pull request to `main`. The workflow is [.github/workflows/build.yml](../.github/workflows/build.yml). It has seven jobs. Six of them run for a pull request and for a push. The job `dependency-submission` runs only for a push to `main`. The project targets Windows and macOS, so the `build` job runs on macOS. The label is `macos-26-intel`, an x86_64 runner, and the macOS product is also for x86_64. Do not use `macos-latest`, an arm64 runner: on 2026-12-29, GitHub had no free arm64 runner for 4 of 9 runs. GitHub then cancels the job after 15 minutes. The job has these steps:
 
 1. Set up JDK 21 (Temurin) with `actions/setup-java@v6` and `cache: maven`. This step restores two caches: the Maven repository (`~/.m2/repository`) and the Maven distribution of the wrapper (`~/.m2/wrapper/dists`). The other jobs use the same step.
 2. Run `./mvnw --batch-mode --no-transfer-progress clean verify`.
@@ -91,6 +91,8 @@ GitHub Actions runs the workflow on each push to `main` and on each pull request
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
 
 The `sbom` job runs on `windows-latest`. It runs the tests of the SBOM tool, builds the products with the profile `sbom`, and finishes the SBOM of each product. It fails if the number of SBOMs is not five, or if an SBOM contains a local path. It also fails if a bundle or a browser file needs a [new review](sbom.md#when-finish-asks-for-a-new-review). Then it [scans the SBOMs](sbom.md#scan-the-sboms) for known faults with `osv-scanner` in offline mode. A known fault that is not an [accepted fault](sbom.md#accept-a-known-fault) gives only a warning. Each other problem of the scan fails the job. A second scan without the accepted faults shows that the scan really finds faults. The scanner and the fault data come from the [import kit](sbom-closed-network.md), which the job makes and examines. The script `.github/verify-windows/closed-network.ps1` then makes and scans the SBOM of the main product with the network blocked. The job also builds and tests the [small product from a folder](sbom.md#the-small-test-product). It uploads the SBOMs as the artifact `sbom` and the scan report as the artifact `known-faults`. Refer to [sbom.md](sbom.md#tests-and-ci).
+
+The `dependency-submission` job runs on `ubuntu-latest` after the `sbom` job, and only for a push to `main`. It sends the libraries of the five products to the dependency graph of GitHub, for the [Dependabot alerts](sbom.md#dependabot-alerts-for-the-libraries). The `sbom` job makes the file for it, the artifact `dependency-snapshot`. The workflow gives each job only the permission to read the repository. Only the `dependency-submission` job can write, and it runs no code of the repository.
 
 The `windows-docs-phase` job runs the Windows commands of the docs on `windows-latest`. It runs each command exactly as the doc shows it, in `cmd.exe`, Windows PowerShell 5.1 and PowerShell 7. The job has 24 checks:
 
@@ -130,7 +132,7 @@ The workflow uses the wrapper and not the system `mvn` of the runner. The reason
 
 The wrapper downloads Maven 3.9.16 from Maven Central when `~/.m2/wrapper/dists` does not contain it. With the cache, a job does not download it again. Thus a short Maven Central outage does not stop the job before Maven starts. The cache key is a hash of `.mvn/wrapper/maven-wrapper.properties`. When you change the Maven version in that file, the next run downloads the new version one time.
 
-A branch protection rule on `main` makes 4 of the 6 jobs required. A pull request can merge only when `build`, `docs`, `pde2tycho-windows` and `windows-docs` pass. The job `sbom` is not required, because a fault of the Eclipse server or of the server with the fault data must not block a merge. The rule needs no review. It blocks force pushes to `main` and the deletion of `main`. It also applies to repository admins. If you rename a job, also change the rule. Otherwise GitHub waits for a check with the old name, and no pull request can merge.
+A branch protection rule on `main` makes 4 of the 7 jobs required. A pull request can merge only when `build`, `docs`, `pde2tycho-windows` and `windows-docs` pass. The job `sbom` is not required, because a fault of the Eclipse server or of the server with the fault data must not block a merge. The job `dependency-submission` is not required, because it does not run for a pull request. The rule needs no review. It blocks force pushes to `main` and the deletion of `main`. It also applies to repository admins. If you rename a job, also change the rule. Otherwise GitHub waits for a check with the old name, and no pull request can merge.
 
 ---
 
@@ -342,7 +344,7 @@ The reasons apply to a demo that runs on a trusted computer. [SECURITY.md](../SE
 [.github/dependabot.yml](../.github/dependabot.yml) makes GitHub open a pull request each week for new versions of the GitHub Actions and of the Maven poms (root, `fatjar`, `tools/pde2tycho`, `tools/sbom`). It does not read `tools/sbom/folder-product`, because the versions there are test data. When you update Tycho, change the version there by hand.
 It opens no pull request for a new major version. Do a major update by hand, after a plan. On 2026-12-17, after this rule, Dependabot closed its major-version pull requests for `actions/checkout` and `actions/upload-artifact` (#56, #57). These two updates came by hand on 2026-12-30, to `actions/checkout@v7` and `actions/upload-artifact@v7`. GitHub showed a warning for the old versions, because they use Node 20. All actions of the workflow now use Node 24.
 It also ignores the two versions in `.mvn/wrapper/maven-wrapper.properties`: Maven and the wrapper itself. For these updates, Dependabot starts Maven in a temporary folder without the bundles. Tycho then fails with `Manifest file not found`, and GitHub shows the run as failed. This occurred on 2026-12-24 (Maven 3.10.3) and on 2026-12-30 (wrapper 3.4.0). Update the wrapper by hand, and read [Maven 3.10 cannot build this repository](troubleshooting.md#maven-310-cannot-build-this-repository) first.
-Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Equinox is one of these bundles, also for the fat JAR, because `fatjar/pom.xml` has no version of it. The [scan of the SBOMs](sbom.md#scan-the-sboms) shows their known faults. The job `sbom` does this scan in each CI run.
+Dependabot does not read the `.target` file. Thus it does not update the bundles of the target platform. Equinox is one of these bundles, also for the fat JAR, because `fatjar/pom.xml` has no version of it. The [scan of the SBOMs](sbom.md#scan-the-sboms) shows their known faults. The job `sbom` does this scan in each CI run. After each push to `main`, the job `dependency-submission` sends the libraries of the products to GitHub, so that Dependabot can also open [alerts](sbom.md#dependabot-alerts-for-the-libraries) for them. The automatic security updates of Dependabot must stay off, because it cannot change the `.target` file.
 
 ---
 
@@ -423,7 +425,8 @@ p.osgi.ds/
 ├── pom.xml                           # Parent POM (Tycho build, 21 modules)
 ├── mvnw, mvnw.cmd                    # Maven Wrapper (use these, not the system mvn)
 ├── .mvn/wrapper/                     # Wrapper config (pins Maven 3.9.16)
-├── .github/workflows/build.yml       # CI: 6 jobs on Temurin 21 (see Continuous integration)
+├── .github/workflows/build.yml       # CI: 7 jobs on Temurin 21 (see Continuous integration)
+├── .github/dependency-snapshot.jq    # Converts the SBOMs of the products for the dependency graph of GitHub
 ├── .github/verify-windows/           # Harness of the windows-docs-phase job, and the closed-network test of the sbom job
 ├── .github/pull_request_template.md  # PR description, with the documentation checklist
 ├── CLAUDE.md                         # IDE guidance
@@ -638,6 +641,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | `*/pom.xml` | Module-specific POMs |
 | `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties` | Maven Wrapper (Maven 3.9.16) |
 | `.github/workflows/build.yml` | CI workflow |
+| `.github/dependency-snapshot.jq` | Converts the finished SBOMs to the snapshot that CI sends to GitHub. Refer to [sbom.md](sbom.md#dependabot-alerts-for-the-libraries). |
 | `.github/verify-windows/verify.ps1`, `lib.ps1` | Harness of the `windows-docs-phase` job: the Windows commands of the docs and their anchors |
 | `.github/verify-windows/closed-network.ps1` | Test of the `sbom` job: makes and scans the SBOM of the main product with the network blocked. It reads its Maven settings from [sbom-closed-network.md](sbom-closed-network.md#the-first-import). |
 | `.github/pull_request_template.md` | PR description template, with the documentation checklist |
