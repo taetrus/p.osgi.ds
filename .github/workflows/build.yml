@@ -225,6 +225,10 @@ jobs:
           check() { jq -e "$2" $snapshot > /dev/null || { echo "::error::$1"; exit 1; }; }
           check 'The snapshot does not have exactly the five products' '.manifests | keys == ["com.kk.pde.ds.ecf.consumer.product",
             "com.kk.pde.ds.ecf.host.product", "com.kk.pde.ds.product", "com.kk.pde.ds.spike.detail.product", "com.kk.pde.ds.spike.master.product"]'
+          # GitHub shows this file as the place of a library and of an alert.
+          jq -rb '.manifests[] | "\(.name) \(.file.source_location)"' $snapshot | while read -r product file; do
+            grep -q "<product uid=\"$product\"" "$file" || { echo "::error::$file is not the file of the product $product"; exit 1; }
+          done
           check 'A bundle or library in the snapshot is not public' '[.manifests[].resolved[].package_url] | all(test("^pkg:(maven|npm)/") and (contains("com.kk.pde") | not))'
           check 'Logback is not in each product' '.manifests | all(.resolved | any(keys[]; startswith("pkg:maven/ch.qos.logback/logback-core@")))'
           check 'Jetty is not a hidden library of Felix HTTP Jetty' '.manifests["com.kk.pde.ds.product"].resolved
