@@ -341,7 +341,7 @@ mvn test   -pl … -Dtest='SomeTest#method'
 mvn verify -pl … -Dit.test=SomeIT                # tier 2 (the property from step 1c)
 ```
 
-**Note:** This repository runs these goals through the Maven Wrapper `./mvnw`. On Maven 3.10.2, the full build of this repository fails at `com.kk.pde.ds.chatbot`. The wrapper pins Maven 3.9.16, the version that CI uses.
+**Note:** This repository runs these goals through the Maven Wrapper `./mvnw`. On Maven 3.10, the build of this repository stops at once, and the error names the wrapper. The wrapper pins Maven 3.9.16, the version that CI uses.
 
 Reports:
 

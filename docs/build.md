@@ -35,7 +35,7 @@ Related documents:
 |-------------|---------|
 | **JDK to build** | 21 or newer. Tycho 5 runs on Java 21, and the tier-2 test runtime needs `JavaSE-17`. CI uses Temurin 21. |
 | **Java to run** | 8 or newer for the main product, 17 or newer for the ECF and spike products. All shipped bundles and the fat JAR launcher use Java 8 bytecode. |
-| **Maven** | Use the Maven Wrapper: `./mvnw`. On Windows, use `mvnw.cmd` in `cmd.exe` or `.\mvnw.cmd` in PowerShell. On Maven 3.10.2, the full build of this repository fails at `com.kk.pde.ds.chatbot`. The wrapper pins Maven 3.9.16, the version that CI uses. The wrapper reads the version from `.mvn/wrapper/maven-wrapper.properties`. Refer to [troubleshooting.md](troubleshooting.md#maven-310-cannot-build-this-repository). |
+| **Maven** | Use the Maven Wrapper: `./mvnw`. On Windows, use `mvnw.cmd` in `cmd.exe` or `.\mvnw.cmd` in PowerShell. On Maven 3.10, the build of this repository stops at once, and the error names the wrapper. The wrapper pins Maven 3.9.16, the version that CI uses. The wrapper reads the version from `.mvn/wrapper/maven-wrapper.properties`. Refer to [troubleshooting.md](troubleshooting.md#maven-310-cannot-build-this-repository). |
 | **Node** (optional) | CI uses Node 22. It is necessary only for the tests of the [Terminal page script](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings) and of the [SBOM page script](sbom.md#tests-and-ci). The Maven build does not use it. |
 | **Internet** | Maven must download the target platform dependencies. Only the profile `sbom` also reads from `download.eclipse.org`. |
 
@@ -202,6 +202,7 @@ The parent POM has 21 modules. It also sets the versions of the test libraries (
 | `tycho-maven-plugin` | Enables OSGi/PDE build support |
 | `target-platform-configuration` | Configures the target platform and the build environments |
 | `tycho-compiler-plugin` | Compiles Java 8 bytecode |
+| `maven-enforcer-plugin` (3.8.0) | Stops the build on Maven 3.10 or later ([reason](troubleshooting.md#maven-310-cannot-build-this-repository)) |
 | `maven-surefire-plugin` (3.7.0) | Runs tier-1 tests (`*Test`) in a plain JVM |
 | `tycho-surefire-plugin` | Runs tier-2 tests (`*IT`) inside Equinox (`plugin-test`) |
 | `tycho-p2-director-plugin` | Materializes the products (no archives). In `distribution/pom.xml` |
