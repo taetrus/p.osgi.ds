@@ -146,7 +146,7 @@ All documentation is in [`docs/`](docs/). It follows ASD-STE100 Simplified Techn
 | [`docs/rag-design.md`](docs/rag-design.md) | RAG design: why and how, with the problems found on the way |
 | [`docs/ecf-remote-services.md`](docs/ecf-remote-services.md) | ECF remote services: design, run steps and lessons |
 | [`docs/spike-isolation-results.md`](docs/spike-isolation-results.md) | Results of the multi-frame, multi-JVM UI spike |
-| [`docs/multi-jvm-isolation-journey.md`](docs/multi-jvm-isolation-journey.md) | The steps that led to the multi-JVM design |
+| [`docs/multi-jvm-isolation-journey.md`](docs/multi-jvm-isolation-journey.md) | The steps that led to the multi-JVM design. [`multi-jvm-isolation-journey.html`](docs/multi-jvm-isolation-journey.html) is a visual version in Turkish |
 | [`docs/monolith-to-multi-jvm-migration.md`](docs/monolith-to-multi-jvm-migration.md) | How to move a single-JVM UI to the multi-JVM design |
 
 **Tests and tools**

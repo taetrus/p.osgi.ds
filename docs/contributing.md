@@ -64,18 +64,33 @@ node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js   
 - Prefer no new library. The project writes its own JSON, reads Office files as zip files and runs Tesseract
   as a subprocess. Never add a library that needs slf4j 2.x.
 - All shipped bundles use Java 8 bytecode.
+- **A file that another program reads** (for example a JUnit report, an SBOM, a snapshot or a pipeline): examine it with the
+  parser, the source or the schema of that program. Its documentation alone is not sufficient. Example: the
+  [source of GitLab](https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/ci/reports/test_case.rb) shows that the
+  name of the suite is a part of the identity of a test. Our report had the version of the product in this name, so GitLab
+  would show each old fault as a new one.
 
 ## Documentation rules
 
 - All documentation is in `docs/`. Only `README.md`, `CLAUDE.md`, `SECURITY.md`, `LICENSE`, `THIRD-PARTY.md`,
-  `GLOSSARY.md` and `.out-of-scope/` are in the root. The `mattpocock-skills` plugin makes the last two when it needs them.
-- Write in ASD-STE100 Simplified Technical English. The design records in `docs/superpowers/` keep their original text, so
-  this rule does not apply to them.
+  `GLOSSARY.md` and `.out-of-scope/` are in the root. The `mattpocock-skills` plugin makes the last two when it needs them:
+  the words of this project and the rejected requests.
+- Write in ASD-STE100 Simplified Technical English. For an agent, the skill is `asd-ste100`. The design records in
+  `docs/superpowers/` keep their original text, so this rule does not apply to them.
 - Update the documentation in the same pull request as the change. Search `README.md`, `CLAUDE.md`, `SECURITY.md`,
-  `docs/`, `.claude/skills/` and the comments for each name, version, command and property that you changed.
-- State only facts that a build, a test or a run showed. Mark each other fact as "not tested".
+  `docs/`, `.claude/skills/` and the comments in the poms and scripts for each name, version, command, property and error
+  message that you changed. Example: `git grep -n "4.0.13"`.
+- A document describes the behavior. State only facts that a build, a test or a run showed. Mark each other fact as
+  "not tested". For a statement about a different product, give a link to its source.
+- Put the results of a run into the pull request, not into a document. Write them after the run is complete. Some documents
+  have dated results from before this rule. Do not add more of them.
 - If you change a documented Windows command, also change its anchor in `.github/verify-windows/verify.ps1`.
 - Run `tools/doccheck/check-docs.sh` before you push. It must exit 0. CI runs the same script.
+- In the pull request description, list the documents that you updated. If no document needed an update, write the reason.
+- When you add a document, add it to the index in `README.md`. In `CLAUDE.md`, add it to the table of topics only if an agent
+  needs it before a change of the code.
+- Write the number of tests only in [build.md, Statistics](build.md#statistics) and in the table of
+  [testing.md](testing.md#d1-test-classes).
 
 ## Dependency updates
 

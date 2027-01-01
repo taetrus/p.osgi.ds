@@ -339,7 +339,8 @@ starts.
 - Do not add a test library to `feature.xml` or to a product file.
 - Do not use Mockito in a tier 2 class. Mockito is not in the Equinox framework.
 - If the test makes Swing components, add `<argLine>-Djava.awt.headless=true</argLine>` to
-  the configuration of the two plugins. Refer to `com.kk.pde.ds.spike.master/pom.xml`.
+  the configuration of the two plugins. Refer to `com.kk.pde.ds.spike.master/pom.xml`. The bundles `app`, `chatbot` and
+  `spike.detail` also have this setting.
 
 ### B.5 Make sure that no test library ships
 
@@ -546,6 +547,8 @@ log. The file is in `src_test/`, thus it is not in the bundle jar.
 |---------|-------|------------|
 | `requires osgi.bundle ... but it could not be found` after `-pl <module> -am` | Maven cannot read OSGi manifest dependencies. | List the target module and the necessary bundles in `-pl` (refer to paragraph C.3). |
 | The new tests do not start. | The class name has no suffix `Test` or `IT`, or the `pom.xml` does not list the plugin. | Correct the class name. Do steps 3 and 4 of paragraph B.1. |
+| `Access restriction: The type ... is not accessible` in a test class | Tycho applies the OSGi import rules to test code. A test can use only the packages that the bundle imports. | Use a different class, or make the bundle import the package. |
+| `cannot be resolved` after a test compile that failed before, and the code is correct | The output of the earlier build is still there. | Build again with `clean`. |
 | The compiler cannot find JUnit classes. | The `pom.xml` of the bundle has no test dependency. | Do step 3 of paragraph B.1. |
 | A tier 1 test cannot get a bundle or a `BundleContext`. | Tier 1 has no OSGi framework. | Change the suffix of the class to `IT`. Do paragraph B.3. |
 | A tier 2 test finds no service. | Felix SCR is not in the framework. | Do step 4 of paragraph B.3. |
