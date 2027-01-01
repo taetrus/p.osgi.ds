@@ -4,11 +4,11 @@
 
 ## Verification
 
-<!-- The commands you ran and their results (tests, builds, runs). -->
+<!-- The commands you ran and their results (tests, builds, runs). The results go here, not into a document. -->
 
 ## Documentation
 
-<!-- Required (see "update the documentation after each work item" in CLAUDE.md).
+<!-- Required (see "Documentation rules" in docs/contributing.md).
      List each document that you updated. If no document needed an update, write the reason. -->
 
 - [ ] I searched `README.md`, `CLAUDE.md`, `SECURITY.md`, `docs/`, `.claude/skills/` and the comments for what I changed.

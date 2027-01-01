@@ -14,6 +14,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
+- **After you open or edit a pull request, examine which issues its merge closes**: `gh pr view <number> --json closingIssuesReferences --jq '[.closingIssuesReferences[].number]'`. GitHub also reads the text "must not close #117" as an instruction to close #117. To refer to an issue that stays open, write "Part of #117".
 
 Infer the repo from `git remote -v`. `gh` does this automatically when run inside a clone.
 
