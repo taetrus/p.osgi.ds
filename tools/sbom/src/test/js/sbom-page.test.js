@@ -10,7 +10,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { status, numbers, select, warning, acceptance, faultAddress } = require('../../main/resources/sbom-page.js');
+const { status, select, warning, acceptance, faultAddress } = require('../../main/resources/sbom-page.js');
 
 const KNOWN = { identifier: 'GHSA-1 (CVE-1)', summary: 'text', accepted: null };
 const ACCEPTED = { identifier: 'GHSA-2 (CVE-2)', summary: 'text', accepted: { reason: 'why', reviewDate: '2027-06-30' } };
@@ -43,11 +43,6 @@ test('the status of a library tells its known faults first', () => {
 test('a library that is not checked and our own bundle do not look like a library without a fault', () => {
     assert.deepEqual(status(LIBRARIES[4]), { kind: 'not-checked', text: 'Not checked' });
     assert.deepEqual(status(LIBRARIES[0]), { kind: 'own', text: 'Our own bundle' });
-});
-
-test('the numbers of a product are the numbers of the scan report', () => {
-    assert.equal(numbers({ libraries: LIBRARIES }),
-        'known faults: 1, accepted faults: 4, examined libraries: 5, not checked: 1');
 });
 
 test('the libraries with the most serious state come first', () => {
@@ -87,19 +82,20 @@ test('a new page has no warning', () => {
 test('fault data that is more than 45 days old gives a warning', () => {
     assert.equal(warning(data('2026-11-17'), DAY), null);
     assert.equal(warning(data('2026-11-16'), DAY),
-        'This page is old. Make it again. The fault data is 46 days old, so newer known faults are missing.');
+        'The fault data is 46 days old, so newer known faults are missing. Get new fault data, then make the page again.');
 });
 
 // An acceptance ends at the start of its review date. Both products have the same fault, so it counts one time.
 test('a review date that is over gives a warning', () => {
     assert.equal(warning(data('2027-06-29', ACCEPTED), '2027-06-29'), null);
     assert.equal(warning(data('2027-06-29', ACCEPTED), '2027-06-30'),
-        'This page is old. Make it again. The review date of 1 accepted fault is over.');
+        'The review date of 1 accepted fault is over. Correct the accepted faults file, then make the page again.');
 });
 
 test('one warning tells both reasons', () => {
-    assert.equal(warning(data('2026-12-31', ACCEPTED), '2027-08-31'), 'This page is old. Make it again. '
-        + 'The fault data is 243 days old, so newer known faults are missing. The review date of 1 accepted fault is over.');
+    assert.equal(warning(data('2026-12-31', ACCEPTED), '2027-08-31'),
+        'The fault data is 243 days old, so newer known faults are missing. Get new fault data, then make the page again. '
+        + 'The review date of 1 accepted fault is over. Correct the accepted faults file, then make the page again.');
 });
 
 test('an unknown date of the fault data gives a warning', () => {

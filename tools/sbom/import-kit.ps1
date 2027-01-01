@@ -22,7 +22,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $scannerVersion = '2.8.1'
 $scannerSha256 = 'aa70d283726977941ff7a0f227601f763b359b68d81f24e8514e7fe7b90809af'
 
-# The files of the kit, and the address of each. The tool "sbom scan" reads the scanner and the fault data.
+# The files of the kit, and the address of each. The commands "sbom scan" and "sbom view" read the scanner and the fault data.
 $dateFile = 'fault-data-date.txt'
 $faultData = [ordered]@{
     'osv-scalibr/Maven/all.zip' = 'https://osv-vulnerabilities.storage.googleapis.com/Maven/all.zip'

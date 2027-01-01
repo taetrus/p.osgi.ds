@@ -115,7 +115,7 @@ function row(library) {
 function show() {
     const product = data.products[byId('product').value];
     const libraries = SbomPage.select(product.libraries, byId('filter').value, byId('search').value);
-    byId('numbers').textContent = product.name + ' ' + product.version + ': ' + SbomPage.numbers(product) + '. Fault data of '
+    byId('numbers').textContent = product.name + ' ' + product.version + ': ' + product.numbers + '. Fault data of '
         + (data.faultDataDate || 'an unknown date') + '.';
     byId('libraries').replaceChildren(...libraries.map(row));
     byId('shown').textContent = libraries.length + ' of ' + product.libraries.length + ' libraries';

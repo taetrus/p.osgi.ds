@@ -79,7 +79,7 @@ final class FinishedSbom {
 				// The scanner compares the name field, and other SBOMs have the name of the bundle there.
 				throw new IOException(file + " is not a finished SBOM. Make it with the command finish");
 			}
-			sbom.add(bundle, bundleName, null, bundleName.startsWith(ownBundlePrefix));
+			sbom.add(bundle, null, bundleName.startsWith(ownBundlePrefix));
 		}
 		sbom.product = Json.get(sbom.json.get("metadata"), "component");
 		if (sbom.product() == null) {
@@ -89,11 +89,10 @@ final class FinishedSbom {
 	}
 
 	/**
-	 * @param bundle the name of the bundle that this library is, or that contains it
-	 * @param inside the same name for a hidden library, or null for the bundle itself
+	 * @param inside the name of the bundle that contains this hidden library, or null for a bundle
 	 * @param own    tells if the project makes this bundle or jar. Only then it needs no library identity.
 	 */
-	private void add(Object library, String bundle, String inside, boolean own) {
+	private void add(Object library, String inside, boolean own) {
 		libraries.add(new Library(library, inside, own && SbomEntry.isUnidentified(library)));
 		String reason = SbomEntry.property(library, SbomEntry.NO_PUBLIC_IDENTITY);
 		if (reason != null) {
@@ -108,7 +107,8 @@ final class FinishedSbom {
 		}
 		List<Object> hiddenLibraries = Json.asList(Json.get(library, "components"));
 		if (hiddenLibraries != null) {
-			hiddenLibraries.forEach(hidden -> add(hidden, bundle, bundle, own && SbomEntry.isOwnJar(hidden, ownBundlePrefix)));
+			String bundle = inside != null ? inside : SbomEntry.property(library, SbomEntry.BUNDLE_NAME);
+			hiddenLibraries.forEach(hidden -> add(hidden, bundle, own && SbomEntry.isOwnJar(hidden, ownBundlePrefix)));
 		}
 	}
 

@@ -15,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import com.kk.sbom.json.Json;
 
 /**
- * The command {@code scan}, tested only through the command line. {@code finish} makes the SBOM from the recorded
+ * The commands {@code scan} and {@code view}, tested only through the command line. {@code finish} makes the SBOM from the recorded
  * SBOM, and a small substitute program takes the place of the scanner. Its answers are recorded results of
  * osv-scanner 2.8.1.
  */

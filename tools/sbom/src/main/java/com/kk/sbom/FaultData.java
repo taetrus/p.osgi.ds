@@ -71,11 +71,11 @@ record FaultData(Path kit) {
 	String warning() throws IOException {
 		LocalDate date = date();
 		if (date == null) {
-			return "no date of the fault data in " + dateFile() + ", so newer known faults can be missing in this report";
+			return "no date of the fault data in " + dateFile() + ", so newer known faults can be missing";
 		}
 		long age = ChronoUnit.DAYS.between(date, LocalDate.now());
 		return age <= MAXIMUM_AGE_IN_DAYS ? null
-				: "the fault data is " + age + " days old, so newer known faults are missing in this report";
+				: "the fault data is " + age + " days old, so newer known faults are missing";
 	}
 
 	private Path dateFile() {

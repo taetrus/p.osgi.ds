@@ -57,12 +57,14 @@ final class SbomPage {
 			faults.computeIfAbsent(fault.library(), key -> new ArrayList<>()).add(fault(fault, entry(fault)));
 		}
 		List<Object> libraries = new ArrayList<>();
-		Set<String> names = new HashSet<>();
+		Set<String> examined = new HashSet<>();
 		for (FinishedSbom.Library library : sbom.libraries()) {
 			PackageAddress.Identity identity = SbomEntry.identity(library.entry());
 			String name = identity == null ? Json.getString(library.entry(), "name") : identity.publicName();
 			String version = Json.getString(library.entry(), "version");
-			names.add(name + " " + version);
+			// Without a library identity, the same name and version can be a different library.
+			String key = identity == null ? null : name + " " + version;
+			examined.add(key);
 			Map<String, Object> json = new LinkedHashMap<>();
 			json.put("name", name);
 			json.put("version", version);
@@ -70,10 +72,10 @@ final class SbomPage {
 			json.put("inside", library.inside());
 			json.put("own", library.own());
 			json.put("notChecked", SbomEntry.property(library.entry(), SbomEntry.NO_PUBLIC_IDENTITY));
-			json.put("faults", faults.getOrDefault(name + " " + version, List.of()));
+			json.put("faults", faults.getOrDefault(key, List.of()));
 			libraries.add(json);
 		}
-		faults.keySet().removeAll(names);
+		faults.keySet().removeAll(examined);
 		if (!faults.isEmpty()) {
 			throw new IOException(sbom.file() + ": the scanner found a known fault of " + String.join(", ", faults.keySet())
 					+ ", but the SBOM does not contain this library");
@@ -81,6 +83,7 @@ final class SbomPage {
 		Map<String, Object> product = new LinkedHashMap<>();
 		product.put("name", sbom.product());
 		product.put("version", sbom.version());
+		product.put("numbers", ScanReport.numbers(sbom, result));
 		product.put("libraries", libraries);
 		return product;
 	}

@@ -68,7 +68,7 @@ final class ScanReport {
 	void print(PrintStream out) {
 		printDate(out);
 		results.forEach((sbom, result) -> {
-			printNumbers(out, sbom, result);
+			out.println(sbom.productAndVersion() + ": " + numbers(sbom, result));
 			print(out, "  known fault: ", result.notAccepted());
 			print(out, "  accepted fault: ", result.accepted());
 			sbom.notChecked()
@@ -79,7 +79,7 @@ final class ScanReport {
 	/** Prints only the numbers of each product. */
 	void printNumbers(PrintStream out) {
 		printDate(out);
-		results.forEach((sbom, result) -> printNumbers(out, sbom, result));
+		results.forEach((sbom, result) -> out.println(sbom.productAndVersion() + ": " + numbers(sbom, result)));
 	}
 
 	private void printDate(PrintStream out) {
@@ -89,10 +89,10 @@ final class ScanReport {
 		}
 	}
 
-	private static void printNumbers(PrintStream out, FinishedSbom sbom, Result result) {
-		out.println(sbom.productAndVersion() + ": known faults: " + result.notAccepted().size() + ", accepted faults: "
-				+ result.accepted().size() + ", examined libraries: " + sbom.examined() + ", not checked: "
-				+ sbom.notChecked().size());
+	/** The numbers of a product in one line. A fault of a library that is in two bundles counts one time. */
+	static String numbers(FinishedSbom sbom, Result result) {
+		return "known faults: " + result.notAccepted().size() + ", accepted faults: " + result.accepted().size()
+				+ ", examined libraries: " + sbom.examined() + ", not checked: " + sbom.notChecked().size();
 	}
 
 	private static void print(PrintStream out, String start, List<KnownFault> faults) {

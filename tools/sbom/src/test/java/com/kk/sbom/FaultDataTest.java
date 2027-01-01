@@ -116,7 +116,7 @@ class FaultDataTest extends ScanFixture {
 		assertEquals(4, scan(), err::toString);
 
 		assertEquals("Fault data of " + date, text().get(0));
-		assertEquals("WARNING: the fault data is 46 days old, so newer known faults are missing in this report", text().get(1));
+		assertEquals("WARNING: the fault data is 46 days old, so newer known faults are missing", text().get(1));
 
 		out.reset();
 		answer(PRODUCT, 0, recorded(CLEAN), "");
@@ -142,7 +142,7 @@ class FaultDataTest extends ScanFixture {
 
 		assertEquals("Fault data of an unknown date", text().get(0));
 		assertEquals("WARNING: no date of the fault data in " + kit.resolve("fault-data-date.txt")
-				+ ", so newer known faults can be missing in this report", text().get(1));
+				+ ", so newer known faults can be missing", text().get(1));
 	}
 
 	/** A date in the future would hide the age of the data. */

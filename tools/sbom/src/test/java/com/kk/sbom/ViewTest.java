@@ -82,14 +82,14 @@ class ViewTest extends ScanFixture {
 				[[IgnoredVulns]]
 				id = "GHSA-6c3j-c64m-qhgq"
 				effectiveUntil = 2027-06-30
-				reason = "The page does not call \\"extend\\" with data from a user."
+				reason = "The page does not call \\"extend\\" with data from C:\\\\temp."
 				""");
 		answer(PRODUCT, 1, recorded(FAULTS), "");
 		answerWithAcceptedFaults(PRODUCT, 1, withoutJquery(recorded(FAULTS)));
 
 		assertEquals(0, view(), err::toString);
 
-		assertEquals("{\"reason\":\"The page does not call \\\"extend\\\" with data from a user.\",\"reviewDate\":\"2027-06-30\"}",
+		assertEquals("{\"reason\":\"The page does not call \\\"extend\\\" with data from C:\\\\temp.\",\"reviewDate\":\"2027-06-30\"}",
 				accepted("jquery", 0));
 		assertEquals("null", accepted("ch.qos.logback:logback-core", 0));
 	}
@@ -236,6 +236,40 @@ class ViewTest extends ScanFixture {
 		assertTrue(library(products().get(0), "com.kk:com.kk.pde.ds.api").contains("\"own\":false"));
 	}
 
+	/** For example, two bundles contain org.apache.felix.utils. The scanner gives a fault of such a library one time. */
+	@Test
+	void aLibraryInTwoBundlesShowsItsFaultTwoTimesAndTheNumbersCountItOneTime() throws IOException {
+		identities("""
+				{"bundles": [
+				  {"bundle": "org.apache.felix.webconsole", "version": "4.3.16", "contains": [{"library": "pkg:npm/jquery@3.3.1"}]},
+				  {"bundle": "org.owasp.encoder", "version": "1.2.3", "contains": [{"library": "pkg:npm/jquery@3.3.1"}]}]}""");
+		assertEquals(0, finish(), err::toString);
+		answer(PRODUCT, 1, recorded(FAULTS), "");
+
+		assertEquals(0, view(), err::toString);
+
+		assertEquals(List.of(1, 1), numberOfFaults("jquery"));
+		String numbers = "known faults: 3, accepted faults: 0, examined libraries: 8, not checked: 0";
+		assertEquals(numbers, Json.getString(products().get(0), "numbers"));
+		assertTrue(text().contains(PRODUCT + " 1.0.0.202612310308: " + numbers), out::toString);
+	}
+
+	/** The name and the version of such a library are not a library identity, so they can be the same by accident. */
+	@Test
+	void aLibraryThatIsNotCheckedDoesNotGetTheFaultsOfADifferentLibrary() throws IOException {
+		identities("""
+				{"bundles": [
+				  {"bundle": "org.apache.felix.webconsole", "version": "4.3.16", "contains": [{"library": "pkg:npm/jquery@3.3.1"}]},
+				  {"bundle": "org.owasp.encoder", "version": "1.2.3", "contains": [
+				    {"name": "jquery", "version": "3.3.1", "noPublicIdentity": "It is a changed copy."}]}]}""");
+		assertEquals(0, finish(), err::toString);
+		answer(PRODUCT, 1, recorded(FAULTS), "");
+
+		assertEquals(0, view(), err::toString);
+
+		assertEquals(List.of(1, 0), numberOfFaults("jquery"));
+	}
+
 	/** Such a fault would not be on the page, and nobody would see that it is missing. */
 	@Test
 	void aFaultOfALibraryThatIsNotOnThePageIsAFailure() throws IOException {
@@ -253,6 +287,12 @@ class ViewTest extends ScanFixture {
 				{"bundles": [{"bundle": "org.apache.felix.webconsole", "version": "4.3.16", "contains": [
 				  {"library": "pkg:npm/jquery@3.3.1"}]}]}""");
 		assertEquals(0, finish(), err::toString);
+	}
+
+	/** The number of faults of each library with this name. */
+	private List<Integer> numberOfFaults(String name) throws IOException {
+		return libraries(products().get(0)).stream().filter(library -> name.equals(Json.getString(library, "name")))
+				.map(library -> Json.asList(Json.get(library, "faults")).size()).toList();
 	}
 
 	/** Why a fault of a library is an accepted fault. */

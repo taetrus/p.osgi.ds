@@ -10,7 +10,6 @@
 
     const known = library => library.faults.filter(fault => !fault.accepted).length;
     const accepted = library => library.faults.filter(fault => fault.accepted).length;
-    const examined = library => !library.own && !library.notChecked;
 
     const FILTERS = {
         'all': () => true,
@@ -46,13 +45,6 @@
         return library.own ? { kind: 'own', text: 'Our own bundle' } : { kind: 'none', text: 'No known fault' };
     }
 
-    /* The numbers of a product, in the words of the report of scan. */
-    function numbers(product) {
-        const sum = number => product.libraries.reduce((total, library) => total + Number(number(library)), 0);
-        return 'known faults: ' + sum(known) + ', accepted faults: ' + sum(accepted) + ', examined libraries: ' + sum(examined)
-            + ', not checked: ' + sum(library => Boolean(library.notChecked));
-    }
-
     /* The libraries for a filter and a search text, with the most serious state first. */
     function select(libraries, filter, search) {
         const text = search.trim().toLowerCase();
@@ -63,11 +55,11 @@
     }
 
     /* The acceptance ends at the start of the review date. A date is a text in the form 2027-06-30. */
-    const isOver = (acceptedFault, today) => today >= acceptedFault.reviewDate;
+    const isOver = (entry, today) => today >= entry.reviewDate;
 
-    function acceptance(acceptedFault, today) {
-        return (isOver(acceptedFault, today) ? 'The acceptance ended on ' : 'Accepted until ') + acceptedFault.reviewDate + ': '
-            + acceptedFault.reason;
+    /* The entry of the accepted faults file as one text. */
+    function acceptance(entry, today) {
+        return (isOver(entry, today) ? 'The acceptance ended on ' : 'Accepted until ') + entry.reviewDate + ': ' + entry.reason;
     }
 
     /*
@@ -78,15 +70,14 @@
         const reasons = [];
         const age = (Date.parse(today) - Date.parse(data.faultDataDate)) / (24 * 60 * 60 * 1000);
         if (age > data.maximumAgeInDays) {
-            reasons.push('The fault data is ' + age + ' days old, so newer known faults are missing.');
+            reasons.push('The fault data is ' + age + ' days old, so newer known faults are missing. '
+                + 'Get new fault data, then make the page again.');
         }
         const over = new Set(data.products.flatMap(product => product.libraries).flatMap(library => library.faults)
             .filter(fault => fault.accepted && isOver(fault.accepted, today)).map(fault => fault.identifier));
         if (over.size) {
-            reasons.push('The review date of ' + count(over.size, 'accepted fault') + ' is over.');
-        }
-        if (reasons.length) {
-            reasons.unshift('This page is old. Make it again.');
+            reasons.push('The review date of ' + count(over.size, 'accepted fault') + ' is over. '
+                + 'Correct the accepted faults file, then make the page again.');
         }
         if (!data.faultDataDate) {
             reasons.push('The date of the fault data is unknown, so newer known faults can be missing.');
@@ -99,7 +90,7 @@
         return 'https://osv.dev/' + encodeURIComponent(identifier.split(/[ ,]/)[0]);
     }
 
-    const api = { status, numbers, select, warning, acceptance, faultAddress };
+    const api = { status, select, warning, acceptance, faultAddress };
     if (typeof module === 'object' && module.exports) {
         module.exports = api;
     } else {

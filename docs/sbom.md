@@ -184,7 +184,7 @@ On the review date, examine the fault again and correct the reason. Do not chang
 
 Write only one entry for each fault. The tool refuses two entries with the same identifier. It does not refuse one entry with the GHSA identifier and one with the CVE number of the same fault. The later review date then applies.
 
-The tool knows only the part of TOML that the example shows, and comments. Write each field on one line, with double quotation marks for a text and none for the date. For each other line, `scan` stops with the exit code 1 and gives the number of the line. The scanner knows more, for example `[[PackageOverrides]]`, and this table can hide all faults of a library.
+The tool knows only the part of TOML that the example shows, and comments. Write each field on one line, with double quotation marks for a text and none for the date. In a text, write `\"` for a quotation mark and `\\` for a backslash. For each other line, `scan` stops with the exit code 1 and gives the number of the line. The scanner knows more, for example `[[PackageOverrides]]`, and this table can hide all faults of a library.
 
 To see all faults as known faults, scan with a project configuration that has no field `acceptedFaults`. The CI job `sbom` does this too.
 
@@ -247,9 +247,10 @@ The first argument is one SBOM or a folder, as for `scan`. The page lists each S
 | **Show** | Shows only some of the libraries, for example the accepted faults, or the libraries with no license. |
 
 - **The command `scan` is the check, not `view`.** The exit code of `view` is 0 also if there is a known fault. Use `scan` in a pipeline.
-- **The page does not change.** When you open it, it compares its dates with the date of the computer. If the fault data is more than 45 days old, the page shows a warning. It also does this if the review date of an accepted fault is over. Then make the page again.
+- **The page does not change.** When you open it, it compares its dates with the date of the computer. If the fault data is more than 45 days old, the page shows a warning. Then [get new fault data](#get-the-scanner-and-the-fault-data) and make the page again. The page also shows a warning if the review date of an accepted fault is over. Then [examine the fault again](#accept-a-known-fault) first.
 - **The page loads nothing from the network.** It contains all its data. A click on the link of a fault opens `osv.dev`.
-- **Each known fault of the scan is on the page.** A fault can be for a library that is not in the SBOM. `view` then stops with the exit code 1 and names the library.
+- **A library can be in two bundles.** Each of the two entries then shows the faults. The numbers at the top count each fault one time, as the report of `scan` does.
+- **Each known fault of the scan is on the page.** A fault can be for a library that is not in the SBOM. `view` then stops with the exit code 1 and names the library. It also stops if the accepted faults file has no entry for an accepted fault.
 
 CI also makes the page. To get it, download the artifact `known-faults` of the job `sbom`.
 
@@ -674,7 +675,7 @@ CI runs the Maven tests on macOS (job `build`) and on Windows (job `sbom`), and 
 7. It does the commands of [the small test product](#the-small-test-product).
 8. It uploads the five SBOMs as the artifact `sbom`. In step 2, it uploads the snapshot as the artifact `dependency-snapshot`. In step 4, it uploads the report and the SBOM page as the artifact `known-faults`.
 
-On 2026-12-31, the job did step 1 and the steps 3 to 8, and they passed. On 2027-01-01, it also did step 2 and uploaded the snapshot.
+On 2026-12-31, the job did step 1 and the steps 3 to 8, and they passed. At that time, the job did not make the SBOM page. On 2027-01-01, it also did step 2 and uploaded the snapshot.
 
 This job is not a required check of `main`. It reads from the Eclipse server and from the server with the fault data, and a fault of these servers must not block a merge.
 
