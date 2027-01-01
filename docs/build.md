@@ -429,7 +429,7 @@ p.osgi.ds/
 ├── .mvn/wrapper/                     # Wrapper config (pins Maven 3.9.16)
 ├── .github/workflows/build.yml       # CI: 7 jobs on Temurin 21 (see Continuous integration)
 ├── .github/dependency-snapshot.jq    # Converts the SBOMs of the products for the dependency graph of GitHub
-├── .github/verify-windows/           # Harness of the windows-docs-phase job, and the closed-network test of the sbom job
+├── .github/verify-windows/           # Harness of the windows-docs-phase job, and the closed-network test of the sbom job. One script only for macOS: gitlab-example-mistakes.ps1
 ├── .github/pull_request_template.md  # PR description, with the documentation checklist
 ├── CLAUDE.md                         # IDE guidance
 ├── README.md                         # Project overview

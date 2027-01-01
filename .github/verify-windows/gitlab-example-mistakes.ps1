@@ -1,7 +1,6 @@
 # Shows that gitlab-example.ps1 finds mistakes in the example pipeline tools/sbom/gitlab/sbom.gitlab-ci.yml. Each run puts
 # one mistake into a copy of the pipeline. The test must then fail at the check that the list below gives. CI does not run
 # this script. Run it on macOS with PowerShell 7, after a change of the pipeline or of its test (docs/sbom-gitlab.md, Tests).
-param([string]$Kit = 'import-kit', [int]$Port = 18082)
 $ErrorActionPreference = 'Stop'
 if (-not $IsMacOS) { throw 'this script has substitutes only for macOS' }
 
@@ -14,7 +13,7 @@ $mistakes = @(
         '-DskipTests -Psbom', '-DskipTests -Psbom; Write-Host done')
     , @('a loop that does not examine the exit code', 'a bundle with no library identity in the first product stops the build job',
         'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }', '')
-    , @('each exit code of the build job is a warning', 'only the build job gives a warning, and only for the exit code 4',
+    , @('the exit code 3 of the build job is also a warning', 'only the build job gives a warning, and only for the exit code 4',
         '    exit_codes: 4', '    exit_codes: [3, 4]')
     , @('the release job gives only a warning', 'only the build job gives a warning, and only for the exit code 4',
         '  artifacts: *result', "  allow_failure: true`n  artifacts: *result")
@@ -40,23 +39,18 @@ $mistakes = @(
 )
 
 $repo = (Resolve-Path "$PSScriptRoot/../..").Path
-$kitPath = (Resolve-Path $Kit).Path
-$products = 'com.kk.pde.ds.ecf.host.product', 'com.kk.pde.ds.spike.master.product'
-foreach ($file in @('tools/sbom/target/sbom.jar') + ($products | ForEach-Object { "distribution/target/products/$_", "distribution/target/sbom-raw/$_" })) {
-    if (-not (Test-Path "$repo/$file")) { throw "$file is missing. Make the SBOMs of the products first (docs/sbom.md)" }
+$products = foreach ($product in 'com.kk.pde.ds.ecf.host.product', 'com.kk.pde.ds.spike.master.product') {
+    "distribution/target/products/$product", "distribution/target/sbom-raw/$product"
+}
+foreach ($file in @('import-kit', 'tools/sbom/target/sbom.jar') + $products) {
+    if (-not (Test-Path "$repo/$file")) { throw "$file is missing. Make the SBOMs of the products and the import kit first (docs/sbom.md)" }
 }
 if (-not $env:JAVA_HOME) { $env:JAVA_HOME = /usr/libexec/java_home -v 21 }
-
-$work = (New-Item -ItemType Directory "$([IO.Path]::GetTempPath())/gitlab-mistakes-$PID").FullName
-# macOS has no Windows PowerShell.
-New-Item -ItemType Directory "$work/bin" | Out-Null
-foreach ($name in 'pwsh', 'powershell') { New-Item -ItemType SymbolicLink "$work/bin/$name" -Target "$PSHOME/pwsh" | Out-Null }
-$env:PATH = "$work/bin:$env:PATH"
+$work = "$([IO.Path]::GetTempPath())gitlab-mistakes-$PID"
 
 # Makes a copy of the files that the test needs, with the changes in the pipeline.
 function New-Copy([string]$Copy, [string[]]$Changes) {
-    foreach ($path in @('pom.xml', '.github/verify-windows', 'tools/sbom/gitlab', 'distribution/sbom') +
-            ($products | ForEach-Object { "distribution/target/products/$_", "distribution/target/sbom-raw/$_" })) {
+    foreach ($path in @('pom.xml', '.github/verify-windows', 'tools/sbom/gitlab', 'distribution/sbom') + $products) {
         New-Item -ItemType Directory -Force (Split-Path "$Copy/$path") | Out-Null
         Copy-Item -Recurse "$repo/$path" "$Copy/$path"
     }
@@ -84,31 +78,40 @@ exec "`$JAVA_HOME/bin/java" -jar tools/sbom/target/sbom.jar "`$@"
 }
 
 try {
+    # macOS has no Windows PowerShell.
+    New-Item -ItemType Directory "$work/bin" | Out-Null
+    foreach ($name in 'pwsh', 'powershell') { New-Item -ItemType SymbolicLink "$work/bin/$name" -Target "$PSHOME/pwsh" | Out-Null }
+    $env:PATH = "$work/bin:$env:PATH"
+
     # Run 0 has no mistake. Without it, a fault of the setup looks like a mistake that the test found.
     New-Copy "$work/0" @()
-    for ($n = 1; $n -le $mistakes.Count; $n++) { New-Copy "$work/$n" $mistakes[$n - 1][2..9] }
+    for ($n = 1; $n -le $mistakes.Count; $n++) { New-Copy "$work/$n" ($mistakes[$n - 1] | Select-Object -Skip 2) }
 
-    # Gives the check that failed in each run, or "". Each run has its own files, temporary folder and port.
-    $failed = @{}
+    # Each run has its own files, temporary folder and port.
+    $results = @{}
     0..$mistakes.Count | ForEach-Object -ThrottleLimit 5 -Parallel {
         Set-Location "$using:work/$_"
-        $test = "try { .github/verify-windows/gitlab-example.ps1 -Kit '$using:kitPath' -Generator none -MavenMirror https://example.invalid -Port $($using:Port + $_) } catch { `"failed: `$_`"; exit 1 }"
+        $test = "try { .github/verify-windows/gitlab-example.ps1 -Kit '$using:repo/import-kit' -Generator none -MavenMirror https://example.invalid -Port $(18082 + $_) } catch { `"failed: `$_`"; exit 1 }"
         $output = @(env "TMPDIR=$PWD/tmp/" pwsh -NoProfile -Command $test 2>&1)
-        $check = if ($LASTEXITCODE -eq 0) { '' } else { "$($output[-1])" -replace '^failed: (gitlab-example: )?' }
-        @{ Run = $_; Check = $check }
-    } | ForEach-Object { $failed[$_.Run] = $_.Check }
+        @{ Run = $_; Passed = $LASTEXITCODE -eq 0; Output = $output }
+    } | ForEach-Object { $results[$_.Run] = $_ }
 
-    if ($failed[0]) { throw "the test fails without a mistake: $($failed[0])" }
+    if (-not $results[0].Passed) {
+        $results[0].Output | Select-Object -Last 20 | Out-Host
+        throw 'the test fails without a mistake'
+    }
     Write-Host 'ok: the test passes without a mistake'
     $notFound = 0
     for ($n = 1; $n -le $mistakes.Count; $n++) {
         $mistake, $check, $null = $mistakes[$n - 1]
-        if ($failed[$n].StartsWith($check)) { Write-Host "ok: $mistake"; continue }
+        $result = $results[$n]
+        if (-not $result.Passed -and "$($result.Output[-1])".StartsWith("failed: gitlab-example: $check")) { Write-Host "ok: $mistake"; continue }
         $notFound++
-        Write-Host "NOT FOUND: $mistake. Expected: $check. Result: $(if ($failed[$n]) { $failed[$n] } else { 'the test passed' })"
+        Write-Host "NOT FOUND: $mistake. The test $(if ($result.Passed) { 'passed' } else { 'failed' }). It must fail at this check: $check. The last lines:"
+        $result.Output | Select-Object -Last 5 | ForEach-Object { Write-Host "  $_" }
     }
     Write-Host "$($mistakes.Count) mistakes, $notFound not found"
     if ($notFound) { exit 1 }
 } finally {
-    Remove-Item -Recurse -Force $work
+    if (Test-Path $work) { Remove-Item -Recurse -Force $work }
 }
