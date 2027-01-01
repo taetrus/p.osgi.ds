@@ -172,6 +172,7 @@ Do this procedure for a new known fault:
 3. If the fault can stay, write an entry. Write only facts that you examined. Mark each other statement as "not tested".
 4. Set the review date to six months after the date of the entry.
 5. Scan the SBOMs again. The report must show the fault as an accepted fault.
+6. After the merge of the entry, dismiss the alerts of this fault on GitHub. Refer to [A new alert](#a-new-alert).
 
 If the fault cannot stay, write no entry. The fault then stays in the report until you update the library.
 
@@ -240,7 +241,7 @@ jq -n -f .github/dependency-snapshot.jq distribution/target/sbom/*.cdx.json
 - **Only the result `SUCCESS` passes.** The API description names two other results, `ACCEPTED` and `INVALID`. GitHub then did not change the dependency graph, although the HTTP status can be 201. The job then fails, and its log shows the answer.
 - **The job is not a required check.** If the job `sbom` fails, the job `dependency-submission` does not run. GitHub then possibly keeps the libraries of the last successful run (not tested).
 - **The automatic security updates of Dependabot must stay off.** Dependabot cannot change the target platform. This command must show `"enabled":false`: `gh api repos/taetrus/p.osgi.ds/automated-security-fixes`. It showed this on 2027-01-01.
-- **An alert does not know the [accepted faults file](#accept-a-known-fault).** Thus GitHub also opens alerts for accepted faults.
+- **An alert does not know the [accepted faults file](#accept-a-known-fault).** Thus GitHub also opens alerts for accepted faults, and a person must [dismiss them](#a-new-alert).
 
 On 2027-01-01, we converted the five SBOMs on macOS, and the job `sbom` converted them on Windows. Each snapshot had the same 78 libraries for the main product and the same 34 for each of the four other products. The two snapshots agreed with the schema in the OpenAPI description of GitHub. CI does not do this check.
 
@@ -254,6 +255,30 @@ On the same day, the job `dependency-submission` sent three snapshots. These are
 | Time until the alerts | After the first snapshot, the alerts opened almost 10 hours later. This was some seconds after the next push to `main`. After the third snapshot, they opened in 12 seconds, with no push. We do not know the cause of this difference. |
 
 Do not change the location of a manifest without a reason. After the third snapshot, the 45 alerts with the old locations got the state `fixed`. GitHub opened 45 new alerts for the new locations.
+
+### A new alert
+
+An open alert means a known fault that needs a decision. Do this procedure:
+
+1. [Accept the fault](#accept-a-known-fault) with an entry in a pull request. If the fault cannot stay, leave the alert open until you update the library.
+2. Wait for the merge of the pull request. Do not dismiss an alert because of an entry that is only on a branch. The merge is the approval of the maintainer.
+3. Find the alerts of this fault. Each product that contains the library has its own alert:
+
+   ```bash
+   gh api --paginate 'repos/taetrus/p.osgi.ds/dependabot/alerts?state=open&per_page=100' --jq '.[] | "\(.number) \(.security_advisory.ghsa_id) \(.dependency.package.name) \(.dependency.manifest_path)"'
+   ```
+
+4. Make sure that the entry is for the same fault and the same library. Then dismiss each alert with the reason "tolerable risk" and a link to the entry:
+
+   ```bash
+   gh api -X PATCH repos/taetrus/p.osgi.ds/dependabot/alerts/<number> -f state=dismissed -f dismissed_reason=tolerable_risk -f dismissed_comment='Accepted fault until <review date>. Reason: <link>'
+   ```
+
+   Use a link that contains the commit and the line of the entry, because the line can change later. The comment can have 280 characters at most.
+
+**A dismissed alert does not come back at the review date.** GitHub does not know this date. The scan in CI reports the fault again on that date, and the job `sbom` then shows a warning. If you do not accept the fault again, open its alerts again with `-f state=open`.
+
+On 2027-01-01, we dismissed the 45 alerts with these commands. A dismissed alert stayed dismissed after CI sent the same libraries again. **Not tested:** a dismissed alert after an update of its library, or after a change of the location of its manifest.
 
 ---
 
