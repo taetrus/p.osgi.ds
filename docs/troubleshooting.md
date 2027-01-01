@@ -36,7 +36,15 @@ This document lists known problems with the build and the running product. Each 
 
 ### Maven 3.10 cannot build this repository
 
-**Symptom:** the build stops at the module `com.kk.pde.ds.chatbot` with this error:
+**Symptom:** the build stops at the first module with this error:
+
+```text
+[ERROR] Rule 0: org.apache.maven.enforcer.rules.version.RequireMavenVersion failed with message:
+[ERROR] This build cannot use Maven 3.10 or later. Use the Maven Wrapper: ./mvnw (on Windows: mvnw.cmd). Read docs/troubleshooting.md.
+```
+
+The `maven-enforcer-plugin` in the root `pom.xml` gives this error. Without it, the build stops later, at the module
+`com.kk.pde.ds.chatbot`, and the error does not show the cause:
 
 ```text
 [ERROR] Invalid Collect Request: null -> [... com.kk.pde.ds:com.kk.pde.ds.chatbot:jar:lib/commonmark-0.21.0.jar:1.0.0.qualifier (system) ...]
@@ -69,6 +77,7 @@ release is not tested.
    ./mvnw clean verify
    ```
 2. Do not use the system `mvn` if it is Maven 3.10.
+3. When a Tycho release has the fix, update Tycho and delete the rule from the root `pom.xml`.
 
 For the build procedure, refer to [build.md](build.md).
 

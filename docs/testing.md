@@ -364,7 +364,7 @@ If a test file or a test library is in the product, do one of these corrections:
 Do all commands in the project root.
 
 Use the Maven Wrapper `./mvnw` (on Windows, `mvnw.cmd` in `cmd.exe` or `.\mvnw.cmd` in
-PowerShell). On Maven 3.10.2, the full build of this repository fails at `com.kk.pde.ds.chatbot`. The wrapper pins Maven 3.9.16, the version that CI uses. CI uses `./mvnw` with the same goals.
+PowerShell). On Maven 3.10, the build of this repository stops at once, and the error names the wrapper. The wrapper pins Maven 3.9.16, the version that CI uses. CI uses `./mvnw` with the same goals.
 
 **Note:** The build needs JDK 21 or later, because Tycho 5 runs on Java 21. CI uses Temurin 21. To get the same result as
 CI on macOS, put `JAVA_HOME=$(/usr/libexec/java_home -v 21)` before the command.
