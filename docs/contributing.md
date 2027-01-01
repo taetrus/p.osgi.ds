@@ -46,16 +46,12 @@ build fails (see [troubleshooting.md](troubleshooting.md#maven-310-cannot-build-
 ./mvnw -f fatjar clean package   # the fat JAR and the tests of its launcher, after the full build
 ./mvnw -f tools/pde2tycho verify
 ./mvnw -f tools/sbom verify
-node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js   # after a change of the Terminal page script
-node --test tools/sbom/src/test/js/sbom-page.test.js   # after a change of the SBOM page script
 ```
 
 - Put tests in the `src_test/` folder of the bundle, never in `src/test/java`. Read [testing.md](testing.md).
   Only `fatjar`, `tools/pde2tycho` and `tools/sbom` use `src/test/java`, because they are plain Maven projects.
-- The line editor and the settings rules of the Terminal page have tests for the test runner of Node, in
-  `com.kk.pde.ds.webconsole.terminal/res_test/`.
-  Read [webconsole-terminal.md](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings).
-  The script of the SBOM page also has such tests, in `tools/sbom/src/test/js/`. Read [sbom.md](sbom.md#tests-and-ci).
+- The scripts of the Terminal page and of the SBOM page have tests for the test runner of Node. After a change of such a
+  script, [do these tests](testing.md#c7-do-the-tests-of-the-page-scripts). The Maven build does not run them.
 - For a bug, write a test that fails first. Then change the code until the test passes.
 - Do not use `-pl <module> -am`. List the module and its OSGi upstream modules. Read [testing.md](testing.md).
 
@@ -77,22 +73,23 @@ node --test tools/sbom/src/test/js/sbom-page.test.js   # after a change of the S
 - All documentation is in `docs/`. Only `README.md`, `CLAUDE.md`, `SECURITY.md`, `LICENSE`, `THIRD-PARTY.md`,
   `GLOSSARY.md` and `.out-of-scope/` are in the root. The `mattpocock-skills` plugin makes the last two when it needs them:
   the words of this project and the rejected requests.
-- Write in ASD-STE100 Simplified Technical English. For an agent, the skill is `asd-ste100`. The design records in
+- Write in ASD-STE100 Simplified Technical English. A sentence has 25 words at most. For an agent, the skill is `asd-ste100`. The design records in
   `docs/superpowers/` keep their original text, so this rule does not apply to them.
 - Update the documentation in the same pull request as the change. Search `README.md`, `CLAUDE.md`, `SECURITY.md`,
   `docs/`, `.claude/skills/` and the comments in the poms and scripts for each name, version, command, property and error
   message that you changed. Example: `git grep -n "4.0.13"`.
 - A document describes the behavior. State only facts that a build, a test or a run showed. Mark each other fact as
   "not tested". For a statement about a different product, give a link to its source.
-- Put the results of a run into the pull request, not into a document. Write them after the run is complete. Some documents
-  have dated results from before this rule. Do not add more of them.
+- Put the results of a run into the pull request, not into a document. Write them after the run is complete. A later
+  change can make such a result incorrect. Some documents have dated results from before this rule, and
+  `tools/doccheck/dated-results.txt` has their number. `check-docs.sh` fails if this number changes. When you delete such a
+  result, also change the number. Increase it only if the date is a part of the fact, for example the state of a different project.
 - If you change a documented Windows command, also change its anchor in `.github/verify-windows/verify.ps1`.
 - Run `tools/doccheck/check-docs.sh` before you push. It must exit 0. CI runs the same script.
 - In the pull request description, list the documents that you updated. If no document needed an update, write the reason.
 - When you add a document, add it to the index in `README.md`. In `CLAUDE.md`, add it to the table of topics only if an agent
   needs it before a change of the code.
-- Write the number of tests only in [build.md, Statistics](build.md#statistics) and in the table of
-  [testing.md](testing.md#d1-test-classes).
+- Do not write the number of tests into a document. The build shows it. Write it into the pull request.
 
 ## Dependency updates
 

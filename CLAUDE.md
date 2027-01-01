@@ -40,7 +40,8 @@ Read the document of a topic before you change its code. `README.md` has the ind
 | SBOM of each product, known faults, accepted faults, Dependabot alerts | `docs/sbom.md`, `docs/sbom-closed-network.md`, `docs/sbom-gitlab.md` |
 | A different Tycho or PDE project: tests, migration | `docs/adding-tests-to-a-tycho-project.md`, `docs/pde-to-tycho-migration.md` |
 | The words of this project, for code, issues and documents | `GLOSSARY.md` |
-| The reason for a decision. The designs from before 2026-12-29 | `docs/adr/`, `docs/superpowers/` |
+| **Before you plan a feature or select a test method:** the decisions that apply to it | `docs/adr/` |
+| The designs from before 2026-12-29 | `docs/superpowers/` |
 
 ## Build Commands
 
@@ -94,14 +95,10 @@ short tutorial.
 # One class: tier 1 with surefire -Dtest on the test phase. Tier 2 with -Dit.test.
 ./mvnw test   -pl com.kk.pde.ds.target,com.kk.pde.ds.api,com.kk.pde.ds.imp -Dtest=GreetHealthCheckTest
 ./mvnw verify -pl com.kk.pde.ds.target,com.kk.pde.ds.api,com.kk.pde.ds.imp -Dit.test=GreetServiceIT
-
-# Line editor and settings rules of the Terminal page (JavaScript, Node 22, no packages). The Maven build does not run it.
-node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
-
-# Rules of the SBOM page (JavaScript, Node 22, no packages). The Maven build does not run it.
-node --test tools/sbom/src/test/js/sbom-page.test.js
 ```
 
+- **The Maven build does not run the tests of the JavaScript** of the Terminal page and of the SBOM page. After a change of one
+  of these scripts, do them as `docs/testing.md`, C.7 shows.
 - **`-pl <module> -am` does not work.** Maven cannot see OSGi manifest dependencies. Thus `-am`
   builds only the parent and fails with `requires osgi.bundle ... but it could not be found`.
 - **Never use `src/test/java`** in a bundle. It is inside the source root `src/`, so Tycho compiles the tests into the bundle.
@@ -151,7 +148,7 @@ tools/sbom             → SBOM tool: makes the finished SBOM of a product, scan
 tools/sbom/import-kit.ps1 → Makes the import kit for a closed network: scanner, fault data, generator (docs/sbom-closed-network.md)
 tools/sbom/gitlab       → Example pipeline for GitLab with Windows runners, for a different project (docs/sbom-gitlab.md)
 tools/sbom/folder-product → Test product of the SBOM tool: all bundles come from one folder (separate build, docs/sbom.md)
-tools/doccheck          → Doc checks for CI: ASD-STE100 lint and relative links (check-docs.sh)
+tools/doccheck          → Doc checks for CI: ASD-STE100 lint, relative links and dated results (check-docs.sh)
 ```
 
 The MCP tool registry has 9 tools: 7 in `mcp.server` (`echo`, `greet`, `system_info`, `calculator`,

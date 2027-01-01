@@ -402,11 +402,7 @@ WebConsole 5 (`jakarta.servlet`) is not supported.
 The file `res_test/terminal-logic.test.js` of the bundle has the tests of `res/terminal-logic.js`. They use the test
 runner of Node and no packages. [ADR 1](adr/0001-test-the-terminal-page-with-the-node-test-runner.md) gives the reason.
 
-Run them from the root of the repository. They need no build and no started product:
-
-```bash
-node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
-```
+They need no build and no started product. [testing.md](testing.md#c7-do-the-tests-of-the-page-scripts) gives the command.
 
 - The tests give keys and pasted text to the line editor. They examine the screen and the commands.
 - They cover the keys, the line wrap at the right edge and the history with a draft.
@@ -419,7 +415,6 @@ node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
 - One test calculates the contrast of the red of an error line. It must be at least 4.5:1 in each theme except Dark.
 - CI runs them in the `build` job, on Node 22. The tests also passed on Node 22.23.3 on macOS. A run on Windows is not tested.
 - The Maven build does not run them. The bundle does not contain them, because `build.properties` does not list `res_test/`.
-- Give the name of the file to `node --test`. With a pattern that matches no file, Node 22 runs no test and gives the exit code 0.
 
 The tests do not cover `terminal.js`, the layout or the toolbar. Use the manual procedure for these parts.
 
