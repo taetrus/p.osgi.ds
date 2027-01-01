@@ -240,11 +240,20 @@ jq -n -f .github/dependency-snapshot.jq distribution/target/sbom/*.cdx.json
 - **Only the result `SUCCESS` passes.** The API description names two other results, `ACCEPTED` and `INVALID`. GitHub then did not change the dependency graph, although the HTTP status can be 201. The job then fails, and its log shows the answer.
 - **The job is not a required check.** If the job `sbom` fails, the job `dependency-submission` does not run. GitHub then possibly keeps the libraries of the last successful run (not tested).
 - **The automatic security updates of Dependabot must stay off.** Dependabot cannot change the target platform. This command must show `"enabled":false`: `gh api repos/taetrus/p.osgi.ds/automated-security-fixes`. It showed this on 2027-01-01.
-- **An alert does not know the [accepted faults file](#accept-a-known-fault).** Thus GitHub can also open an alert for an accepted fault.
+- **An alert does not know the [accepted faults file](#accept-a-known-fault).** Thus GitHub also opens alerts for accepted faults.
 
 On 2027-01-01, we converted the five SBOMs on macOS, and the job `sbom` converted them on Windows. Each snapshot had the same 78 libraries for the main product and the same 34 for each of the four other products. The two snapshots agreed with the schema in the OpenAPI description of GitHub. CI does not do this check.
 
-On the same day, the job `dependency-submission` sent the first snapshot, and the result was `SUCCESS`. The dependency graph then had 257 packages, and before it had 43. It contained Jetty, jQuery and Logback. But Dependabot opened no alert in the 68 minutes after this, also after the job sent the same snapshot a second time. These snapshots did not contain the location of the manifests. **Not tested:** if Dependabot opens alerts for a snapshot with the locations.
+On the same day, the job `dependency-submission` sent three snapshots. These are the results:
+
+| Test | Result |
+|------|--------|
+| Dependency graph | It had 43 packages before the first snapshot and 257 after it. It contains Jetty, jQuery and Logback. |
+| Alerts | Dependabot opened 45 alerts: 21 for the main product and 6 for each of the four others. The report of `scan` has the same faults for the same libraries and products. All of them are accepted faults. |
+| Replacement | The third snapshot was the first one with the locations of the manifests. After it, the graph contained only the five manifests with the new locations. |
+| Time until the alerts | After the first snapshot, the alerts opened almost 10 hours later. This was some seconds after the next push to `main`. After the third snapshot, they opened in 12 seconds, with no push. We do not know the cause of this difference. |
+
+Do not change the location of a manifest without a reason. After the third snapshot, the 45 alerts with the old locations got the state `fixed`. GitHub opened 45 new alerts for the new locations.
 
 ---
 
