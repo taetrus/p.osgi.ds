@@ -81,7 +81,7 @@ Maven Tycho builds this Eclipse PDE / OSGi DS project without an IDE. Tycho reso
 
 GitHub Actions runs the workflow on each push to `main` and on each pull request to `main`. The workflow is [.github/workflows/build.yml](../.github/workflows/build.yml). It has seven jobs. Six of them run for a pull request and for a push. The job `dependency-submission` runs only for a push to `main`. The project targets Windows and macOS, so the `build` job runs on macOS. The label is `macos-26-intel`, an x86_64 runner, and the macOS product is also for x86_64. Do not use `macos-latest`, an arm64 runner: on 2026-12-29, GitHub had no free arm64 runner for 4 of 9 runs. GitHub then cancels the job after 15 minutes. The job has these steps:
 
-1. Set up JDK 21 (Temurin) with `actions/setup-java@v6` and `cache: maven`. This step restores two caches: the Maven repository (`~/.m2/repository`) and the Maven distribution of the wrapper (`~/.m2/wrapper/dists`). The other jobs use the same step.
+1. Set up JDK 21 (Temurin) with `actions/setup-java@v6` and `cache: maven`. This step restores two caches: the Maven repository (`~/.m2/repository`) and the Maven distribution of the wrapper (`~/.m2/wrapper/dists`). The other jobs with a Maven build use the same step. Refer to [The Maven caches](#the-maven-caches).
 2. Run `./mvnw --batch-mode --no-transfer-progress clean verify`.
 3. Run `./mvnw --batch-mode --no-transfer-progress -f fatjar clean package`. This step builds the [fat JAR](fat-jar.md) from the product of step 2 and runs the tests of its launcher.
 4. Run `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`. This step tests the PDE-to-Tycho migration tool, which is outside the Tycho reactor.
@@ -131,9 +131,25 @@ The `docs` job runs on `ubuntu-latest`. It runs [tools/doccheck/check-docs.sh](.
 
 The workflow uses the wrapper and not the system `mvn` of the runner. The reason is the Maven 3.10 problem in [Requirements](#requirements).
 
+A branch protection rule on `main` makes 4 of the 7 jobs required. A pull request can merge only when `build`, `docs`, `pde2tycho-windows` and `windows-docs` pass. The job `sbom` is not required, because a fault of the Eclipse server or of the server with the fault data must not block a merge. The job `dependency-submission` is not required, because it does not run for a pull request. The rule needs no review. It blocks force pushes to `main` and the deletion of `main`. It also applies to repository admins. If you rename a job, also change the rule. Otherwise GitHub waits for a check with the old name, and no pull request can merge.
+
+### The Maven caches
+
 The wrapper downloads Maven 3.9.16 from Maven Central when `~/.m2/wrapper/dists` does not contain it. With the cache, a job does not download it again. Thus a short Maven Central outage does not stop the job before Maven starts. The cache key is a hash of `.mvn/wrapper/maven-wrapper.properties`. When you change the Maven version in that file, the next run downloads the new version one time.
 
-A branch protection rule on `main` makes 4 of the 7 jobs required. A pull request can merge only when `build`, `docs`, `pde2tycho-windows` and `windows-docs` pass. The job `sbom` is not required, because a fault of the Eclipse server or of the server with the fault data must not block a merge. The job `dependency-submission` is not required, because it does not run for a pull request. The rule needs no review. It blocks force pushes to `main` and the deletion of `main`. It also applies to repository admins. If you rename a job, also change the rule. Otherwise GitHub waits for a check with the old name, and no pull request can merge.
+The cache of the Maven repository has a different key for each operating system. The key is a hash of the files in `MAVEN_CACHE_KEY_FILES` of the workflow: each `pom.xml` file, the `.target` file and the properties file of the wrapper. When one of these files changes, the next run downloads the libraries one time.
+
+GitHub never changes a saved cache. The first job that saves a key decides the content for all jobs with this key. Thus only one job saves each cache of the Maven repository:
+
+| Cache | Job that saves it | Jobs that only read it |
+|-------|-------------------|------------------------|
+| macOS | `build` | None |
+| Windows | `windows-docs (ps-build)`, because it does the full build | The other `windows-docs` phases and `sbom` |
+| Windows, pde2tycho | `pde2tycho-windows` | None |
+
+The phase `resume` must not save the cache. It runs `mvnw clean install`, which writes our own bundles into the Maven repository. A later run could then use these old bundles.
+
+When you add a Windows job with a Maven build, set `cache-read-only: true`, or give the job its own key with `cache-dependency-path`.
 
 ---
 

@@ -16,6 +16,13 @@ concurrency:
 permissions:
   contents: read
 
+# The files that give the key of the Maven cache. The .target file lists most of the libraries.
+env:
+  MAVEN_CACHE_KEY_FILES: |
+    **/pom.xml
+    com.kk.pde.ds.target/com.kk.pde.ds.target.target
+    .mvn/wrapper/maven-wrapper.properties
+
 jobs:
   build:
     # The project targets Windows and macOS. This job is the build on macOS, and the windows-docs
@@ -31,6 +38,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-dependency-path: ${{ env.MAVEN_CACHE_KEY_FILES }}
 
       - name: Build and verify
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
@@ -100,6 +108,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-dependency-path: ${{ env.MAVEN_CACHE_KEY_FILES }}
+          # The first job that saves a cache decides its content for all jobs with the same key. Thus only
+          # the phase with the full build saves it. The phase "resume" must not: it installs our own
+          # bundles into the Maven repository.
+          cache-read-only: ${{ matrix.phase != 'ps-build' }}
 
       - name: Block openrouter.ai (no LLM calls from CI)
         run: |
@@ -164,6 +177,8 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          # Its own small cache. This job is the fastest, so it must not save the cache of the other jobs.
+          cache-dependency-path: tools/pde2tycho/pom.xml
 
       - name: Test pde2tycho on Windows
         run: .\mvnw.cmd --batch-mode --no-transfer-progress -f tools/pde2tycho verify
@@ -186,6 +201,9 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-dependency-path: ${{ env.MAVEN_CACHE_KEY_FILES }}
+          # The phase "ps-build" of windows-docs-phase saves this cache.
+          cache-read-only: true
 
       - name: Test the SBOM tool on Windows
         run: .\mvnw.cmd --batch-mode --no-transfer-progress -f tools/sbom verify
