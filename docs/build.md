@@ -87,8 +87,7 @@ GitHub Actions runs the workflow on each push to `main` and on each pull request
 4. Run `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`. This step tests the PDE-to-Tycho migration tool, which is outside the Tycho reactor.
 5. Run `./mvnw --batch-mode --no-transfer-progress -f tools/sbom verify`. This step tests the [SBOM tool](sbom.md), which is also outside the Tycho reactor.
 6. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh`, and the launcher and the 4 scripts of the ECF and spike products. It also tests that each shell script stops on a system that is not macOS.
-7. Set up Node 22 with `actions/setup-node@v7`. Then run `node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js`. This step tests the [line editor and the settings rules of the Terminal page](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings). The Maven build does not run these tests.
-8. Run `node --test tools/sbom/src/test/js/sbom-page.test.js`. This step tests the script of the [SBOM page](sbom.md#view-the-sboms). The Maven build does not run these tests.
+7. Set up Node 22 with `actions/setup-node@v7`. Then do the [tests of the page scripts](testing.md#c7-do-the-tests-of-the-page-scripts), for the Terminal page and for the SBOM page. The Maven build does not run these tests.
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
 
@@ -123,10 +122,11 @@ The `windows-docs` job runs after the four phases. It passes only when all phase
 
 A new push to a pull request cancels the older run of the same pull request (`concurrency` in the workflow). A run on `main` is never canceled this way.
 
-The `docs` job runs on `ubuntu-latest`. It runs [tools/doccheck/check-docs.sh](../tools/doccheck/check-docs.sh). The script does two checks:
+The `docs` job runs on `ubuntu-latest`. It runs [tools/doccheck/check-docs.sh](../tools/doccheck/check-docs.sh). The script does three checks:
 
-1. It runs `ste-lint.py` on `README.md`, `CLAUDE.md`, `SECURITY.md`, `docs/*.md` and `docs/agents/*.md`. It also reads `GLOSSARY*.md`, `docs/adr/*.md` and `.out-of-scope/*.md` when they exist. A hard ASD-STE100 violation fails the job. An advisory finding, such as passive voice, does not fail it.
+1. It runs `ste-lint.py` on `README.md`, `CLAUDE.md`, `SECURITY.md`, `docs/*.md` and `docs/agents/*.md`. It also reads `GLOSSARY*.md`, `docs/adr/*.md` and `.out-of-scope/*.md` when they exist. A hard ASD-STE100 violation fails the job. The script does not show advisory findings, such as passive voice. To see them, run `python3 tools/doccheck/ste-lint.py <file>`.
 2. It runs `check_links.py` on the same files and on `docs/superpowers/`. A relative link to a missing file or to a missing heading anchor fails the job.
+3. It counts the dated results (`On <date>`) in each document, but not in `docs/adr/`. If a number is different from the number in `tools/doccheck/dated-results.txt`, the job fails. The [documentation rules](contributing.md#documentation-rules) give the reason.
 
 `ste-lint.py` is a copy of the linter of the `asd-ste100` skill, under the MIT license (`tools/doccheck/LICENSE-ste-lint`). Run the script locally before you push a doc change.
 
@@ -732,12 +732,6 @@ The tables below give the purpose of the important files. The tree in [Project s
 |--------|-------|
 | Maven modules | 21 in the root pom. The reactor has 22 projects with the parent. `fatjar`, `tools/pde2tycho` and `tools/sbom` build separately. |
 | Application bundles | 18 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, openrouter, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
-| Tests | 411 in 50 classes across 13 bundles: 398 plain-JVM (`*Test`) and 13 in-framework (`*IT`). On macOS, one of them is skipped, because it needs a Windows file system. JUnit 5 and Mockito. |
-| Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
-| Tests of the SBOM tool | 245 in ten classes. They run with the build of the tool and not in the reactor. One more class has 4 tests for the [small product from a folder](sbom.md#the-small-test-product). They run only after the build of this product. |
-| Tests of the import kit script | 25 in one file. The job `sbom` runs them in Windows PowerShell 5.1. The Maven build does not run them. |
-| Tests of the terminal page script | 45 in one file. Test runner of Node. The Maven build does not run them. |
-| Tests of the SBOM page script | 12 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |
 | Health checks | 7 (1 custom and 6 file-based) |

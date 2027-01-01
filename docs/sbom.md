@@ -63,7 +63,7 @@ You need JDK 21 or later and a connection to `download.eclipse.org`. Do the comm
 
 3. Read the result. `distribution/target/sbom/` contains one file for each of the five products, `<product>.cdx.json`. The format is CycloneDX JSON. To read them in a browser, refer to [View the SBOMs](#view-the-sboms).
 
-The build in step 1 took 18 seconds on macOS on 2026-12-31, with filled caches. On the same day, the CI job `sbom` did the commands for Windows in PowerShell 7. The five SBOMs from Windows had the same libraries as the SBOMs from macOS.
+The CI job `sbom` does the commands for Windows in PowerShell 7. The SBOMs from Windows and from macOS have the same libraries.
 
 The normal build does not use the profile. It does not contact the Eclipse server.
 
@@ -122,9 +122,7 @@ tools\sbom\sbom.bat scan distribution\target\sbom --kit import-kit --config dist
 
 The first argument is one SBOM, or a folder. In a folder, `scan` reads each file with the name `*.cdx.json`, also in the folders inside it. The name of one SBOM must also have this form, because the scanner selects the format by the name.
 
-On 2026-12-31, the scan of the five products took 10 seconds on macOS. It found 21 known faults in the main product and 6 in each of the four other products. The project [accepts](#accept-a-known-fault) all of them, so the exit code was 0.
-
-On the same day, the CI job `sbom` made the folder with the script in Windows PowerShell 5.1 and did the scan in PowerShell 7. The report had the same number of accepted faults and of libraries that are not checked as the report from macOS. On 2027-01-01, the scan also ran in Windows PowerShell 5.1, with the [example pipeline for GitLab](sbom-gitlab.md#tests).
+The CI job `sbom` makes the folder with the script in Windows PowerShell 5.1. It does the scan in PowerShell 7 and, with the [example pipeline for GitLab](sbom-gitlab.md#tests), in Windows PowerShell 5.1.
 
 ### Read the report
 
@@ -190,7 +188,7 @@ To see all faults as known faults, scan with a project configuration that has no
 
 ### A version that ends with a date
 
-The version of our Jetty is `9.4.58.v20250814`. The fault data can give the last affected version without the date, for example `9.4.58`. The scanner sorts our version after `9.4.58` and does not report the fault. On 2026-12-31, `osv-scanner` 2.8.1 missed CVE-2025-11143 of Jetty for this reason. This was the only such fault in the five products.
+The version of our Jetty is `9.4.58.v20250814`. The fault data can give the last affected version without the date, for example `9.4.58`. The scanner sorts our version after `9.4.58` and does not report the fault. For this reason, `osv-scanner` 2.8.1 misses CVE-2025-11143 of Jetty.
 
 Thus `scan` gives the scanner a copy of the SBOM that contains such a library two times, with and without the date. The SBOM itself does not change, and the report shows only the version with the date.
 
@@ -200,13 +198,13 @@ This applies to a Maven version that ends with `.v` and eight digits.
 
 ### How `scan` uses the scanner
 
-`scan` starts `osv-scanner` for each SBOM, always with the option `--offline`. If it finds a known fault and there is an accepted faults file, it starts the scanner a second time with this file. The faults that are only in the first result are the accepted faults. The scanner names them only in its log, and `scan` does not use this log. On 2026-12-31, the result with a blocked network was the same as with a network.
+`scan` starts `osv-scanner` for each SBOM, always with the option `--offline`. If it finds a known fault and there is an accepted faults file, it starts the scanner a second time with this file. The faults that are only in the first result are the accepted faults. The scanner names them only in its log, and `scan` does not use this log. The result with a blocked network is the same as with a network.
 
-Only the exit code of the scanner tells if there is a known fault. With no fault data, `osv-scanner` 2.8.1 gave a result that looks clean, and the exit code 127. But the exit code does not tell each problem. In tests on 2026-12-31, the scanner did not report these problems correctly:
+Only the exit code of the scanner tells if there is a known fault. With no fault data, `osv-scanner` 2.8.1 gave a result that looks clean, and the exit code 127. But the exit code does not tell each problem. The scanner does not report these problems correctly:
 
 | Problem | Result of `osv-scanner` 2.8.1 | What `scan` does |
 |---------|-------------------------------|------------------|
-| The Maven data is missing or incomplete, and there is a fault in an npm library. | The exit code 1, as for a usual scan with a known fault. 13 of the 20 known faults were missing. | It examines the file of each necessary ecosystem before the scan. |
+| The Maven data is missing or incomplete, and there is a fault in an npm library. | The exit code 1, as for a usual scan with a known fault. Most of the known faults were missing. | It examines the file of each necessary ecosystem before the scan. |
 | The Maven data and the npm data contain no entry. | The exit code 0. | The same |
 | One entry in the ZIP file is damaged. | One known fault was missing. The exit code and the log did not tell it. | It compares the checksum of each entry. This takes 2 seconds. |
 | A file `osv-scanner.toml` is next to the SBOM. | The scanner used it and hid known faults. | It always names a configuration: an empty one, or the accepted faults file. Thus this file has no effect. |
@@ -282,21 +280,21 @@ jq -n -f .github/dependency-snapshot.jq distribution/target/sbom/*.cdx.json
 - **A new snapshot replaces the previous one.** Thus a library that is no longer in a product goes away. The API description tells that GitHub uses only the latest snapshot with the same `correlator` and the same `detector.name`. Do not change these two texts, because GitHub then also keeps the old snapshot.
 - **Only the result `SUCCESS` passes.** The API description names two other results, `ACCEPTED` and `INVALID`. GitHub then did not change the dependency graph, although the HTTP status can be 201. The job then fails, and its log shows the answer.
 - **The job is not a required check.** If the job `sbom` fails, the job `dependency-submission` does not run. GitHub then possibly keeps the libraries of the last successful run (not tested).
-- **The automatic security updates of Dependabot must stay off.** Dependabot cannot change the target platform. This command must show `"enabled":false`: `gh api repos/taetrus/p.osgi.ds/automated-security-fixes`. It showed this on 2027-01-01.
+- **The automatic security updates of Dependabot must stay off.** Dependabot cannot change the target platform. This command must show `"enabled":false`: `gh api repos/taetrus/p.osgi.ds/automated-security-fixes`.
 - **An alert does not know the [accepted faults file](#accept-a-known-fault).** Thus GitHub also opens alerts for accepted faults, and a person must [dismiss them](#a-new-alert).
 
-On 2027-01-01, we converted the five SBOMs on macOS, and the job `sbom` converted them on Windows. Each snapshot had the same 78 libraries for the main product and the same 34 for each of the four other products. The two snapshots agreed with the schema in the OpenAPI description of GitHub. CI does not do this check.
+The snapshots agreed with the schema in the OpenAPI description of GitHub. CI does not do this check.
 
-On the same day, the job `dependency-submission` sent three snapshots. These are the results:
+After a snapshot, GitHub shows this:
 
-| Test | Result |
-|------|--------|
-| Dependency graph | It had 43 packages before the first snapshot and 257 after it. It contains Jetty, jQuery and Logback. |
-| Alerts | Dependabot opened 45 alerts: 21 for the main product and 6 for each of the four others. The report of `scan` has the same faults for the same libraries and products. All of them are accepted faults. |
-| Replacement | The third snapshot was the first one with the locations of the manifests. After it, the graph contained only the five manifests with the new locations. |
-| Time until the alerts | After the first snapshot, the alerts opened almost 10 hours later. This was some seconds after the next push to `main`. After the third snapshot, they opened in 12 seconds, with no push. We do not know the cause of this difference. |
+| Part | Content |
+|------|---------|
+| Dependency graph | The libraries of the five products, for example Jetty, jQuery and Logback. |
+| Alerts | One alert for each known fault of a library in each product. The report of `scan` has the same faults for the same libraries and products. |
 
-Do not change the location of a manifest without a reason. After the third snapshot, the 45 alerts with the old locations got the state `fixed`. GitHub opened 45 new alerts for the new locations.
+The alerts can open late. After one snapshot, they opened in 12 seconds. After a different one, they opened almost 10 hours later, some seconds after the next push to `main`. We do not know the cause of this difference.
+
+Do not change the location of a manifest without a reason. The alerts with the old location then get the state `fixed`, and GitHub opens new alerts for the new location.
 
 ### A new alert
 
@@ -320,7 +318,7 @@ An open alert means a known fault that needs a decision. Do this procedure:
 
 **A dismissed alert does not come back at the review date.** GitHub does not know this date. The scan in CI reports the fault again on that date, and the job `sbom` then shows a warning. If you do not accept the fault again, open its alerts again with `-f state=open`.
 
-On 2027-01-01, we dismissed the 45 alerts with these commands. A dismissed alert stayed dismissed after CI sent the same libraries again. **Not tested:** a dismissed alert after an update of its library, or after a change of the location of its manifest.
+A dismissed alert stays dismissed after CI sends the same libraries again. **Not tested:** a dismissed alert after an update of its library, or after a change of the location of its manifest.
 
 ---
 
@@ -333,7 +331,7 @@ On 2027-01-01, we dismissed the 45 alerts with these commands. A dismissed alert
 
 Do not give the raw SBOM to other people. It contains the local paths of your computer.
 
-The generator reads the Windows folder of each product. One SBOM is sufficient for all platforms, because each of the five products has the same bundles on Windows and macOS. A comparison of the `plugins` folders on 2026-12-31 showed this.
+The generator reads the Windows folder of each product. One SBOM is sufficient for all platforms, because each of the five products has the same bundles on Windows and macOS. A comparison of the `plugins` folders showed this.
 
 ---
 
@@ -358,9 +356,9 @@ The name of the product is the name of the product folder.
 | | A bundle or a hidden library with no public identity has the property `sbom:no-public-identity`. Its value is the reason. |
 | | A changed library that `finish` identified by its own Maven details has the property `sbom:modified`. |
 
-**The Maven name is necessary for a correct scan.** A scanner compares the name with its fault data. We gave Logback Core 1.2.13 to `osv-scanner` 2.8.1 on 2026-12-31. With the bundle name, the scanner found no fault and gave the exit code 0. With the Maven name, it found 6 known faults.
+**The Maven name is necessary for a correct scan.** A scanner compares the name with its fault data. With the bundle name of Logback Core 1.2.13, `osv-scanner` 2.8.1 finds no fault and gives the exit code 0. With the Maven name, it finds the known faults.
 
-**The hidden libraries are necessary too.** On 2026-12-31, the same scanner found 7 known faults in the main product without the hidden libraries. With them, it found 20. The 13 others are in jQuery, jQuery UI, Jetty, Commons FileUpload 1.5 and Commons IO 2.11.0. The command `scan` finds [one more](#a-version-that-ends-with-a-date).
+**The hidden libraries are necessary too.** Without them, a scan of the main product misses known faults. These faults are in jQuery, jQuery UI, Jetty, Commons FileUpload 1.5 and Commons IO 2.11.0.
 
 ---
 
@@ -400,7 +398,7 @@ A bundle that is a directory gets the same treatment as a jar. A jar on the clas
 **State 5** occurs for a repacked jar. The generator compares the jar with the public library that the Maven details name. If the content is different, it writes the public library only as the ancestor (`pedigree`), with a list of the changes. `finish` uses the name of this ancestor and keeps the list. State 5 does not apply in these two cases, so a person must decide:
 
 - **The Maven details name a library that is not public.** The generator then writes no ancestor. A scanner has no fault data for this name.
-- **The bundle has the Maven details of two or more libraries.** The ancestor can then be wrong. In a test on 2026-12-31, the generator selected one of two libraries. The bundle was neither of them.
+- **The bundle has the Maven details of two or more libraries.** The ancestor can then be wrong. In a test, the generator selected one of two libraries. The bundle was neither of them.
 
 An entry is stronger than the Maven details (state 5), because a person examined the bundle. An entry is not stronger than state 2. If an entry says something different from the generator, `finish` asks for a [new review](#when-finish-asks-for-a-new-review).
 
@@ -495,7 +493,7 @@ For a full bundle, for example from a vendor, write `noPublicIdentity` next to `
 { "bundle": "com.vendor.sdk", "version": "4.2.0", "noPublicIdentity": "A vendor sells it." }
 ```
 
-The library or bundle is then in the SBOM, with the property `sbom:no-public-identity`. The command `scan` reads this property and [reports the library as not checked](#read-the-report), because the result of a scanner does not contain such a library. On 2026-12-31, `osv-scanner` 2.8.1 wrote only the line `Neither CPE nor PURL found` into its log for each of the seven libraries of this type. It writes the same line for each of our own bundles, and the exit code does not change.
+The library or bundle is then in the SBOM, with the property `sbom:no-public-identity`. The command `scan` reads this property and [reports the library as not checked](#read-the-report), because the result of a scanner does not contain such a library. For such a library, `osv-scanner` 2.8.1 writes only the line `Neither CPE nor PURL found` into its log. It writes the same line for each of our own bundles, and the exit code does not change.
 
 The reason is mandatory. Do not use the name of a public library that is only similar. The scanner then reports the faults of a different library.
 
@@ -529,7 +527,7 @@ Do not change only the version or the SHA-256 to make the message go away. The S
 
 ### The entries of this repository
 
-On 2026-12-31, we examined the packages and the browser files of all bundles in the five products. 12 bundles contain 52 hidden libraries. Seven of them have no public identity: five old browser libraries in the WebConsole, and the Felix Resolver and the OSGi API in Equinox. The other 45 are public libraries. For 43 of these, the classes or files in the bundle have the same content as in the public library. These two are different:
+We examined the packages and the browser files of all bundles in the five products. Seven hidden libraries have no public identity: five old browser libraries in the WebConsole, and the Felix Resolver and the OSGi API in Equinox. The others are public libraries. The classes or files in the bundle have the same content as in the public library, but these two are different:
 
 - **Felix Utils 1.11.2 in Felix File Install 3.7.4.** The build of File Install gives the packages a new name, so the content is different. The version comes from the pom in the bundle.
 - **jQuery UI 1.12.1 in the WebConsole.** The file is the same as in the npm package `jquery-ui-dist` 1.12.1. The entry has the name `jquery-ui`, because the fault data uses this name.
@@ -564,7 +562,7 @@ The file `distribution/sbom/project.json` contains all that is special to this p
 
 ## A target platform from a folder
 
-Some projects have a target platform that is only a folder with jars and directories. The bundles then have no Maven address. The generator identifies a jar without changes if the jar has Maven details. It does not identify the other bundles. This table shows a test with Tycho 5.0.4 on macOS on 2026-12-31:
+Some projects have a target platform that is only a folder with jars and directories. The bundles then have no Maven address. The generator identifies a jar without changes if the jar has Maven details. It does not identify the other bundles. This table shows a test with Tycho 5.0.4 on macOS:
 
 | Bundle in the folder | Generator | State in the finished SBOM |
 |----------------------|-----------|----------------------------|
@@ -576,7 +574,7 @@ Some projects have a target platform that is only a folder with jars and directo
 | Vendor jar whose Maven details are not public | Not identified | 4 |
 | Vendor bundle that is a directory | Not identified | 4 |
 
-Without the name, a scan misses faults and reports success. On 2026-12-31, we gave the raw SBOM of this product to `osv-scanner` 2.8.1. It found no fault and gave the exit code 0. In the finished SBOM, it found one fault in Commons FileUpload 1.5 and one in the repacked Commons IO 2.11.0.
+Without the name, a scan misses faults and reports success. In the raw SBOM of this product, `osv-scanner` 2.8.1 finds no fault and gives the exit code 0. In the finished SBOM, it finds the known faults of Commons FileUpload 1.5 and of the repacked Commons IO 2.11.0.
 
 Do this procedure for such a project:
 
@@ -605,7 +603,7 @@ On Windows, in PowerShell:
 .\mvnw.cmd -f tools/sbom test "-Dtest=FolderProductTest" "-Dfolder.product=folder-product" "-Dimport.kit=..\..\import-kit"
 ```
 
-On 2026-12-31, the CI job `sbom` did the commands for Windows in PowerShell 7, and the tests passed.
+The CI job `sbom` does the commands for Windows in PowerShell 7.
 
 The first command makes the product and its raw SBOM. The second command finishes this SBOM two times. With the entries in `folder-product/sbom/library-identities.json`, the exit code must be 0 and each bundle must have the expected state. Without an entry, the exit code must be 3 and the message must name each unidentified bundle.
 
@@ -619,7 +617,7 @@ The profile runs the generator one time for each product. These rules come from 
 
 - Use the option `installation`. The option `installations` (plural) wrote no SBOM and reported success.
 - Set the option `process-bundle-classpath`. Without it, the two commonmark jars in the chatbot bundle are missing.
-- Do not trust its list of the jars on the class path of a bundle. In tests on 2026-12-31, it did not list the jars of a bundle whose manifest was not the first file. This can occur in a repacked bundle. It also did not list a jar if the class path had the form `./lib/a.jar` or `/lib/a.jar`. Thus `finish` reads the class path from each bundle in the product folder. If the generator did not list a jar, `finish` adds it as an unidentified jar.
+- Do not trust its list of the jars on the class path of a bundle. In tests, it did not list the jars of a bundle whose manifest was not the first file. This can occur in a repacked bundle. It also did not list a jar if the class path had the form `./lib/a.jar` or `/lib/a.jar`. Thus `finish` reads the class path from each bundle in the product folder. If the generator did not list a jar, `finish` adds it as an unidentified jar.
 - Give each product its own output folder, because the generator names its files after the Maven module.
 - Set `xmlOutputs` and `index` also, although nobody uses these files. Without these options, the generator writes them into `distribution/target/`. All products share one address for them.
 - Never set the option `advisory`. It sends the bundle names and the local paths of the project to `api.osv.dev`.
@@ -656,11 +654,7 @@ The tests start the command line of the tool with small, recorded SBOMs. In the 
 ./mvnw -f tools/sbom verify
 ```
 
-The rules of the SBOM page that do not need a browser are in `src/main/resources/sbom-page.js`, for example the search and the warnings. They have tests for the test runner of Node. [ADR 1](adr/0001-test-the-terminal-page-with-the-node-test-runner.md) gives the reason for this test runner. The tests need no packages and no build, and the Maven build does not run them:
-
-```bash
-node --test tools/sbom/src/test/js/sbom-page.test.js
-```
+The rules of the SBOM page that do not need a browser are in `src/main/resources/sbom-page.js`, for example the search and the warnings. They have tests for the test runner of Node. [ADR 1](adr/0001-test-the-terminal-page-with-the-node-test-runner.md) gives the reason for this test runner. The Maven build does not run them. [testing.md](testing.md#c7-do-the-tests-of-the-page-scripts) gives the command.
 
 No automatic test examines the layout of the page and the clicks. After a change of `sbom-page.html`, make a page and examine it in a browser. Use each filter, the search and a different product, and click a fault.
 
@@ -675,11 +669,9 @@ CI runs the Maven tests on macOS (job `build`) and on Windows (job `sbom`), and 
 7. It does the commands of [the small test product](#the-small-test-product).
 8. It uploads the five SBOMs as the artifact `sbom`. In step 2, it uploads the snapshot as the artifact `dependency-snapshot`. In step 4, it uploads the report and the SBOM page as the artifact `known-faults`.
 
-On 2026-12-31, the job did step 1 and the steps 3 to 8, and they passed. At that time, the job did not make the SBOM page. On 2027-01-01, it also did step 2 and uploaded the snapshot.
-
 This job is not a required check of `main`. It reads from the Eclipse server and from the server with the fault data, and a fault of these servers must not block a merge.
 
-On 2026-12-31, the five finished SBOMs agreed with the JSON schema of CycloneDX 1.7. CI does not do this check.
+The five finished SBOMs agreed with the JSON schema of CycloneDX 1.7. CI does not do this check.
 
 The job `sbom` also compares the SHA-256 of the browser files on Windows. The file `.gitattributes` keeps their line endings, because Git for Windows can change them. A test on macOS with the setting `core.autocrlf=true` showed that the SHA-256 of all four files changed without this rule.
 
