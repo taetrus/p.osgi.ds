@@ -88,11 +88,12 @@ final class ScanReport {
 	private void writeSuite(XMLStreamWriter xml, FinishedSbom sbom, Result result) throws XMLStreamException {
 		List<KnownFault> faults = result.notAccepted();
 		int skipped = result.accepted().size() + sbom.notChecked().size();
-		start(xml, "testsuite", "name", sbom.productAndVersion(), "tests", String.valueOf(faults.size() + skipped),
+		start(xml, "testsuite", "name", sbom.product(), "tests", String.valueOf(faults.size() + skipped),
 				"failures", String.valueOf(faults.size()), "errors", "0", "skipped", String.valueOf(skipped));
 		start(xml, "properties");
 		writeProperty(xml, "fault-data-date", date);
 		writeProperty(xml, "accepted-faults", String.valueOf(result.accepted().size()));
+		writeProperty(xml, "product-version", sbom.version());
 		if (warning != null) {
 			writeProperty(xml, "fault-data-warning", warning);
 		}

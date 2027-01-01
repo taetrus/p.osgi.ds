@@ -1,0 +1,103 @@
+# Example pipeline for GitLab with Windows runners: makes the SBOMs, scans them, and scans the SBOMs of the old releases
+# again. It needs no internet connection. The procedure and the limits are in docs/sbom-gitlab.md.
+#
+# Add these lines to your .gitlab-ci.yml, with your own values:
+#   include:
+#     - local: tools/sbom/gitlab/sbom.gitlab-ci.yml
+#   variables:
+#     SBOM_MAVEN_MIRROR: https://nexus.example.org/repository/maven
+
+variables:
+  # The Maven mirror of the closed network. The address must not end with "/".
+  SBOM_MAVEN_MIRROR: https://nexus.example.org/repository/maven
+  # Two folders on the computer of the runner: the import kit, and the unpacked generator. Write "/" and not "\".
+  SBOM_KIT: C:/sbom/import-kit
+  SBOM_GENERATOR: C:/sbom/generator
+  # The folder of the pom that makes the products, and the project configuration of the SBOM tool.
+  SBOM_PRODUCTS: distribution
+  SBOM_CONFIG: distribution/sbom/project.json
+
+# The runner examines only the exit code of the last program in each entry of a script.
+.sbom-commands:
+  - &prepare |
+    $ErrorActionPreference = 'Stop'
+    $ProgressPreference = 'SilentlyContinue'
+    $env:MVNW_REPOURL = $env:SBOM_MAVEN_MIRROR
+    $env:MAVEN_ARGS = '-s tools/sbom/gitlab/settings.xml'
+  - &build .\mvnw.cmd --batch-mode --no-transfer-progress clean package -DskipTests -Psbom
+  - &finish |
+    foreach ($product in Get-ChildItem "$env:SBOM_PRODUCTS/target/products" -Directory) {
+      $raw = Get-Item "$env:SBOM_PRODUCTS/target/sbom-raw/$($product.Name)/*.json"
+      tools\sbom\sbom.bat finish $raw.FullName $product.FullName --config $env:SBOM_CONFIG -o target/sbom
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+  - &scan tools\sbom\sbom.bat scan target/sbom --kit $env:SBOM_KIT --config $env:SBOM_CONFIG -o target/known-faults.xml
+
+# The documentation of the GitLab Runner requires this setting for allow_failure:exit_codes. The runner then gives the
+# commands to PowerShell in a file.
+.sbom-variables: &runner
+  FF_DISABLE_POWERSHELL_STDIN: "true"
+
+# A new known fault (exit code 4) is a warning, because a change usually does not cause it. Each other exit code fails
+# the job.
+sbom:
+  tags: [windows]
+  variables: *runner
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # GitLab compares the report of a merge request with the report of the target branch.
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script: [*prepare, *build, *finish, *scan]
+  allow_failure:
+    exit_codes: 4
+  artifacts: &result
+    when: always
+    paths: [target/sbom/, target/known-faults.xml]
+    reports:
+      junit: target/known-faults.xml
+
+# A new known fault also fails this job. Publish the release in a later stage, so that this job can stop it.
+sbom-release:
+  tags: [windows]
+  variables: *runner
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - *prepare
+    - *build
+    - *finish
+    - *scan
+    # The package registry of the project keeps the SBOMs of each release. The tag is the version of the package.
+    - |
+      Compress-Archive target/sbom/*.cdx.json target/sboms.zip
+      $address = "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/packages/generic/release-sboms/$env:CI_COMMIT_TAG/sboms.zip"
+      Invoke-RestMethod $address -Method Put -InFile target/sboms.zip -ContentType application/octet-stream -Headers @{ 'JOB-TOKEN' = $env:CI_JOB_TOKEN }
+  artifacts: *result
+
+# Scans the SBOMs of all releases with the current fault data and the current accepted faults file. It builds no product.
+sbom-old-releases:
+  tags: [windows]
+  variables: *runner
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  script:
+    - *prepare
+    - |
+      $packages = "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/packages"
+      $token = @{ 'JOB-TOKEN' = $env:CI_JOB_TOKEN }
+      New-Item -ItemType Directory target/releases | Out-Null
+      for ($page = 1; $true; $page++) {
+        $list = Invoke-RestMethod "${packages}?package_type=generic&package_name=release-sboms&per_page=100&page=$page" -Headers $token
+        if (-not $list) { break }
+        # GitLab also finds a package whose name only contains this text.
+        foreach ($release in $list | Where-Object name -eq 'release-sboms') {
+          Invoke-RestMethod "$packages/generic/release-sboms/$($release.version)/sboms.zip" -Headers $token -OutFile target/sboms.zip
+          Expand-Archive target/sboms.zip "target/releases/$($release.version)"
+        }
+      }
+    - tools\sbom\sbom.bat scan target/releases --kit $env:SBOM_KIT --config $env:SBOM_CONFIG -o target/known-faults.xml
+  # Not a JUnit report for GitLab: in one job, GitLab shows only one test with the same class and name. Two releases
+  # of a product with the same known fault have such tests.
+  artifacts:
+    when: always
+    paths: [target/known-faults.xml]

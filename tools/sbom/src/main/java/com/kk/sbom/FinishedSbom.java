@@ -114,6 +114,10 @@ final class FinishedSbom {
 		return Json.getString(product, "name");
 	}
 
+	String version() {
+		return Json.getString(product, "version");
+	}
+
 	String productAndVersion() {
 		return SbomEntry.nameAndVersion(product);
 	}

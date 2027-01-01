@@ -1,0 +1,23 @@
+<!-- The Maven settings of sbom.gitlab-ci.yml. The addresses come from the variables of the pipeline.
+     docs/sbom-closed-network.md has the same settings and explains them. Change both together. -->
+<settings>
+  <mirrors>
+    <mirror>
+      <id>internal</id>
+      <mirrorOf>*</mirrorOf>
+      <url>${env.SBOM_MAVEN_MIRROR}</url>
+    </mirror>
+  </mirrors>
+  <profiles>
+    <profile>
+      <id>closed-network</id>
+      <properties>
+        <sbom.generator.repository>file:/${env.SBOM_GENERATOR}/</sbom.generator.repository>
+        <content-redirections>https://repo.maven.apache.org/maven2/->${env.SBOM_MAVEN_MIRROR}/,https://repo1.maven.org/maven2/->${env.SBOM_MAVEN_MIRROR}/,https://spdx.org/->file:/${env.SBOM_KIT}/spdx/</content-redirections>
+      </properties>
+    </profile>
+  </profiles>
+  <activeProfiles>
+    <activeProfile>closed-network</activeProfile>
+  </activeProfiles>
+</settings>

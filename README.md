@@ -158,6 +158,7 @@ All documentation is in [`docs/`](docs/). It follows ASD-STE100 Simplified Techn
 | [`docs/pde-to-tycho-migration.md`](docs/pde-to-tycho-migration.md) | How to move an Eclipse PDE workspace to Tycho with `tools/pde2tycho` |
 | [`docs/sbom.md`](docs/sbom.md) | How to make the SBOM of each product with the profile `sbom` and `tools/sbom`. How to scan it for known faults with no network, and how to accept a known fault. How CI sends the libraries to GitHub for the Dependabot alerts |
 | [`docs/sbom-closed-network.md`](docs/sbom-closed-network.md) | How to carry the scanner, the fault data and the SBOM generator into a closed network with one folder, the import kit. How to use them there, and how to update the fault data each month |
+| [`docs/sbom-gitlab.md`](docs/sbom-gitlab.md) | How to make and scan the SBOMs in a GitLab pipeline with Windows runners, also for the old releases. An example for a different project |
 | [`docs/claude-automation-recommendations.md`](docs/claude-automation-recommendations.md) | Recommended Claude Code automations for this repository |
 | [`docs/agents/`](docs/agents/) | Instructions for the agent skills: issue tracker, triage labels, domain docs |
 | [`GLOSSARY.md`](GLOSSARY.md) | The words of this project for the products and their libraries, the tools, the chat and the settings of the chat |

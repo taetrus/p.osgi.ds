@@ -1,6 +1,6 @@
 # SBOM of each product
 
-This document tells you how to make the SBOM of each product, and how to scan it for known faults with no network. An SBOM lists all libraries of one product, with the version and the license of each. This document also tells you how the tool `tools/sbom` works, and how to use it in a different Tycho project. For a network with no internet connection, also read [sbom-closed-network.md](sbom-closed-network.md).
+This document tells you how to make the SBOM of each product, and how to scan it for known faults with no network. An SBOM lists all libraries of one product, with the version and the license of each. This document also tells you how the tool `tools/sbom` works, and how to use it in a different Tycho project. For a network with no internet connection, also read [sbom-closed-network.md](sbom-closed-network.md). For a GitLab pipeline, read [sbom-gitlab.md](sbom-gitlab.md).
 
 Contents:
 
@@ -25,6 +25,7 @@ Related documents:
 - [ADR 0002](adr/0002-make-the-sbom-from-the-built-product.md): why the SBOM comes from the built product.
 - [GLOSSARY.md](../GLOSSARY.md): the words of the SBOMs, for example library identity, hidden library, known fault, accepted fault and import kit.
 - [sbom-closed-network.md](sbom-closed-network.md): the import kit, and how to make and scan the SBOMs with no internet connection.
+- [sbom-gitlab.md](sbom-gitlab.md): an example pipeline for GitLab with Windows runners.
 - [build.md](build.md): the build and CI.
 
 ---
@@ -122,7 +123,7 @@ The first argument is one SBOM, or a folder. In a folder, `scan` reads each file
 
 On 2026-12-31, the scan of the five products took 10 seconds on macOS. It found 21 known faults in the main product and 6 in each of the four other products. The project [accepts](#accept-a-known-fault) all of them, so the exit code was 0.
 
-On the same day, the CI job `sbom` made the folder with the script in Windows PowerShell 5.1 and did the scan in PowerShell 7. The report had the same number of accepted faults and of libraries that are not checked as the report from macOS. **Not tested:** the scan command in Windows PowerShell 5.1.
+On the same day, the CI job `sbom` made the folder with the script in Windows PowerShell 5.1 and did the scan in PowerShell 7. The report had the same number of accepted faults and of libraries that are not checked as the report from macOS. On 2027-01-01, the scan also ran in Windows PowerShell 5.1, with the [example pipeline for GitLab](sbom-gitlab.md#tests).
 
 ### Read the report
 
@@ -141,7 +142,7 @@ com.kk.pde.ds.product 1.0.0.202612310951: known faults: 1, accepted faults: 20, 
 - **not checked:** a bundle or a library with [no public identity](#a-library-with-no-public-identity), and the reason. The scanner does not examine it and does not tell this.
 - **examined libraries:** the number of libraries with a library identity. Our own bundles are not in this number and not in the report.
 
-The file after `-o` contains the same result in the JUnit XML format, for example for GitLab. Each product is a test suite. A known fault is a failed test case. An accepted fault and a library that is not checked are skipped test cases. We did not test the file with GitLab.
+The file after `-o` contains the same result in the JUnit XML format, for example for [GitLab](sbom-gitlab.md). Each product is a test suite. A known fault is a failed test case. An accepted fault and a library that is not checked are skipped test cases. GitLab finds the same test in a different pipeline by the names of the suite, the class and the test. Thus these names do not contain the version of the product, which changes with each build. The version is in the property `product-version`. We did not test the file with GitLab.
 
 If the fault data is more than 45 days old, the report shows a warning. It also shows a warning if the date is missing or cannot be correct. The warnings do not change the exit code.
 
@@ -536,7 +537,7 @@ Without the name, a scan misses faults and reports success. On 2026-12-31, we ga
 
 Do this procedure for such a project:
 
-1. Do the procedure in [Use in a different project](#use-in-a-different-project), with an empty library identity file.
+1. Do the steps 1 to 4 of [Use in a different project](#use-in-a-different-project), with an empty library identity file.
 2. Build the products and finish the SBOMs. `finish` stops with the exit code 3 and names each unidentified bundle.
 3. [Add an entry](#add-an-entry) for each of these bundles. Write `is` or `noPublicIdentity`.
 4. Examine the class path and the content of each vendor bundle. If you find a public library that the generator did not find, write it into `contains`.
@@ -592,14 +593,15 @@ A closed network uses a local copy from the import kit. Refer to [sbom-closed-ne
 
 ## Use in a different project
 
-The tool does not contain a name of this project.
+The tool does not contain a name of this project. It needs Java 17 or later and has no runtime dependency.
 
-1. Copy the folder `tools/sbom`.
-2. Copy the profile `sbom` into the pom that makes your products. Write one execution for each product.
-3. Write your own project configuration and your own library identity file. A file without an entry is `{"bundles": []}`. Do not copy the accepted faults of this project, because the reasons apply only to its products.
-4. If your repository has no Maven Wrapper two folders above the tool, build the tool with `mvn package`. The scripts `sbom.sh` and `sbom.bat` use the wrapper to build the tool one time.
-
-The tool needs Java 17 or later. It has no runtime dependency.
+1. Copy the folder `tools/sbom`. If your repository has no Maven Wrapper two folders above the tool, build the tool with `mvn package`. The scripts `sbom.sh` and `sbom.bat` use the wrapper to build the tool one time.
+2. Copy the profile `sbom` from `distribution/pom.xml` into the pom that makes your products. Write one execution for each product, with its own folder `target/sbom-raw/<product>`.
+3. Write your own [project configuration](#project-configuration) and your own library identity file. A file without an entry is `{"bundles": []}`. Do not copy the accepted faults of this project, because the reasons apply only to its products.
+4. On a closed network, do [the first import](sbom-closed-network.md#the-first-import). If your repository has the script `import-kit.ps1` but no `distribution/pom.xml`, give the pom with the profile `sbom` to the script with the option `-Pom`.
+5. [Make the SBOMs](#make-the-sboms). If `finish` stops with the exit code 3, it names the unidentified bundles. [Add the first entries](#add-an-entry) to the library identity file, and finish the SBOMs again until the exit code is 0. The tool does not find each hidden library. Thus also examine the bundles from a vendor and the bundles with browser files.
+6. [Scan the SBOMs](#scan-the-sboms). For each known fault, update the library, or [accept the fault](#accept-a-known-fault).
+7. For GitLab, add the example pipeline. Refer to [sbom-gitlab.md](sbom-gitlab.md).
 
 ---
 
@@ -618,7 +620,7 @@ CI runs these tests on macOS (job `build`) and on Windows (job `sbom`). The job 
 3. It tests the script of the import kit in Windows PowerShell 5.1. Then it makes the import kit with this script and examines the checksums, also with one changed file. A cache keeps the kit for one week. A change of the script or of `distribution/pom.xml` makes a new kit.
 4. It scans the five SBOMs with the real scanner and the accepted faults file. The exit code 4 gives only a warning, because a pull request does not cause a new known fault. The exit codes 1, 2 and 3 fail the job.
 5. It scans the SBOMs again without the accepted faults file and examines the report of the main product. If the report contains no known fault of Logback, Jetty or jQuery, the job fails. It also fails if CVE-2025-11143 of Jetty is missing. This step shows that the scan really finds faults. It does not compare the number, because the fault data changes.
-6. It makes and scans the SBOM of the main product again, with the network blocked. Refer to [sbom-closed-network.md](sbom-closed-network.md#tests).
+6. It compares the [example pipeline for GitLab](sbom-gitlab.md) with the schema of GitLab. Then it makes and scans the SBOMs again with the commands of this pipeline and with the network blocked. Refer to [sbom-closed-network.md](sbom-closed-network.md#tests).
 7. It does the commands of [the small test product](#the-small-test-product).
 8. It uploads the five SBOMs as the artifact `sbom`. In step 2, it uploads the snapshot as the artifact `dependency-snapshot`. In step 4, it uploads the report as the artifact `known-faults`.
 

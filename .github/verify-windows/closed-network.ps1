@@ -1,5 +1,6 @@
-# Tests docs/sbom-closed-network.md in the CI job "sbom": makes and scans the SBOM of the main product with the network
+# Tests docs/sbom-closed-network.md in the CI job "sbom": makes and scans the SBOM of each product with the network
 # blocked, an empty Maven repository and an empty generator cache. It uses only the import kit and a local web server.
+# gitlab-example.ps1 does this with the jobs of the example pipeline (docs/sbom-gitlab.md).
 # The web server is the Maven mirror. Its files come from the builds that this job did before, with a network.
 # This script changes the firewall, so run it only on a computer of CI.
 param([int]$Port = 18080)
@@ -9,6 +10,7 @@ $kit = "$repo/import-kit"
 $product = 'com.kk.pde.ds.product'
 $test = "$env:RUNNER_TEMP/closed-network"
 $mirror = "$test/mirror/maven2"
+$url = "http://127.0.0.1:$Port/maven2"
 New-Item -ItemType Directory $mirror | Out-Null
 
 function Assert-ExitCode([string]$What) { if ($LASTEXITCODE -ne 0) { throw "$What gave the exit code $LASTEXITCODE" } }
@@ -32,13 +34,11 @@ Assert-ExitCode 'the download of Maven'
 function Get-KitFiles { @(Get-ChildItem $kit -Recurse | ForEach-Object FullName) }
 $kitFiles = Get-KitFiles
 
-# The settings of the document, with the addresses of this test.
-$url = "http://127.0.0.1:$Port/maven2"
-$settings = [regex]::Match((Get-Content -Raw "$repo/docs/sbom-closed-network.md"), '(?s)<settings>.*?</settings>').Value
-foreach ($address in 'https://nexus.example.org/repository/maven', 'C:/sbom/import-kit', 'C:/sbom/generator') {
-    if (-not $settings.Contains($address)) { throw "the settings in the document do not contain $address" }
-}
-$settings.Replace('https://nexus.example.org/repository/maven', $url).Replace('C:/sbom/import-kit', $kit.Replace('\', '/')).Replace('C:/sbom/generator', "$test/generator".Replace('\', '/')) | Set-Content "$test/settings.xml"
+# The example pipeline has the settings of the document, with a variable in place of each address.
+function Read-Settings([string]$File) { [regex]::Match((Get-Content -Raw "$repo/$File"), '(?s)<settings>.*?</settings>').Value -replace '\s' }
+$document = Read-Settings 'docs/sbom-closed-network.md'
+$example = (Read-Settings 'tools/sbom/gitlab/settings.xml').Replace('${env.SBOM_MAVEN_MIRROR}', 'https://nexus.example.org/repository/maven').Replace('${env.SBOM_KIT}', 'C:/sbom/import-kit').Replace('${env.SBOM_GENERATOR}', 'C:/sbom/generator')
+if (-not $document -or $document -ne $example) { throw "the settings in the document and in the example are different:`n$document`n$example" }
 Expand-Archive (Get-Item "$kit/generator/*.zip").FullName "$test/generator"
 git -C $repo worktree add --detach "$test/repository" HEAD
 Assert-ExitCode 'git worktree'
@@ -100,16 +100,9 @@ try {
 
     # Maven, its repository and the generator cache are in this new folder.
     $env:MAVEN_USER_HOME = "$test/m2"
-    $env:MAVEN_ARGS = "-s $test/settings.xml -Dmaven.repo.local=$test/m2/repository"
-    $env:MVNW_REPOURL = $url
+    $env:MAVEN_OPTS = "-Dmaven.repo.local=$test/m2/repository"
     Set-Location "$test/repository"
-    .\mvnw.cmd --batch-mode --no-transfer-progress clean package -DskipTests -Psbom
-    Assert-ExitCode 'the build'
-    tools\sbom\sbom.bat finish "distribution\target\sbom-raw\$product\distribution.json" "distribution\target\products\$product" --config distribution\sbom\project.json -o distribution\target\sbom
-    Assert-ExitCode 'finish'
-    tools\sbom\sbom.bat scan distribution\target\sbom --kit $kit --config distribution\sbom\project.json -o distribution\target\known-faults.xml
-    # 4: a known fault that nobody accepted. The scan did its work.
-    if ($LASTEXITCODE -ne 4) { Assert-ExitCode 'scan' }
+    .github\verify-windows\gitlab-example.ps1 -Kit $kit -Generator "$test/generator" -MavenMirror $url
 } finally {
     Set-NetFirewallProfile -All -DefaultOutboundAction Allow
     Remove-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue
