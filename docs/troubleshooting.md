@@ -77,7 +77,7 @@ release is not tested.
    ./mvnw clean verify
    ```
 2. Do not use the system `mvn` if it is Maven 3.10.
-3. When a Tycho release has the fix, update Tycho and remove the rule from the root `pom.xml`.
+3. When a Tycho release has the fix, update Tycho and delete the rule from the root `pom.xml`.
 
 For the build procedure, refer to [build.md](build.md).
 
