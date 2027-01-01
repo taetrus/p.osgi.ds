@@ -313,9 +313,14 @@ jobs:
           # If not, the step ends with the exit code of the scan. The expected 4 then fails the job.
           exit 0
 
+      # Another project copies this file (docs/sbom-gitlab.md). This version of the program contains the schema of GitLab.
+      - name: Compare the example pipeline with the schema of GitLab
+        run: pipx run --spec check-jsonschema==0.40.0 check-jsonschema --builtin-schema vendor.gitlab-ci tools/sbom/gitlab/sbom.gitlab-ci.yml
+
       # The scanner and the generator of the kit, and a local web server as the Maven mirror. The script shows that no
-      # program can connect to a public server, and compares the SBOM with the one from the steps above.
-      - name: Make and scan the SBOM of the main product with the network blocked
+      # program can connect to a public server. Then it runs the jobs of the example pipeline for GitLab, and compares the
+      # SBOM of the main product with the one from the steps above.
+      - name: Run the example pipeline for GitLab with the network blocked
         run: .github\verify-windows\closed-network.ps1
 
       # A small product whose bundles come from one folder, with no Maven address. The test finishes its SBOM
