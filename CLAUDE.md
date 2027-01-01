@@ -17,7 +17,7 @@ pull request. **Read the [documentation rules](docs/contributing.md#documentatio
 before you open a pull request.** They tell which places to search, and what a document can state. The style is ASD-STE100
 Simplified Technical English (skill `asd-ste100`). `tools/doccheck/check-docs.sh` must exit 0.
 
-Read the document of a topic before you change its code. The index of all documents is in `README.md` (Documentation).
+Read the document of a topic before you change its code. `README.md` has the index of the documents.
 
 | Topic | Read |
 |-------|------|
@@ -159,7 +159,7 @@ The MCP tool registry has 9 tools: 7 in `mcp.server` (`echo`, `greet`, `system_i
 | File | Purpose |
 |------|---------|
 | `com.kk.pde.ds.target/*.target` | Target platform. Maven-location dependencies, no p2 repository URLs. Most locations use `includeDependencyDepth="none"` and list each bundle explicitly. Two locations use `includeDependencyDepth="infinite"`: Logback, and the test harness (`org.eclipse.core.runtime` + the Equinox launcher). Test libraries are *not* here. They are pom test dependencies. |
-| `.github/workflows/build.yml` | CI on Temurin 21 (see Conventions) |
+| `.github/workflows/build.yml` | CI on Temurin 21 (`docs/build.md`, Continuous integration) |
 | `distribution/p2.product` | Main product definition (bundles, start levels) |
 | `distribution/com.kk.pde.ds.ecf.host.product`, `distribution/com.kk.pde.ds.ecf.consumer.product` | ECF host and ECF consumer products |
 | `distribution/com.kk.pde.ds.spike.master.product`, `distribution/com.kk.pde.ds.spike.detail.product` | Spike master and spike detail products |

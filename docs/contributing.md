@@ -66,14 +66,15 @@ node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js   
 - All shipped bundles use Java 8 bytecode.
 - **A file that another program reads** (for example a JUnit report, an SBOM, a snapshot or a pipeline): examine it with the
   parser, the source or the schema of that program. Its documentation alone is not sufficient. Example: the
-  [source of GitLab](https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/ci/parsers/test/junit.rb) shows that the
+  [source of GitLab](https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/ci/reports/test_case.rb) shows that the
   name of the suite is a part of the identity of a test. Our report had the version of the product in this name, so GitLab
   would show each old fault as a new one.
 
 ## Documentation rules
 
 - All documentation is in `docs/`. Only `README.md`, `CLAUDE.md`, `SECURITY.md`, `LICENSE`, `THIRD-PARTY.md`,
-  `GLOSSARY.md` and `.out-of-scope/` are in the root. The `mattpocock-skills` plugin makes the last two when it needs them.
+  `GLOSSARY.md` and `.out-of-scope/` are in the root. The `mattpocock-skills` plugin makes the last two when it needs them:
+  the words of this project and the rejected requests.
 - Write in ASD-STE100 Simplified Technical English. For an agent, the skill is `asd-ste100`. The design records in
   `docs/superpowers/` keep their original text, so this rule does not apply to them.
 - Update the documentation in the same pull request as the change. Search `README.md`, `CLAUDE.md`, `SECURITY.md`,
@@ -86,7 +87,10 @@ node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js   
 - If you change a documented Windows command, also change its anchor in `.github/verify-windows/verify.ps1`.
 - Run `tools/doccheck/check-docs.sh` before you push. It must exit 0. CI runs the same script.
 - In the pull request description, list the documents that you updated. If no document needed an update, write the reason.
-- When you add a document, add it to the index in `README.md`. `CLAUDE.md` has only one table, from a topic to its document.
+- When you add a document, add it to the index in `README.md`. In `CLAUDE.md`, add it to the table of topics only if an agent
+  needs it before a change of the code.
+- Write the number of tests only in [build.md, Statistics](build.md#statistics) and in the table of
+  [testing.md](testing.md#d1-test-classes).
 
 ## Dependency updates
 

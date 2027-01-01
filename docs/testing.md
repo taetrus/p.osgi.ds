@@ -339,7 +339,8 @@ starts.
 - Do not add a test library to `feature.xml` or to a product file.
 - Do not use Mockito in a tier 2 class. Mockito is not in the Equinox framework.
 - If the test makes Swing components, add `<argLine>-Djava.awt.headless=true</argLine>` to
-  the configuration of the two plugins. Refer to `com.kk.pde.ds.spike.master/pom.xml`.
+  the configuration of the two plugins. Refer to `com.kk.pde.ds.spike.master/pom.xml`. The bundles `app`, `chatbot` and
+  `spike.detail` also have this setting.
 
 ### B.5 Make sure that no test library ships
 
