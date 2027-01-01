@@ -648,6 +648,7 @@ The tables below give the purpose of the important files. The tree in [Project s
 | `.github/verify-windows/verify.ps1`, `lib.ps1` | Harness of the `windows-docs-phase` job: the Windows commands of the docs and their anchors |
 | `.github/verify-windows/closed-network.ps1` | Test of the `sbom` job: blocks the network and starts `gitlab-example.ps1`. It compares the Maven settings of the example with [sbom-closed-network.md](sbom-closed-network.md#the-first-import). |
 | `.github/verify-windows/gitlab-example.ps1`, `GitLabPackages.java` | Runs the commands of the [example pipeline for GitLab](sbom-gitlab.md) as the GitLab Runner does, with a substitute for the package registry |
+| `.github/verify-windows/gitlab-example-mistakes.ps1` | Shows that `gitlab-example.ps1` finds mistakes in the pipeline. CI does not run it. Refer to [sbom-gitlab.md](sbom-gitlab.md#tests). |
 | `.github/pull_request_template.md` | PR description template, with the documentation checklist |
 | `com.kk.pde.ds.target/*.target` | Target platform definition |
 

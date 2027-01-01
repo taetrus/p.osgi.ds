@@ -162,6 +162,19 @@ The results on 2027-01-01:
 
 Only the first test does the build. The other tests of `sbom` and `sbom-release` use its products. The tests with stored releases run without the products. On the same day, we compared the pipeline with the schema in the source of GitLab and found no error.
 
+**To show that the test finds mistakes,** use the script `.github/verify-windows/gitlab-example-mistakes.ps1`. It puts one mistake at a time into a copy of the pipeline, and the test must fail at the correct check. First, the test must pass without a mistake. CI does not run this script. After a change of the pipeline or of the test, run it on macOS with PowerShell 7:
+
+1. [Make the SBOMs](sbom.md#make-the-sboms) and the [import kit](sbom.md#scan-the-sboms).
+2. Run the script in the repository root:
+
+   ```bash
+   JAVA_HOME=$(/usr/libexec/java_home -v 21) pwsh .github/verify-windows/gitlab-example-mistakes.ps1
+   ```
+
+3. Make sure that the last line shows `0 not found`.
+
+The script uses small substitutes for the Maven Wrapper and for `sbom.bat`, so it does not test a real build or Windows PowerShell 5.1.
+
 **Not tested:**
 
 - A real GitLab server and a real GitLab runner. This includes the `include` lines, the tags of the runner, the warning, and the JUnit report in a merge request.
