@@ -19,6 +19,16 @@ final class FinishedSbom {
 	record NotChecked(String library, String reason) {
 	}
 
+	/**
+	 * One library of the product.
+	 *
+	 * @param entry  the entry of the SBOM
+	 * @param inside the name of the bundle that contains this hidden library, or null for a bundle
+	 * @param own    tells if the project makes this bundle or jar, and it has no library identity
+	 */
+	record Library(Object entry, String inside, boolean own) {
+	}
+
 	private static final String FILE_NAME_END = ".cdx.json";
 
 	private final Path file;
@@ -28,6 +38,7 @@ final class FinishedSbom {
 	private int examined;
 	private final Set<String> ecosystems = new TreeSet<>();
 	private final DatedVersions datedVersions = new DatedVersions();
+	private final List<Library> libraries = new ArrayList<>();
 	private final List<NotChecked> notChecked = new ArrayList<>();
 	private final List<String> unidentified = new ArrayList<>();
 
@@ -68,7 +79,7 @@ final class FinishedSbom {
 				// The scanner compares the name field, and other SBOMs have the name of the bundle there.
 				throw new IOException(file + " is not a finished SBOM. Make it with the command finish");
 			}
-			sbom.add(bundle, bundleName.startsWith(ownBundlePrefix));
+			sbom.add(bundle, bundleName, null, bundleName.startsWith(ownBundlePrefix));
 		}
 		sbom.product = Json.get(sbom.json.get("metadata"), "component");
 		if (sbom.product() == null) {
@@ -77,8 +88,13 @@ final class FinishedSbom {
 		return sbom;
 	}
 
-	/** @param own tells if the project makes this bundle or jar. Only then it needs no library identity. */
-	private void add(Object library, boolean own) {
+	/**
+	 * @param bundle the name of the bundle that this library is, or that contains it
+	 * @param inside the same name for a hidden library, or null for the bundle itself
+	 * @param own    tells if the project makes this bundle or jar. Only then it needs no library identity.
+	 */
+	private void add(Object library, String bundle, String inside, boolean own) {
+		libraries.add(new Library(library, inside, own && SbomEntry.isUnidentified(library)));
 		String reason = SbomEntry.property(library, SbomEntry.NO_PUBLIC_IDENTITY);
 		if (reason != null) {
 			notChecked.add(new NotChecked(SbomEntry.nameAndVersion(library), reason));
@@ -90,9 +106,9 @@ final class FinishedSbom {
 		} else if (!own) {
 			unidentified.add(SbomEntry.describe(library));
 		}
-		List<Object> inside = Json.asList(Json.get(library, "components"));
-		if (inside != null) {
-			inside.forEach(hidden -> add(hidden, own && SbomEntry.isOwnJar(hidden, ownBundlePrefix)));
+		List<Object> hiddenLibraries = Json.asList(Json.get(library, "components"));
+		if (hiddenLibraries != null) {
+			hiddenLibraries.forEach(hidden -> add(hidden, bundle, bundle, own && SbomEntry.isOwnJar(hidden, ownBundlePrefix)));
 		}
 	}
 
@@ -120,6 +136,11 @@ final class FinishedSbom {
 
 	String productAndVersion() {
 		return SbomEntry.nameAndVersion(product);
+	}
+
+	/** Each library of the product. A hidden library comes after the bundle that contains it. */
+	List<Library> libraries() {
+		return libraries;
 	}
 
 	/** The number of libraries that a scanner can examine. */

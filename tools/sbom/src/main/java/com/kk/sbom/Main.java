@@ -12,12 +12,13 @@ import java.util.Map;
 
 import com.kk.sbom.json.Json;
 
-/** Command line: make the finished SBOM of a product, and scan finished SBOMs for known faults. */
+/** Command line: make the finished SBOM of a product, scan finished SBOMs for known faults, and show them on a page. */
 public final class Main {
 
 	static final String USAGE = String.join("\n", "Usage:",
 			"  sbom finish <raw-sbom> <product-folder> --config <project.json> -o <sbom-folder>",
-			"  sbom scan <sbom-or-folder> --kit <import-kit> --config <project.json> -o <report.xml>");
+			"  sbom scan <sbom-or-folder> --kit <import-kit> --config <project.json> -o <report.xml>",
+			"  sbom view <sbom-or-folder> --kit <import-kit> --config <project.json> -o <page.html>");
 
 	private static final int OK = 0;
 	/** The command could not do its work. An exception that nothing catches gives the same exit code. */
@@ -43,6 +44,7 @@ public final class Main {
 			return switch (args[0]) {
 				case "finish" -> finish(rest, out, err);
 				case "scan" -> scan(rest, out, err);
+				case "view" -> view(rest, out, err);
 				default -> usage(err, "unknown command " + args[0]);
 			};
 		} catch (UsageException e) {
@@ -145,23 +147,51 @@ public final class Main {
 	}
 
 	private static int scan(List<String> args, PrintStream out, PrintStream err) throws IOException, UsageException {
-		Arguments parsed = Arguments.parse(args, 1,
-				Map.of("--kit", "a folder", "--config", "a file name", "-o", "a file name"),
-				"scan needs <sbom-or-folder>, --kit, --config and -o");
-		return scan(parsed.files.get(0), parsed.options.get("--kit"), parsed.options.get("--config"),
-				parsed.options.get("-o"), out, err);
+		Arguments parsed = parseScan("scan", args);
+		ScanReport report = scan(parsed, "report", err);
+		if (report == null) {
+			return REVIEW_NECESSARY;
+		}
+		report.writeJUnit(parsed.options.get("-o"));
+		report.print(out);
+		return report.hasFaults() ? KNOWN_FAULT : OK;
 	}
 
-	private static int scan(Path sboms, Path kit, Path config, Path junitReport, PrintStream out, PrintStream err)
-			throws IOException {
-		if (Files.isDirectory(junitReport)) {
-			throw new IOException(junitReport + " is a folder. Give the name of a file for the report");
+	/** Only {@code scan} is the check for known faults. Thus a page with known faults is not a failure here. */
+	private static int view(List<String> args, PrintStream out, PrintStream err) throws IOException, UsageException {
+		Arguments parsed = parseScan("view", args);
+		ScanReport report = scan(parsed, "page", err);
+		if (report == null) {
+			return REVIEW_NECESSARY;
 		}
-		// The report of an earlier run must not look like the result of a run that failed.
-		Files.deleteIfExists(junitReport);
+		Path page = parsed.options.get("-o");
+		new SbomPage(report).write(page);
+		report.printNumbers(out);
+		out.println("Wrote " + page);
+		return OK;
+	}
 
-		ProjectConfig project = ProjectConfig.read(config);
-		List<FinishedSbom> all = FinishedSbom.readAll(sboms, project.ownBundlePrefix());
+	private static Arguments parseScan(String command, List<String> args) throws UsageException {
+		return Arguments.parse(args, 1, Map.of("--kit", "a folder", "--config", "a file name", "-o", "a file name"),
+				command + " needs <sbom-or-folder>, --kit, --config and -o");
+	}
+
+	/**
+	 * Does the scan for the commands {@code scan} and {@code view}.
+	 *
+	 * @param output the word for the file after {@code -o}
+	 * @return null if a person must examine something first
+	 */
+	private static ScanReport scan(Arguments parsed, String output, PrintStream err) throws IOException {
+		Path file = parsed.options.get("-o");
+		if (Files.isDirectory(file)) {
+			throw new IOException(file + " is a folder. Give the name of a file for the " + output);
+		}
+		// The file of an earlier run must not look like the result of a run that failed.
+		Files.deleteIfExists(file);
+
+		ProjectConfig project = ProjectConfig.read(parsed.options.get("--config"));
+		List<FinishedSbom> all = FinishedSbom.readAll(parsed.files.get(0), project.ownBundlePrefix());
 		boolean unidentified = false;
 		for (FinishedSbom sbom : all) {
 			unidentified |= printUnidentified(sbom.file().toString(), sbom.unidentified(), err);
@@ -173,14 +203,15 @@ public final class Main {
 			incomplete.forEach(entry -> err.println("  - " + entry));
 		}
 		if (unidentified || !incomplete.isEmpty()) {
-			return REVIEW_NECESSARY;
+			return null;
 		}
+		Path kit = parsed.options.get("--kit");
 		OsvScanner scanner = new OsvScanner(kit);
 		FaultData faultData = new FaultData(kit);
 		for (String ecosystem : all.stream().flatMap(sbom -> sbom.ecosystems().stream()).distinct().toList()) {
 			faultData.examine(ecosystem);
 		}
-		ScanReport report = new ScanReport(faultData);
+		ScanReport report = new ScanReport(faultData, project.acceptedFaults());
 		for (FinishedSbom sbom : all) {
 			// With nothing to examine, the scanner gives an error. The report shows the number 0.
 			List<KnownFault> known = sbom.examined() == 0 ? List.of() : scanner.scan(sbom, null);
@@ -189,9 +220,7 @@ public final class Main {
 					: scanner.scan(sbom, project.acceptedFaults());
 			report.add(sbom, known, notAccepted);
 		}
-		report.writeJUnit(junitReport);
-		report.print(out);
-		return report.hasFaults() ? KNOWN_FAULT : OK;
+		return report;
 	}
 
 	/** @return true if there is an unidentified bundle */

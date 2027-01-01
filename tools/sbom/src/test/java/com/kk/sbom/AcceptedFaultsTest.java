@@ -14,8 +14,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.kk.sbom.json.Json;
-
 /** The accepted faults file of {@code scan}. The scanner applies the file, and the tool examines each entry. */
 class AcceptedFaultsTest extends ScanFixture {
 
@@ -167,13 +165,6 @@ class AcceptedFaultsTest extends ScanFixture {
 		assertEquals(1, scan());
 
 		assertTrue(err.toString().contains(accepted + " is not in UTF-8"), err::toString);
-	}
-
-	private static String withoutJquery(String result) {
-		Object json = Json.parse(result);
-		List<Object> packages = Json.asList(Json.get(Json.asList(Json.get(json, "results")).get(0), "packages"));
-		packages.removeIf(entry -> "jquery".equals(Json.getString(Json.get(entry, "package"), "name")));
-		return Json.stringify(json);
 	}
 
 	/** The lines of the text report that start with these words. */

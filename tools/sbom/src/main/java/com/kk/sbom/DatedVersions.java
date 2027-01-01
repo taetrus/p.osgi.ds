@@ -41,7 +41,7 @@ final class DatedVersions {
 	}
 
 	private static String name(PackageAddress.Identity library, String version) {
-		return library.group() + ":" + library.name() + " " + version;
+		return library.publicName() + " " + version;
 	}
 
 	boolean isEmpty() {

@@ -12,6 +12,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 
+import com.kk.sbom.json.Json;
+
 /**
  * The command {@code scan}, tested only through the command line. {@code finish} makes the SBOM from the recorded
  * SBOM, and a small substitute program takes the place of the scanner. Its answers are recorded results of
@@ -84,6 +86,14 @@ abstract class ScanFixture extends FinishFixture {
 		if (!json.contains("acceptedFaults")) {
 			Files.writeString(config, json.replace("{\"ownBundlePrefix\"", "{\"acceptedFaults\": \"accepted-faults.toml\", \"ownBundlePrefix\""));
 		}
+	}
+
+	/** The recorded faults without the one of jQuery. */
+	static String withoutJquery(String result) {
+		Object json = Json.parse(result);
+		List<Object> packages = Json.asList(Json.get(Json.asList(Json.get(json, "results")).get(0), "packages"));
+		packages.removeIf(entry -> "jquery".equals(Json.getString(Json.get(entry, "package"), "name")));
+		return Json.stringify(json);
 	}
 
 	/** Scans the SBOM of the product. */

@@ -15,6 +15,11 @@ final class PackageAddress {
 
 	/** A library identity: the public name and version. The group of an npm library is its scope, or null. */
 	record Identity(String group, String name, String version) {
+
+		/** The name as the fault data writes it: {@code group:name} for Maven, {@code @scope/name} or {@code name} for npm. */
+		String publicName() {
+			return group == null ? name : group + (group.startsWith("@") ? "/" : ":") + name;
+		}
 	}
 
 	private PackageAddress() {

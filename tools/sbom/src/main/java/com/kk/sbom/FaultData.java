@@ -21,7 +21,7 @@ import java.util.zip.ZipFile;
  */
 record FaultData(Path kit) {
 
-	private static final int MAXIMUM_AGE_IN_DAYS = 45;
+	static final int MAXIMUM_AGE_IN_DAYS = 45;
 
 	/**
 	 * Reads all fault data of an ecosystem. The exit code of the scanner does not tell each problem with this data:

@@ -47,6 +47,7 @@ build fails (see [troubleshooting.md](troubleshooting.md#maven-310-cannot-build-
 ./mvnw -f tools/pde2tycho verify
 ./mvnw -f tools/sbom verify
 node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js   # after a change of the Terminal page script
+node --test tools/sbom/src/test/js/sbom-page.test.js   # after a change of the SBOM page script
 ```
 
 - Put tests in the `src_test/` folder of the bundle, never in `src/test/java`. Read [testing.md](testing.md).
@@ -54,6 +55,7 @@ node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js   
 - The line editor and the settings rules of the Terminal page have tests for the test runner of Node, in
   `com.kk.pde.ds.webconsole.terminal/res_test/`.
   Read [webconsole-terminal.md](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings).
+  The script of the SBOM page also has such tests, in `tools/sbom/src/test/js/`. Read [sbom.md](sbom.md#tests-and-ci).
 - For a bug, write a test that fails first. Then change the code until the test passes.
 - Do not use `-pl <module> -am`. List the module and its OSGi upstream modules. Read [testing.md](testing.md).
 

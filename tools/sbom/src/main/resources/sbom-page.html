@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<!-- The command "sbom view" made this page. It contains all its data and loads nothing from the network. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>SBOM page</title>
+<style>
+:root {
+    color-scheme: light dark;
+    --background: light-dark(#fff, #14181d); --head: light-dark(#f4f6f8, #1d2229); --line: light-dark(#d9dde3, #353b45);
+    --quiet: light-dark(#5b6472, #9aa4b2); --accepted: light-dark(#8a5300, #f0b55b); --known: light-dark(#b3261e, #ff8a80);
+}
+body { margin: 0; padding: 24px; font: 14px/1.5 system-ui, sans-serif; background: var(--background); }
+h1 { margin: 0; font-size: 20px; }
+p { margin: 4px 0 16px; }
+form { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+label { display: grid; gap: 2px; font-size: 12px; color: var(--quiet); }
+input, select { min-width: 260px; padding: 6px 8px; font: 14px system-ui, sans-serif; border: 1px solid var(--line); border-radius: 6px; }
+#table { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 7px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { background: var(--head); }
+td:first-child { min-width: 200px; overflow-wrap: anywhere; }
+summary { cursor: pointer; white-space: nowrap; }
+ul { margin: 6px 0; padding-left: 18px; max-width: 70ch; }
+#warning { padding: 10px 12px; border: 1px solid var(--known); border-radius: 6px; }
+#warning, .known { color: var(--known); font-weight: 600; }
+.accepted, .not-checked { color: var(--accepted); }
+.own, .none, .quiet { color: var(--quiet); }
+</style>
+</head>
+<body>
+<h1>SBOM page</h1>
+<p id="numbers" class="quiet"></p>
+<p id="warning" role="alert" hidden></p>
+<form>
+<label>Product <select id="product"></select></label>
+<label>Search <input id="search" type="search" placeholder="Name, version, license or CVE"></label>
+<label>Show <select id="filter">
+<option value="all">All libraries</option>
+<option value="known">Known faults</option>
+<option value="accepted">Accepted faults</option>
+<option value="not-checked">Not checked</option>
+<option value="license">No license, or not clear</option>
+<option value="hidden">Hidden libraries</option>
+<option value="own">Our own bundles</option>
+</select></label>
+</form>
+<div id="table"><table>
+<thead><tr><th>Library</th><th>Version</th><th>License</th><th>Inside the bundle</th><th>State</th></tr></thead>
+<tbody id="libraries"></tbody>
+</table></div>
+<p id="shown" class="quiet" aria-live="polite"></p>
+<script id="data" type="application/json">{{data}}</script>
+<script>
+{{script}}
+</script>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const data = JSON.parse(byId('data').textContent);
+const now = new Date();
+const today = new Date(now - now.getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 10);
+
+// Other people write a part of the data, so it goes into the page only as text.
+function element(name, text, kind) {
+    const result = document.createElement(name);
+    result.textContent = text;
+    result.className = kind || '';
+    return result;
+}
+
+function faultItem(fault) {
+    const item = element('li', ' ' + fault.summary);
+    const link = element('a', fault.identifier);
+    link.href = SbomPage.faultAddress(fault.identifier);
+    link.rel = 'noreferrer';
+    item.prepend(link);
+    if (fault.accepted) {
+        item.append(element('div', SbomPage.acceptance(fault.accepted, today), 'quiet'));
+    }
+    return item;
+}
+
+function state(library) {
+    const status = SbomPage.status(library);
+    if (!library.faults.length && !library.notChecked) {
+        return element('span', status.text, status.kind);
+    }
+    const details = element('details', '');
+    details.append(element('summary', status.text, status.kind));
+    if (library.notChecked) {
+        details.append(element('div', library.notChecked));
+    }
+    if (library.faults.length) {
+        const list = element('ul', '');
+        list.append(...library.faults.map(faultItem));
+        details.append(list);
+    }
+    return details;
+}
+
+function row(library) {
+    const result = element('tr', '');
+    const last = element('td', '');
+    last.append(state(library));
+    result.append(element('td', library.name), element('td', library.version || 'Unknown'),
+        element('td', library.license || 'No license', library.license ? '' : 'not-checked'),
+        element('td', library.inside || '', 'quiet'), last);
+    return result;
+}
+
+function show() {
+    const product = data.products[byId('product').value];
+    const libraries = SbomPage.select(product.libraries, byId('filter').value, byId('search').value);
+    byId('numbers').textContent = product.name + ' ' + product.version + ': ' + SbomPage.numbers(product) + '. Fault data of '
+        + (data.faultDataDate || 'an unknown date') + '.';
+    byId('libraries').replaceChildren(...libraries.map(row));
+    byId('shown').textContent = libraries.length + ' of ' + product.libraries.length + ' libraries';
+}
+
+const warning = SbomPage.warning(data, today);
+byId('warning').textContent = warning;
+byId('warning').hidden = !warning;
+byId('product').append(...data.products.map((product, index) => new Option(product.name + ' ' + product.version, index)));
+document.querySelector('form').addEventListener('input', show);
+document.querySelector('form').addEventListener('submit', event => event.preventDefault());
+show();
+</script>
+</body>
+</html>

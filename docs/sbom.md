@@ -1,11 +1,12 @@
 # SBOM of each product
 
-This document tells you how to make the SBOM of each product, and how to scan it for known faults with no network. An SBOM lists all libraries of one product, with the version and the license of each. This document also tells you how the tool `tools/sbom` works, and how to use it in a different Tycho project. For a network with no internet connection, also read [sbom-closed-network.md](sbom-closed-network.md). For a GitLab pipeline, read [sbom-gitlab.md](sbom-gitlab.md).
+This document tells you how to make the SBOM of each product, and how to scan it for known faults with no network. It also tells you how to show the result on a page. An SBOM lists all libraries of one product, with the version and the license of each. This document also tells you how the tool `tools/sbom` works, and how to use it in a different Tycho project. For a network with no internet connection, also read [sbom-closed-network.md](sbom-closed-network.md). For a GitLab pipeline, read [sbom-gitlab.md](sbom-gitlab.md).
 
 Contents:
 
 - [Make the SBOMs](#make-the-sboms)
 - [Scan the SBOMs](#scan-the-sboms)
+- [View the SBOMs](#view-the-sboms)
 - [Dependabot alerts for the libraries](#dependabot-alerts-for-the-libraries)
 - [The two steps](#the-two-steps)
 - [What `finish` changes](#what-finish-changes)
@@ -60,7 +61,7 @@ You need JDK 21 or later and a connection to `download.eclipse.org`. Do the comm
 
    Each loop stops at the first product that fails, and keeps the exit code of `finish`.
 
-3. Read the result. `distribution/target/sbom/` contains one file for each of the five products, `<product>.cdx.json`. The format is CycloneDX JSON.
+3. Read the result. `distribution/target/sbom/` contains one file for each of the five products, `<product>.cdx.json`. The format is CycloneDX JSON. To read them in a browser, refer to [View the SBOMs](#view-the-sboms).
 
 The build in step 1 took 18 seconds on macOS on 2026-12-31, with filled caches. On the same day, the CI job `sbom` did the commands for Windows in PowerShell 7. The five SBOMs from Windows had the same libraries as the SBOMs from macOS.
 
@@ -215,6 +216,45 @@ For each problem with the fault data, `scan` stops with the exit code 1 and name
 
 ---
 
+## View the SBOMs
+
+The command `view` does the same scan as `scan` and writes the SBOM page. This is one HTML file for the people who maintain the project. It shows each library of each SBOM, with its license and its known faults.
+
+1. Get the [scanner and the fault data](#get-the-scanner-and-the-fault-data).
+2. Make the page. On macOS:
+
+   ```bash
+   tools/sbom/sbom.sh view distribution/target/sbom --kit import-kit --config distribution/sbom/project.json -o distribution/target/sbom-page.html
+   ```
+
+   On Windows:
+
+   ```powershell
+   tools\sbom\sbom.bat view distribution\target\sbom --kit import-kit --config distribution\sbom\project.json -o distribution\target\sbom-page.html
+   ```
+
+3. Open the file in a browser. The command does not open it.
+
+The first argument is one SBOM or a folder, as for `scan`. The page lists each SBOM with the name and the version of its product. Thus one page can show more than one release of a product. It does not compare them.
+
+| On the page | Meaning |
+|-------------|---------|
+| **Inside the bundle** | This is a hidden library. The column gives the bundle that contains it. |
+| **State** | The known faults and the accepted faults of the library. Click the state to see each fault. An accepted fault shows its reason and its review date. |
+| **Not checked** | The library has [no public identity](#a-library-with-no-public-identity), so the scanner did not examine it. Click the state to see the reason. |
+| **Our own bundle** | The project makes this bundle. The scanner does not examine it. |
+| **Search** | Finds a text in the name, the version, the license, the bundle and the identifiers of the faults, for example a CVE number. |
+| **Show** | Shows only some of the libraries, for example the accepted faults, or the libraries with no license. |
+
+- **The command `scan` is the check, not `view`.** The exit code of `view` is 0 also if there is a known fault. Use `scan` in a pipeline.
+- **The page does not change.** When you open it, it compares its dates with the date of the computer. If the fault data is more than 45 days old, the page shows a warning. It also does this if the review date of an accepted fault is over. Then make the page again.
+- **The page loads nothing from the network.** It contains all its data. A click on the link of a fault opens `osv.dev`.
+- **Each known fault of the scan is on the page.** A fault can be for a library that is not in the SBOM. `view` then stops with the exit code 1 and names the library.
+
+CI also makes the page. To get it, download the artifact `known-faults` of the job `sbom`.
+
+---
+
 ## Dependabot alerts for the libraries
 
 Dependabot opens an alert when a library in the dependency graph of GitHub has a known fault. GitHub fills this graph from files such as the poms, and it cannot read the target platform. Thus CI sends the libraries of the five products to GitHub after each push to `main`. For a new fault, Dependabot then needs no build.
@@ -333,9 +373,11 @@ The name of the product is the name of the product folder.
 | 3 | A person must examine something. A bundle, or a jar on the class path of a bundle, has no library identity. Or an entry of the library identity file needs a [new review](#when-finish-asks-for-a-new-review). | A bundle in an SBOM has no library identity. This occurs if you give the project configuration of a different project. Or an [accepted fault](#accept-a-known-fault) has no reason or no review date. |
 | 4 | Not used | There is a known fault that is not an accepted fault. |
 
+The codes of `view` have the same meaning as the codes of `scan`, with one difference. `view` does not use the code 4. If it wrote the page, the code is 0, also with a known fault.
+
 If a folder contains more than one SBOM, a problem with one of them is stronger than a known fault. Thus the exit code 4 always means that `scan` examined all SBOMs.
 
-If the exit code is not 0, `finish` writes no SBOM. If the exit code is not 0 or 4, `scan` writes no report. If the command line is correct, each command deletes the output file of an earlier run first. Thus an old file cannot look like a new result.
+If the exit code is not 0, `finish` writes no SBOM. If the exit code is not 0 or 4, `scan` writes no report. If the exit code is not 0, `view` writes no page. If the command line is correct, each command deletes the output file of an earlier run first. Thus an old file cannot look like a new result.
 
 ---
 
@@ -600,29 +642,37 @@ The tool does not contain a name of this project. It needs Java 17 or later and 
 3. Write your own [project configuration](#project-configuration) and your own library identity file. A file without an entry is `{"bundles": []}`. Do not copy the accepted faults of this project, because the reasons apply only to its products.
 4. On a closed network, do [the first import](sbom-closed-network.md#the-first-import). If your repository has the script `import-kit.ps1` but no `distribution/pom.xml`, give the pom with the profile `sbom` to the script with the option `-Pom`.
 5. [Make the SBOMs](#make-the-sboms). If `finish` stops with the exit code 3, it names the unidentified bundles. [Add the first entries](#add-an-entry) to the library identity file, and finish the SBOMs again until the exit code is 0. The tool does not find each hidden library. Thus also examine the bundles from a vendor and the bundles with browser files.
-6. [Scan the SBOMs](#scan-the-sboms). For each known fault, update the library, or [accept the fault](#accept-a-known-fault).
+6. [Scan the SBOMs](#scan-the-sboms). For each known fault, update the library, or [accept the fault](#accept-a-known-fault). To see all libraries in a browser, make the [SBOM page](#view-the-sboms).
 7. For GitLab, add the example pipeline. Refer to [sbom-gitlab.md](sbom-gitlab.md).
 
 ---
 
 ## Tests and CI
 
-The tests start the command line of the tool with small, recorded SBOMs. In the tests of `scan`, a small substitute program gives recorded results of `osv-scanner`:
+The tests start the command line of the tool with small, recorded SBOMs. In the tests of `scan` and `view`, a small substitute program gives recorded results of `osv-scanner`:
 
 ```bash
 ./mvnw -f tools/sbom verify
 ```
 
-CI runs these tests on macOS (job `build`) and on Windows (job `sbom`). The job `sbom` also does these steps:
+The rules of the SBOM page that do not need a browser are in `src/main/resources/sbom-page.js`, for example the search and the warnings. They have tests for the test runner of Node. [ADR 1](adr/0001-test-the-terminal-page-with-the-node-test-runner.md) gives the reason for this test runner. The tests need no packages and no build, and the Maven build does not run them:
+
+```bash
+node --test tools/sbom/src/test/js/sbom-page.test.js
+```
+
+No automatic test examines the layout of the page and the clicks. After a change of `sbom-page.html`, make a page and examine it in a browser. Use each filter, the search and a different product, and click a fault.
+
+CI runs the Maven tests on macOS (job `build`) and on Windows (job `sbom`), and the Node tests in the job `build`. The job `sbom` also does these steps:
 
 1. It does the Windows commands of [Make the SBOMs](#make-the-sboms) and examines the five SBOMs for local paths.
 2. It converts the SBOMs to the snapshot for GitHub and examines it. Refer to [Dependabot alerts for the libraries](#dependabot-alerts-for-the-libraries). The step fails if a product is missing, if the location of a product is wrong, or if the snapshot contains our own bundle. It also fails if Logback, Jetty, jQuery or commonmark is missing.
 3. It tests the script of the import kit in Windows PowerShell 5.1. Then it makes the import kit with this script and examines the checksums, also with one changed file. A cache keeps the kit for one week. A change of the script or of `distribution/pom.xml` makes a new kit.
-4. It scans the five SBOMs with the real scanner and the accepted faults file. The exit code 4 gives only a warning, because a pull request does not cause a new known fault. The exit codes 1, 2 and 3 fail the job.
+4. It scans the five SBOMs with the real scanner and the accepted faults file. The exit code 4 gives only a warning, because a pull request does not cause a new known fault. The exit codes 1, 2 and 3 fail the job. Then it makes the [SBOM page](#view-the-sboms) of the five SBOMs.
 5. It scans the SBOMs again without the accepted faults file and examines the report of the main product. If the report contains no known fault of Logback, Jetty or jQuery, the job fails. It also fails if CVE-2025-11143 of Jetty is missing. This step shows that the scan really finds faults. It does not compare the number, because the fault data changes.
 6. It compares the [example pipeline for GitLab](sbom-gitlab.md) with the schema of GitLab. Then it makes and scans the SBOMs again with the commands of this pipeline and with the network blocked. Refer to [sbom-closed-network.md](sbom-closed-network.md#tests).
 7. It does the commands of [the small test product](#the-small-test-product).
-8. It uploads the five SBOMs as the artifact `sbom`. In step 2, it uploads the snapshot as the artifact `dependency-snapshot`. In step 4, it uploads the report as the artifact `known-faults`.
+8. It uploads the five SBOMs as the artifact `sbom`. In step 2, it uploads the snapshot as the artifact `dependency-snapshot`. In step 4, it uploads the report and the SBOM page as the artifact `known-faults`.
 
 On 2026-12-31, the job did step 1 and the steps 3 to 8, and they passed. On 2027-01-01, it also did step 2 and uploaded the snapshot.
 
@@ -640,7 +690,7 @@ The job `sbom` also compares the SHA-256 of the browser files on Windows. The fi
 - The tool does not find a wrong bundle name in an entry, because the entry can be for a different product. Examine the SBOM after you add an entry.
 - A vendor bundle can contain the Maven details of only one library, which is a library inside it. The bundle then gets the name of this library and the property `sbom:modified`. The scanner examines the library, but the SBOM does not tell that the bundle has no public identity. Add an entry with `noPublicIdentity` and `contains`.
 - The tool does not compare the `id` of a license with the SPDX list.
-- `scan` accepts only an SBOM that `finish` made. Other SBOMs can have the name of the bundle in the name field, and the scanner then misses known faults.
+- `scan` and `view` accept only an SBOM that `finish` made. Other SBOMs can have the name of the bundle in the name field, and the scanner then misses known faults.
 - If a product has no library with a library identity, `scan` does not start the scanner for it. The report then shows 0 examined libraries, and the exit code is 0 if there is no other problem.
 - `scan` compares the checksums in the ZIP files of the fault data. It does not know if the public server delivered wrong data.
 - The SBOM does not list source code that a project copied into its own packages, for example one class of Commons Collections in `org.eclipse.equinox.registry`. It is not a library with a name and a version.

@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.kk.sbom.json.Json;
 
@@ -133,14 +134,16 @@ final class OsvScanner {
 
 	private static KnownFault knownFault(String library, Object group, List<Object> details) throws IOException {
 		List<Object> ids = list(group, "ids");
-		String cve = list(group, "aliases").stream().map(Json::asString)
+		List<Object> aliases = list(group, "aliases");
+		String cve = aliases.stream().map(Json::asString)
 				.filter(alias -> alias.startsWith("CVE-") && !ids.contains(alias)).collect(Collectors.joining(", "));
 		String identifier = ids.stream().map(Json::asString).collect(Collectors.joining(", "))
 				+ (cve.isEmpty() ? "" : " (" + cve + ")");
 		String summary = details.stream().filter(fault -> ids.contains(Json.get(fault, "id")))
 				.map(fault -> Json.getString(fault, "summary")).filter(text -> text != null).findFirst().orElse("");
 		// Other people write this text. XML does not permit most control characters, and a new line breaks the text report.
-		return new KnownFault(library, identifier, summary.replaceAll("[\\s\\p{Cntrl}]+", " "));
+		return new KnownFault(library, Stream.of(ids, aliases).flatMap(List::stream).map(Json::asString).collect(Collectors.toSet()),
+				identifier, summary.replaceAll("[\\s\\p{Cntrl}]+", " "));
 	}
 
 	private static List<Object> list(Object json, String field) throws IOException {

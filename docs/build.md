@@ -36,7 +36,7 @@ Related documents:
 | **JDK to build** | 21 or newer. Tycho 5 runs on Java 21, and the tier-2 test runtime needs `JavaSE-17`. CI uses Temurin 21. |
 | **Java to run** | 8 or newer for the main product, 17 or newer for the ECF and spike products. All shipped bundles and the fat JAR launcher use Java 8 bytecode. |
 | **Maven** | Use the Maven Wrapper: `./mvnw`. On Windows, use `mvnw.cmd` in `cmd.exe` or `.\mvnw.cmd` in PowerShell. On Maven 3.10.2, the full build of this repository fails at `com.kk.pde.ds.chatbot`. The wrapper pins Maven 3.9.16, the version that CI uses. The wrapper reads the version from `.mvn/wrapper/maven-wrapper.properties`. Refer to [troubleshooting.md](troubleshooting.md#maven-310-cannot-build-this-repository). |
-| **Node** (optional) | CI uses Node 22. It is necessary only for the [tests of the Terminal page script](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings). The Maven build does not use it. |
+| **Node** (optional) | CI uses Node 22. It is necessary only for the tests of the [Terminal page script](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings) and of the [SBOM page script](sbom.md#tests-and-ci). The Maven build does not use it. |
 | **Internet** | Maven must download the target platform dependencies. Only the profile `sbom` also reads from `download.eclipse.org`. |
 
 > **Local JDK note:** Homebrew `mvn` can use a different JDK than `java -version` shows. To use the same JDK as CI on macOS, set `JAVA_HOME=$(/usr/libexec/java_home -v 21)`.
@@ -88,10 +88,11 @@ GitHub Actions runs the workflow on each push to `main` and on each pull request
 5. Run `./mvnw --batch-mode --no-transfer-progress -f tools/sbom verify`. This step tests the [SBOM tool](sbom.md), which is also outside the Tycho reactor.
 6. Run `bash distribution/scripts_test/run_sh_test.sh`. This step tests the [console log file](running.md#console-log-file) of `run.sh`, and the launcher and the 4 scripts of the ECF and spike products. It also tests that each shell script stops on a system that is not macOS.
 7. Set up Node 22 with `actions/setup-node@v7`. Then run `node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js`. This step tests the [line editor and the settings rules of the Terminal page](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings). The Maven build does not run these tests.
+8. Run `node --test tools/sbom/src/test/js/sbom-page.test.js`. This step tests the script of the [SBOM page](sbom.md#view-the-sboms). The Maven build does not run these tests.
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
 
-The `sbom` job runs on `windows-latest`. It runs the tests of the SBOM tool, builds the products with the profile `sbom`, and finishes the SBOM of each product. It fails if the number of SBOMs is not five, or if an SBOM contains a local path. It also fails if a bundle or a browser file needs a [new review](sbom.md#when-finish-asks-for-a-new-review). Then it [scans the SBOMs](sbom.md#scan-the-sboms) for known faults with `osv-scanner` in offline mode. A known fault that is not an [accepted fault](sbom.md#accept-a-known-fault) gives only a warning. Each other problem of the scan fails the job. A second scan without the accepted faults shows that the scan really finds faults. The scanner and the fault data come from the [import kit](sbom-closed-network.md), which the job makes and examines. Then the script `.github/verify-windows/closed-network.ps1` blocks the network, and makes and scans the SBOMs with the commands of the [example pipeline for GitLab](sbom-gitlab.md). The job also builds and tests the [small product from a folder](sbom.md#the-small-test-product). It uploads the SBOMs as the artifact `sbom` and the scan report as the artifact `known-faults`. Refer to [sbom.md](sbom.md#tests-and-ci).
+The `sbom` job runs on `windows-latest`. It runs the tests of the SBOM tool, builds the products with the profile `sbom`, and finishes the SBOM of each product. It fails if the number of SBOMs is not five, or if an SBOM contains a local path. It also fails if a bundle or a browser file needs a [new review](sbom.md#when-finish-asks-for-a-new-review). Then it [scans the SBOMs](sbom.md#scan-the-sboms) for known faults with `osv-scanner` in offline mode. A known fault that is not an [accepted fault](sbom.md#accept-a-known-fault) gives only a warning. Each other problem of the scan fails the job. A second scan without the accepted faults shows that the scan really finds faults. The scanner and the fault data come from the [import kit](sbom-closed-network.md), which the job makes and examines. Then the script `.github/verify-windows/closed-network.ps1` blocks the network, and makes and scans the SBOMs with the commands of the [example pipeline for GitLab](sbom-gitlab.md). The job also builds and tests the [small product from a folder](sbom.md#the-small-test-product). It uploads the SBOMs as the artifact `sbom` and the scan report with the [SBOM page](sbom.md#view-the-sboms) as the artifact `known-faults`. Refer to [sbom.md](sbom.md#tests-and-ci).
 
 The `dependency-submission` job runs on `ubuntu-latest` after the `sbom` job, and only for a push to `main`. It sends the libraries of the five products to the dependency graph of GitHub, for the [Dependabot alerts](sbom.md#dependabot-alerts-for-the-libraries). The `sbom` job makes the file for it, the artifact `dependency-snapshot`. The workflow gives each job only the permission to read the repository. Only the `dependency-submission` job can write, and it runs no code of the repository.
 
@@ -161,6 +162,7 @@ When you add a Windows job with a Maven build, set `cache-read-only: true`, or g
 | **Windows archive** | `distribution/target/products/com.kk.pde.ds.product-win32.win32.x86_64.zip` |
 | **macOS archive** | `distribution/target/products/com.kk.pde.ds.product-macosx.cocoa.x86_64.tar.gz` |
 | **SBOM of each product** | `distribution/target/sbom/<product>.cdx.json`, only after the procedure in [sbom.md](sbom.md#make-the-sboms) |
+| **SBOM page** | `distribution/target/sbom-page.html`, only after the procedure in [sbom.md](sbom.md#view-the-sboms) |
 
 Each archive contains all that the application needs. Unpack it on the target machine. Then run the launcher script in it, or run this command:
 
@@ -612,7 +614,8 @@ p.osgi.ds/
 │   └── src/test/                     # Tests of the launcher with a small product
 │
 ├── tools/pde2tycho/                  # PDE-to-Tycho migration CLI (plain Maven, not in the reactor)
-├── tools/sbom/                       # SBOM tool: finishes and scans the SBOM of a product (plain Maven, not in the reactor)
+├── tools/sbom/                       # SBOM tool: finishes, scans and shows the SBOM of a product (plain Maven, not in the reactor)
+│   ├── src/test/js/                  # Node tests of the script of the SBOM page
 │   ├── import-kit.ps1                # Makes the import kit for a closed network
 │   ├── gitlab/                       # Example pipeline for GitLab with Windows runners, and its Maven settings
 │   ├── scripts_test/                 # Tests of import-kit.ps1 (Windows PowerShell 5.1)
@@ -731,9 +734,10 @@ The tables below give the purpose of the important files. The tree in [Project s
 | Application bundles | 18 (api, imp, app, rest, webconsole.terminal, mcp.api/server/client/llm, openrouter, chatbot, rag, ecf.api/host/consumer, spike.api/master/detail) |
 | Tests | 411 in 50 classes across 13 bundles: 398 plain-JVM (`*Test`) and 13 in-framework (`*IT`). On macOS, one of them is skipped, because it needs a Windows file system. JUnit 5 and Mockito. |
 | Tests of the fat JAR launcher | 15 in one class. They run with the build of the fat JAR and not in the reactor. |
-| Tests of the SBOM tool | 226 in nine classes. They run with the build of the tool and not in the reactor. A tenth class has 4 tests for the [small product from a folder](sbom.md#the-small-test-product). They run only after the build of this product. |
+| Tests of the SBOM tool | 243 in ten classes. They run with the build of the tool and not in the reactor. One more class has 4 tests for the [small product from a folder](sbom.md#the-small-test-product). They run only after the build of this product. |
 | Tests of the import kit script | 25 in one file. The job `sbom` runs them in Windows PowerShell 5.1. The Maven build does not run them. |
 | Tests of the terminal page script | 45 in one file. Test runner of Node. The Maven build does not run them. |
+| Tests of the SBOM page script | 13 in one file. Test runner of Node. The Maven build does not run them. |
 | DS components | 32 (`OSGI-INF/*.xml` descriptors) |
 | MCP tools | 9 (echo, greet, system_info, calculator, date_time, bundle_list, http_fetch, document_search, ingest_documents) |
 | Health checks | 7 (1 custom and 6 file-based) |
