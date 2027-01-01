@@ -13,9 +13,10 @@ build makes a p2 repository and a product archive for each platform (Windows and
 ## Documentation
 
 Work is not complete until the documentation agrees with it. Update each document that describes your change, in the same
-pull request. **Read the [documentation rules](docs/contributing.md#documentation-rules) before you edit a document and
-before you open a pull request.** They tell which places to search, and what a document can state. The style is ASD-STE100
-Simplified Technical English (skill `asd-ste100`). `tools/doccheck/check-docs.sh` must exit 0.
+pull request. A document states only facts that a build, a test or a run showed, and marks each other fact as "not tested".
+The results of a run go into the pull request, not into a document. **Read the
+[documentation rules](docs/contributing.md#documentation-rules) before you edit a document and before you open a pull
+request.** They tell which places to search, and how to write. `tools/doccheck/check-docs.sh` must exit 0.
 
 Read the document of a topic before you change its code. `README.md` has the index of the documents.
 
