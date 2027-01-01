@@ -2,7 +2,9 @@
 
 This document tells you how to make and scan the SBOMs in GitLab with Windows runners. The example pipeline is [`tools/sbom/gitlab/sbom.gitlab-ci.yml`](../tools/sbom/gitlab/sbom.gitlab-ci.yml). It is for a different Tycho project, also on a closed network. This repository uses GitHub and does not use the pipeline itself.
 
-**Not tested:** a real GitLab server and a real GitLab runner. Our CI runs the commands of the jobs on Windows. Refer to [Tests](#tests).
+The three jobs run on GitLab.com with its hosted Windows runners. Each job gets a new computer there, so a `before_script` must first make the import kit and unpack the generator. On these runners, a new known fault fails the job `sbom` and does not give a warning. Refer to [Runners that lose the exit code](#runners-that-lose-the-exit-code).
+
+**Not tested:** a runner of your own, for example with the shell executor. Our CI runs the commands of the jobs on Windows in the same way as this runner. Refer to [Tests](#tests).
 
 Contents:
 
@@ -11,6 +13,7 @@ Contents:
 - [Add the pipeline](#add-the-pipeline)
 - [The old releases](#the-old-releases)
 - [How the exit code gets to GitLab](#how-the-exit-code-gets-to-gitlab)
+- [Runners that lose the exit code](#runners-that-lose-the-exit-code)
 - [Tests](#tests)
 
 Related documents:
@@ -92,11 +95,19 @@ The pipeline uses its own Maven settings, [`tools/sbom/gitlab/settings.xml`](../
 
    In the paths, write `/` and not `\`. We did not test a path with a space.
 
-2. If your Windows runners do not have the tag `windows`, change `tags` of the three jobs in the example.
+2. If your Windows runners do not have the tag `windows`, write your tag into your `.gitlab-ci.yml` file. GitLab [merges it](https://docs.gitlab.com/ci/yaml/includes/#override-included-configuration-values) with the example, so the example does not change:
+
+   ```yaml
+   sbom: { tags: [your-tag] }
+   sbom-release: { tags: [your-tag] }
+   sbom-old-releases: { tags: [your-tag] }
+   ```
+
 3. Put the job that publishes your release into a later stage than `sbom-release`. The example has no `stage`, so its jobs are in the stage `test`. If your own list of `stages` has no `test`, add a `stage` to the three jobs. If a job fails, GitLab [does not start the later stages](https://docs.gitlab.com/ci/yaml/#stages).
-4. Push the change in a merge request. Make sure that the job `sbom` runs and that the merge request shows the report.
-5. Make the first release. Make sure that the package registry of the project contains the package `release-sboms`.
-6. Add a schedule for the default branch, for example one time each week. Before the first release, `sbom-old-releases` fails, because there is no SBOM to scan. Each schedule of the project starts `sbom-old-releases`, and the new schedule also starts your other jobs that permit schedules. If you do not want this, add a variable to the schedule and to the `rules`.
+4. Make sure that your runner gives the exit code to GitLab. Use the job in [Runners that lose the exit code](#runners-that-lose-the-exit-code).
+5. Push the change in a merge request. Make sure that the job `sbom` runs and that the merge request shows the report.
+6. Make the first release. Make sure that the package registry of the project contains the package `release-sboms`.
+7. Add a schedule for the default branch, for example one time each week. Before the first release, `sbom-old-releases` fails, because there is no SBOM to scan. Each schedule of the project starts `sbom-old-releases`, and the new schedule also starts your other jobs that permit schedules. If you do not want this, add a variable to the schedule and to the `rules`.
 
 **Merge request pipelines.** The job `sbom` runs in a merge request pipeline. If your other jobs run only in branch pipelines, GitLab makes two pipelines for one merge request. In this case, use the same `rules` for all jobs.
 
@@ -137,9 +148,32 @@ Thus the job ends with the exit code of the program, but only if the program is 
 
 ---
 
+## Runners that lose the exit code
+
+Some runners tell GitLab only that the job failed, and not the exit code of the program. Then a new known fault fails the job `sbom`, and the merge request shows no warning. No fault stays hidden, and the report is complete.
+
+The [hosted Windows runners](https://docs.gitlab.com/ci/runners/hosted_runners/windows/) of GitLab.com are such runners. They give the exit code 1 for each failure, with and without the setting `FF_DISABLE_POWERSHELL_STDIN`. They use the custom executor. This executor gets the exit code only from a [file that its driver writes](https://docs.gitlab.com/runner/executors/custom/#build-failure-exit-code). The [source of the driver](https://gitlab.com/gitlab-org/ci-cd/custom-executor-drivers/autoscaler/-/blob/main/internal/runner/adapter.go) does not write this file.
+
+To examine your own runner, run this job one time. Write the tag of your runner:
+
+```yaml
+exit-code-check:
+  tags: [windows]
+  variables:
+    FF_DISABLE_POWERSHELL_STDIN: "true"
+  script: cmd /c exit 4
+  allow_failure:
+    exit_codes: 4
+```
+
+- If GitLab shows a warning for the job, the runner gives the exit code to GitLab.
+- If GitLab shows the job as failed, the runner loses the exit code. The last line of the log gives the exit code that the runner found.
+
+---
+
 ## Tests
 
-The CI job `sbom` of this repository does these checks on Windows:
+We did the test on GitLab.com by hand. No CI job does it again after a change. The CI job `sbom` of this repository does these checks on Windows:
 
 1. It compares the pipeline with the schema of GitLab for pipelines. The program `check-jsonschema` contains this schema.
 2. It compares the Maven settings of the example with the settings in [sbom-closed-network.md](sbom-closed-network.md#the-first-import). Only the addresses can be different.
@@ -177,7 +211,7 @@ The script uses small substitutes for the Maven Wrapper and for `sbom.bat`, so i
 
 **Not tested:**
 
-- A real GitLab server and a real GitLab runner. This includes the `include` lines, the tags of the runner, the warning, and the JUnit report in a merge request.
-- The package registry of GitLab. The local server knows only the three requests of the pipeline, as the GitLab documentation describes them.
-- A GitLab server or a Maven mirror with HTTPS and a certificate of your organization.
+- A runner of your own with a real GitLab server. This includes the warning on a Windows runner.
+- The page of the merge request that shows the new faults. GitLab recognizes an old fault by the [suite, the class and the name](https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/ci/reports/test_case.rb) of the test.
+- A GitLab server of your own, and a GitLab server or a Maven mirror with a certificate of your organization.
 - A runner that starts the jobs in a container.
