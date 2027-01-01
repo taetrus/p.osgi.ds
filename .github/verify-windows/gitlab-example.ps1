@@ -69,8 +69,8 @@ function Save-Project([string]$Name, [hashtable]$Changes) {
 }
 $nothingAccepted = Save-Project 'test-nothing-accepted' @{}
 $allAccepted = Save-Project 'test-all-accepted' @{ acceptedFaults = 'test-all-accepted.toml' }
-# With this prefix, our own bundles are bundles with no library identity.
-$unidentified = Save-Project 'test-unidentified' @{ ownBundlePrefix = 'com.example.'; libraryIdentities = 'test-no-entries.json' }
+# With this prefix, the first product has our own bundles as bundles with no library identity, and the last one does not.
+$unidentified = Save-Project 'test-unidentified' @{ ownBundlePrefix = 'com.kk.pde.ds.spike.'; libraryIdentities = 'test-no-entries.json' }
 Set-Content distribution/sbom/test-no-entries.json '{"bundles": []}'
 
 $server = Start-Process "$env:JAVA_HOME/bin/java" "`"$PSScriptRoot/GitLabPackages.java`"", $Port -PassThru -RedirectStandardOutput $log
@@ -90,11 +90,11 @@ try {
         ForEach-Object { "[[IgnoredVulns]]`nid = `"$_`"`neffectiveUntil = $((Get-Date).AddYears(1).ToString('yyyy-MM-dd'))`nreason = `"Only for this test.`"" } |
         Set-Content distribution/sbom/test-all-accepted.toml
 
+    $code = Invoke-Job 'sbom' 'pwsh' $unidentified -WithoutBuild
+    Assert 'a bundle with no library identity in the first product stops the build job with the exit code 3' ($code -eq 3)
+
     # One product is sufficient for the other tests. This one has no npm library, so the scan does not read the npm data.
     Get-ChildItem distribution/target/products -Directory | Where-Object Name -ne 'com.kk.pde.ds.ecf.host.product' | Remove-Item -Recurse -Force
-
-    $code = Invoke-Job 'sbom' 'pwsh' $unidentified -WithoutBuild
-    Assert 'a bundle with no library identity stops the build job with the exit code 3' ($code -eq 3)
 
     $code = Invoke-Job 'sbom-old-releases' 'powershell' $nothingAccepted
     Assert 'with no stored release, the scheduled job fails' ($code -notin 0, 4)

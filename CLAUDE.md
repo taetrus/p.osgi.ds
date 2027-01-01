@@ -58,6 +58,7 @@ apply to them. Before you commit a doc change, run
 | `docs/pde-to-tycho-migration.md` | How to migrate an Eclipse PDE workspace to Tycho with `tools/pde2tycho` (or by hand). Troubleshooting by error message. |
 | `docs/sbom.md` | How to make the SBOM of each product: profile `sbom`, `tools/sbom`, configuration, library identity file, exit codes, the generator. How to identify hidden libraries and bundles from a folder. How to scan the SBOMs for known faults with no network (`scan`, import kit). How to accept a known fault, with a reason and a review date. How CI sends the libraries to GitHub for the Dependabot alerts |
 | `docs/sbom-closed-network.md` | How to make the import kit with `tools/sbom/import-kit.ps1`. How to use it on a closed network: first import, monthly update, `settings.xml`, Maven mirror. Which requests the generator sends |
+| `docs/sbom-gitlab.md` | The example pipeline for GitLab with Windows runners (`tools/sbom/gitlab/`), for a different project. The three jobs, the variables and the stored SBOMs of the old releases. How the exit code 4 gets to GitLab. What is not tested |
 | `docs/claude-automation-recommendations.md` | Recommended Claude Code automations (hooks, subagents, skills, MCP servers) for this repository |
 | `docs/agents/` | Instructions for the agent skills: issue tracker, triage labels, domain docs (see Agent skills) |
 | `GLOSSARY.md` | The words of this project for the products and their libraries, the tools, the chat and the settings of the chat. Use them in code, issues and documents |
@@ -164,7 +165,7 @@ Full detail: `docs/testing.md`. To apply the layout to a different project: `doc
   Then it runs `run_sh_test.sh` and the Node tests of the terminal page script.
   The job `docs` (on Linux) runs `check-docs.sh`. The job `pde2tycho-windows` runs the pde2tycho tests.
   The job `windows-docs` runs the Windows commands of the docs in 4 parallel phases, through `.github/verify-windows/verify.ps1`.
-  The job `sbom` (on Windows) tests the SBOM tool and the script of the import kit. It makes the SBOM of each product and scans it for known faults, also with the network blocked (`.github/verify-windows/closed-network.ps1`). A fault that is not in the accepted faults file gives only a warning. The job also tests a product whose bundles come from a folder. It is not a required check, because it reads from the Eclipse server and from the server with the fault data.
+  The job `sbom` (on Windows) tests the SBOM tool and the script of the import kit. It makes the SBOM of each product and scans it for known faults. It does this again with the network blocked (`.github/verify-windows/closed-network.ps1`), with the commands of the example pipeline for GitLab (`gitlab-example.ps1`). A fault that is not in the accepted faults file gives only a warning. The job also tests a product whose bundles come from a folder. It is not a required check, because it reads from the Eclipse server and from the server with the fault data.
   The job `dependency-submission` sends the libraries of the products to the dependency graph of GitHub, only for a push to `main`. Only this job has the write permission for the repository. The job `sbom` makes its file with `.github/dependency-snapshot.jq`, also for a pull request.
   When you add a Windows check, change `expected` of its phase in the workflow. Details: `docs/build.md` (Continuous integration).
 - A change of the base branch of a pull request does not start CI. Push a commit (for example a merge of `main`).
@@ -210,6 +211,7 @@ fatjar                 → Fat JAR: carries the built main product and starts it
 tools/pde2tycho        → PDE-workspace-to-Tycho migration CLI (plain Maven, not in the reactor)
 tools/sbom             → SBOM tool: makes the finished SBOM of a product and scans it for known faults (plain Maven, not in the reactor)
 tools/sbom/import-kit.ps1 → Makes the import kit for a closed network: scanner, fault data, generator (docs/sbom-closed-network.md)
+tools/sbom/gitlab       → Example pipeline for GitLab with Windows runners, for a different project (docs/sbom-gitlab.md)
 tools/sbom/folder-product → Test product of the SBOM tool: all bundles come from one folder (separate build, docs/sbom.md)
 tools/doccheck          → Doc checks for CI: ASD-STE100 lint and relative links (check-docs.sh)
 ```
@@ -260,7 +262,7 @@ WebConsole: http://localhost:8080/system/console (`admin` / `admin`). REST: `cur
 | ECF remote services (ports 3288, 3289), EDEF, the pitfalls | `docs/ecf-remote-services.md` |
 | Spike (multi-frame / multi-JVM UI) | `docs/spike-isolation-results.md` |
 | Fat JAR | `docs/fat-jar.md` |
-| SBOM of each product | `docs/sbom.md`, `docs/sbom-closed-network.md` |
+| SBOM of each product | `docs/sbom.md`, `docs/sbom-closed-network.md`, `docs/sbom-gitlab.md` |
 
 ## Agent skills
 

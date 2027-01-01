@@ -17,6 +17,7 @@ Contents:
 Related documents:
 
 - [sbom.md](sbom.md): how to make and scan the SBOMs, and how to read the report.
+- [sbom-gitlab.md](sbom-gitlab.md): an example pipeline for GitLab with Windows runners, which uses the import kit.
 - [GLOSSARY.md](../GLOSSARY.md): the words of the SBOMs, for example fault data and import kit.
 
 ---
@@ -133,6 +134,8 @@ In these examples, the closed network uses the folder `C:\sbom` and the Maven mi
    Without this variable, the wrapper reads Maven from `repo.maven.apache.org` and fails. If you start an installed Maven, this step is not necessary.
 6. Make and scan the SBOMs. Refer to [sbom.md](sbom.md#make-the-sboms). The commands are the same as on a computer with internet. For the option `--kit`, give `C:\sbom\import-kit`.
 
+The [example pipeline for GitLab](sbom-gitlab.md) has the same settings in its own file, `tools/sbom/gitlab/settings.xml`. If you change one of the two, change the other one also.
+
 The two properties in step 4 change the generator. The pom stays the same:
 
 | Property | Effect |
@@ -242,26 +245,27 @@ The CI job `sbom` makes the import kit with the script in Windows PowerShell 5.1
 2. It starts a local web server as the Maven mirror. The server has the files of the builds that the job did before.
 3. It connects to five public servers with `java.exe` and with `curl.exe`. All 10 connections must be possible. If not, the test cannot prove the block and stops.
 4. It blocks the outgoing connections in the Windows firewall and tries the 10 connections again. None of them must be possible. Only the programs that ran before the block keep their network, because the computer must stay connected to GitHub.
-5. It makes and scans the SBOM of the main product.
-6. It compares the libraries with the SBOM that the job made with a network. It also examines the requests to the mirror and the files of the kit.
+5. It makes and scans the SBOMs with the commands of the [example pipeline for GitLab](sbom-gitlab.md#tests). The Maven settings of the example are the settings of this document, with variables in place of the addresses. The test compares the two.
+6. It compares the libraries of the main product with the SBOM that the job made with a network. It also examines the requests to the mirror and the files of the kit.
 
-The results on 2026-12-31:
+The results on 2027-01-01:
 
 | Check | Result |
 |-------|--------|
 | Possible connections before the block | 10 of 10 |
 | Possible connections with the block | 0 of 10 |
-| Build, `finish` and `scan` with the block | Exit code 0 |
-| Libraries in the SBOM, without our own bundles | 87, with the same names and versions as with a network |
-| Report of the scan | 21 accepted faults, 80 examined libraries and 7 libraries that are not checked, as with a network |
+| Build and `finish` with the block | Exit code 0 |
+| `scan` with the block and with no accepted faults file | Exit code 4, which is correct for a product with known faults |
+| Libraries in the SBOM of the main product, without our own bundles | 87, with the same names and versions as with a network |
+| Report of the scan of the main product | 21 known faults, 80 examined libraries and 7 libraries that are not checked, as with a network |
 | Requests to the mirror | 1707. None of them contained the name of one of our bundles. |
 | Import kit after the scan | No changed file and no new file |
 
-On the same day, a test on macOS with a blocked network had the same report. This test used the scanner for macOS.
+On 2026-12-31, a test on macOS with a blocked network had the same numbers. This test used the scanner for macOS.
 
 **Not tested:**
 
-- The first import in Windows PowerShell 5.1. The CI job does it in PowerShell 7. Only the script `import-kit.ps1` ran in Windows PowerShell 5.1.
+- The command of step 3 of the first import in Windows PowerShell 5.1. The CI job unpacks the generator in PowerShell 7. The other commands ran in Windows PowerShell 5.1.
 - The download of a monthly update on Windows. The tests of the script use a substitute for `curl.exe`. The real download with `-Update` ran on macOS in PowerShell 7.
 - A real Nexus or Artifactory server as the mirror. The tests used a simple web server with HTTP and without a password.
 - A mirror with HTTPS and a certificate of your organization.

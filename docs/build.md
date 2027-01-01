@@ -21,6 +21,7 @@ Related documents:
 - [fat-jar.md](fat-jar.md): the single-JAR delivery model.
 - [sbom.md](sbom.md): the SBOM of each product (profile `sbom`).
 - [sbom-closed-network.md](sbom-closed-network.md): the SBOMs on a network with no internet connection.
+- [sbom-gitlab.md](sbom-gitlab.md): an example pipeline for the SBOMs in GitLab.
 - [testing.md](testing.md): the two test tiers and how to run them.
 - [architecture.md](architecture.md): component and service wiring.
 - [../README.md](../README.md): project overview.
@@ -90,7 +91,7 @@ GitHub Actions runs the workflow on each push to `main` and on each pull request
 
 The `pde2tycho-windows` job runs the pde2tycho tests on `windows-latest` with `.\mvnw.cmd`. pde2tycho reads Windows paths and generates Windows run scripts, so its tests must also pass on Windows.
 
-The `sbom` job runs on `windows-latest`. It runs the tests of the SBOM tool, builds the products with the profile `sbom`, and finishes the SBOM of each product. It fails if the number of SBOMs is not five, or if an SBOM contains a local path. It also fails if a bundle or a browser file needs a [new review](sbom.md#when-finish-asks-for-a-new-review). Then it [scans the SBOMs](sbom.md#scan-the-sboms) for known faults with `osv-scanner` in offline mode. A known fault that is not an [accepted fault](sbom.md#accept-a-known-fault) gives only a warning. Each other problem of the scan fails the job. A second scan without the accepted faults shows that the scan really finds faults. The scanner and the fault data come from the [import kit](sbom-closed-network.md), which the job makes and examines. The script `.github/verify-windows/closed-network.ps1` then makes and scans the SBOM of the main product with the network blocked. The job also builds and tests the [small product from a folder](sbom.md#the-small-test-product). It uploads the SBOMs as the artifact `sbom` and the scan report as the artifact `known-faults`. Refer to [sbom.md](sbom.md#tests-and-ci).
+The `sbom` job runs on `windows-latest`. It runs the tests of the SBOM tool, builds the products with the profile `sbom`, and finishes the SBOM of each product. It fails if the number of SBOMs is not five, or if an SBOM contains a local path. It also fails if a bundle or a browser file needs a [new review](sbom.md#when-finish-asks-for-a-new-review). Then it [scans the SBOMs](sbom.md#scan-the-sboms) for known faults with `osv-scanner` in offline mode. A known fault that is not an [accepted fault](sbom.md#accept-a-known-fault) gives only a warning. Each other problem of the scan fails the job. A second scan without the accepted faults shows that the scan really finds faults. The scanner and the fault data come from the [import kit](sbom-closed-network.md), which the job makes and examines. Then the script `.github/verify-windows/closed-network.ps1` blocks the network, and makes and scans the SBOMs with the commands of the [example pipeline for GitLab](sbom-gitlab.md). The job also builds and tests the [small product from a folder](sbom.md#the-small-test-product). It uploads the SBOMs as the artifact `sbom` and the scan report as the artifact `known-faults`. Refer to [sbom.md](sbom.md#tests-and-ci).
 
 The `dependency-submission` job runs on `ubuntu-latest` after the `sbom` job, and only for a push to `main`. It sends the libraries of the five products to the dependency graph of GitHub, for the [Dependabot alerts](sbom.md#dependabot-alerts-for-the-libraries). The `sbom` job makes the file for it, the artifact `dependency-snapshot`. The workflow gives each job only the permission to read the repository. Only the `dependency-submission` job can write, and it runs no code of the repository.
 
@@ -596,6 +597,7 @@ p.osgi.ds/
 ├── tools/pde2tycho/                  # PDE-to-Tycho migration CLI (plain Maven, not in the reactor)
 ├── tools/sbom/                       # SBOM tool: finishes and scans the SBOM of a product (plain Maven, not in the reactor)
 │   ├── import-kit.ps1                # Makes the import kit for a closed network
+│   ├── gitlab/                       # Example pipeline for GitLab with Windows runners, and its Maven settings
 │   ├── scripts_test/                 # Tests of import-kit.ps1 (Windows PowerShell 5.1)
 │   └── folder-product/               # Test product of the tool: all bundles come from one folder (separate build)
 │
@@ -643,7 +645,8 @@ The tables below give the purpose of the important files. The tree in [Project s
 | `.github/workflows/build.yml` | CI workflow |
 | `.github/dependency-snapshot.jq` | Converts the finished SBOMs to the snapshot that CI sends to GitHub. Refer to [sbom.md](sbom.md#dependabot-alerts-for-the-libraries). |
 | `.github/verify-windows/verify.ps1`, `lib.ps1` | Harness of the `windows-docs-phase` job: the Windows commands of the docs and their anchors |
-| `.github/verify-windows/closed-network.ps1` | Test of the `sbom` job: makes and scans the SBOM of the main product with the network blocked. It reads its Maven settings from [sbom-closed-network.md](sbom-closed-network.md#the-first-import). |
+| `.github/verify-windows/closed-network.ps1` | Test of the `sbom` job: blocks the network and starts `gitlab-example.ps1`. It compares the Maven settings of the example with [sbom-closed-network.md](sbom-closed-network.md#the-first-import). |
+| `.github/verify-windows/gitlab-example.ps1`, `GitLabPackages.java` | Runs the commands of the [example pipeline for GitLab](sbom-gitlab.md) as the GitLab Runner does, with a substitute for the package registry |
 | `.github/pull_request_template.md` | PR description template, with the documentation checklist |
 | `com.kk.pde.ds.target/*.target` | Target platform definition |
 
