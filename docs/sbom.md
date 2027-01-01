@@ -142,7 +142,7 @@ com.kk.pde.ds.product 1.0.0.202612310951: known faults: 1, accepted faults: 20, 
 - **not checked:** a bundle or a library with [no public identity](#a-library-with-no-public-identity), and the reason. The scanner does not examine it and does not tell this.
 - **examined libraries:** the number of libraries with a library identity. Our own bundles are not in this number and not in the report.
 
-The file after `-o` contains the same result in the JUnit XML format, for example for [GitLab](sbom-gitlab.md). Each product is a test suite. A known fault is a failed test case. An accepted fault and a library that is not checked are skipped test cases. We did not test the file with GitLab.
+The file after `-o` contains the same result in the JUnit XML format, for example for [GitLab](sbom-gitlab.md). Each product is a test suite. A known fault is a failed test case. An accepted fault and a library that is not checked are skipped test cases. GitLab finds the same test in a different pipeline by the names of the suite, the class and the test. Thus these names do not contain the version of the product, which changes with each build. The version is in the property `product-version`. We did not test the file with GitLab.
 
 If the fault data is more than 45 days old, the report shows a warning. It also shows a warning if the date is missing or cannot be correct. The warnings do not change the exit code.
 

@@ -26,7 +26,6 @@ class JUnitReportTest extends ScanFixture {
 		assertEquals(4, scan(), err::toString);
 
 		Element suite = elements("testsuite").get(0);
-		assertEquals("com.kk.pde.ds.product 1.0.0.202612310308", suite.getAttribute("name"));
 		assertEquals("3", suite.getAttribute("tests"));
 		assertEquals("3", suite.getAttribute("failures"));
 		assertEquals("0", suite.getAttribute("skipped"));
@@ -35,8 +34,12 @@ class JUnitReportTest extends ScanFixture {
 				"ch.qos.logback:logback-core 1.2.13: GHSA-25qh-j22f-pwp8 (CVE-2025-11226)",
 				"ch.qos.logback:logback-core 1.2.13: GHSA-6v67-2wr5-gvf4 (CVE-2024-12801)"),
 				cases.stream().map(test -> test.getAttribute("name")).toList());
-		// GitLab compares the two names with the last pipeline, so they must not contain the version of the build.
+		// GitLab finds the same test in a different pipeline by these three names. Thus they must not contain the version
+		// of the product, because each build has its own version.
+		assertEquals("com.kk.pde.ds.product", suite.getAttribute("name"));
 		assertEquals("com.kk.pde.ds.product", cases.get(0).getAttribute("classname"));
+		assertEquals("product-version", elements("property").get(2).getAttribute("name"));
+		assertEquals("1.0.0.202612310308", elements("property").get(2).getAttribute("value"));
 		assertEquals("XSS in jQuery as used in Drupal, Backdrop CMS, and other products",
 				elements("failure").get(0).getAttribute("message"));
 		assertEquals(3, elements("failure").size());
@@ -68,8 +71,8 @@ class JUnitReportTest extends ScanFixture {
 		List<Element> properties = elements("property");
 		assertEquals("fault-data-date", properties.get(0).getAttribute("name"));
 		assertEquals(date.toString(), properties.get(0).getAttribute("value"));
-		assertEquals("fault-data-warning", properties.get(2).getAttribute("name"));
-		assertTrue(properties.get(2).getAttribute("value").contains("100 days old"));
+		assertEquals("fault-data-warning", properties.get(3).getAttribute("name"));
+		assertTrue(properties.get(3).getAttribute("value").contains("100 days old"));
 	}
 
 	@Test

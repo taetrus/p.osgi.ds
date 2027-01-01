@@ -198,7 +198,7 @@ The import kit does not contain the SBOM tool. The tool is source code in `tools
 .\mvnw.cmd -f tools/sbom package -DskipTests
 ```
 
-Then copy the file `tools\sbom\target\sbom.jar` to the same location in the closed network. If this file exists, `sbom.bat` starts only Java 17 or later, and no Maven.
+Then copy the file `tools\sbom\target\sbom.jar` to the same location in the closed network. If this file exists, `sbom.bat` starts only Java 17 or later, and no Maven. This does not work on a GitLab runner, because the runner [deletes the file](sbom-gitlab.md#before-you-start) before each job.
 
 ---
 
@@ -261,7 +261,7 @@ The results on 2027-01-01:
 | Requests to the mirror | 1707. None of them contained the name of one of our bundles. |
 | Import kit after the scan | No changed file and no new file |
 
-On 2026-12-31, a test on macOS with a blocked network had the same numbers. This test used the scanner for macOS.
+On 2026-12-31, the scan on macOS with a blocked network found the same 21 known faults. This test used the scanner for macOS.
 
 **Not tested:**
 
