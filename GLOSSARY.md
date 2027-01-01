@@ -58,6 +58,10 @@ _Avoid_: ignored fault, suppressed fault
 The reviewed file that contains all accepted faults. It applies to all products.
 _Avoid_: ignore list, allowlist
 
+**SBOM page**:
+The file that shows SBOMs and their known faults to a person in a browser. It shows one point in time, and it does not change.
+_Avoid_: viewer, dashboard, report
+
 ### Tools
 
 **Tool result**:

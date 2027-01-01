@@ -490,21 +490,24 @@ CI runs these commands in this sequence:
 3. `./mvnw --batch-mode --no-transfer-progress -f tools/pde2tycho verify`
 4. `./mvnw --batch-mode --no-transfer-progress -f tools/sbom verify`
 
-### C.7 Do the tests of the Terminal page script
+### C.7 Do the tests of the page scripts
 
-The line editor and the settings rules (theme and font) of the Terminal page are JavaScript. Their tests are not a part of
+The line editor and the settings rules (theme and font) of the Terminal page are JavaScript. The rules of the SBOM page are
+also JavaScript. Their tests are not a part of
 the Maven build. They are not in tier 1 or tier 2. They need Node and no packages. CI uses Node 22.
 
-1. Enter this command:
+1. Enter these commands:
 
    ```bash
    node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
+   node --test tools/sbom/src/test/js/sbom-page.test.js
    ```
 
-2. Make sure that the exit code is 0 and that the result shows `fail 0`.
+2. Make sure that the exit code is 0 and that the result shows `fail 0`, for each command.
 
-CI does the same command in the `build` job. For the contents of the tests, refer to
-[webconsole-terminal.md](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings).
+CI does the same commands in the `build` job. For the contents of the tests, refer to
+[webconsole-terminal.md](webconsole-terminal.md#tests-of-the-line-editor-and-the-settings) and
+[sbom.md](sbom.md#tests-and-ci).
 
 ### C.8 Read the results
 

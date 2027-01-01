@@ -63,6 +63,9 @@ jobs:
       - name: Test the script of the terminal page (Node test runner, no packages)
         run: node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
 
+      - name: Test the script of the SBOM page (Node test runner, no packages)
+        run: node --test tools/sbom/src/test/js/sbom-page.test.js
+
   docs:
     # Documentation check: ASD-STE100 style (0 hard violations) and relative links.
     # Runs next to the build job. Run it locally with tools/doccheck/check-docs.sh.
@@ -305,10 +308,16 @@ jobs:
           if ($LASTEXITCODE -eq 4) { Write-Host '::warning::The products have known faults that nobody accepted. Read the log of this step or the artifact known-faults.'; exit 0 }
           exit $LASTEXITCODE
 
+      # A person can download this page and read the result of the scan in a browser. Its exit code is 0 also with a known fault.
+      - name: Make the SBOM page
+        run: tools\sbom\sbom.bat view distribution\target\sbom --kit import-kit --config distribution\sbom\project.json -o distribution\target\sbom-page.html
+
       - uses: actions/upload-artifact@v7
         with:
           name: known-faults
-          path: distribution/target/known-faults.xml
+          path: |
+            distribution/target/known-faults.xml
+            distribution/target/sbom-page.html
           if-no-files-found: error
 
       # A scan that does not work can look like a scan that finds nothing. Thus this scan has no accepted faults file. The

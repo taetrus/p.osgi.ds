@@ -38,9 +38,9 @@ flowchart LR
 
 | File in the import kit | Content | Used by |
 |------------------------|---------|---------|
-| `osv-scanner.exe` | The scanner for Windows (64 MB). | `sbom scan` |
-| `osv-scalibr/Maven/all.zip`, `osv-scalibr/npm/all.zip` | The fault data for Maven (11 MB) and npm (226 MB). jQuery and xterm.js need the npm data. | `sbom scan` |
-| `fault-data-date.txt` | The date of the fault data. | `sbom scan` |
+| `osv-scanner.exe` | The scanner for Windows (64 MB). | `sbom scan`, `sbom view` |
+| `osv-scalibr/Maven/all.zip`, `osv-scalibr/npm/all.zip` | The fault data for Maven (11 MB) and npm (226 MB). jQuery and xterm.js need the npm data. | `sbom scan`, `sbom view` |
+| `fault-data-date.txt` | The date of the fault data. | `sbom scan`, `sbom view` |
 | `generator/CBI-p2-SBOM-Products-Updates-<build>.zip` | The generator (33 MB). | The profile `sbom` |
 | `spdx/licenses/licenses.json`, `spdx/licenses/exceptions.json` | The SPDX license list. | The generator |
 | `checksums-tools.txt` | The SHA-256 of the scanner, the generator and the license list. | `import-kit.ps1 -Check` |
@@ -207,7 +207,8 @@ Then copy the file `tools\sbom\target\sbom.jar` to the same location in the clos
 | Program | Requests |
 |---------|----------|
 | `import-kit.ps1` | It downloads the files of the kit. The requests contain no data about your bundles. |
-| `sbom finish` and `sbom scan` | No request. `scan` starts the scanner with the option `--offline`. |
+| `sbom finish`, `sbom scan` and `sbom view` | No request. `scan` and `view` start the scanner with the option `--offline`. |
+| The [SBOM page](sbom.md#view-the-sboms) | No request. Only a click on the link of a fault opens `osv.dev`. |
 | The generator | It asks a Maven server for the jar and the pom of each bundle that has Maven details. |
 
 **The generator tells the Maven server the names of internal bundles.**

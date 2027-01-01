@@ -17,17 +17,20 @@ import javax.xml.stream.XMLStreamWriter;
 /** The result of a scan: the known faults of each product, and the libraries that the scanner cannot examine. */
 final class ScanReport {
 
-	private final String date;
+	/** The date of the fault data, or null if it is unknown. */
+	private final LocalDate date;
 	/** Tells why the result can be old, or null. */
 	private final String warning;
+	private final Path acceptedFaults;
 	private final Map<FinishedSbom, Result> results = new LinkedHashMap<>();
 
-	private record Result(List<KnownFault> notAccepted, List<KnownFault> accepted) {
+	record Result(List<KnownFault> notAccepted, List<KnownFault> accepted) {
 	}
 
-	ScanReport(FaultData faultData) throws IOException {
-		LocalDate dateOfData = faultData.date();
-		date = dateOfData == null ? "an unknown date" : dateOfData.toString();
+	/** @param acceptedFaults the accepted faults file, or null */
+	ScanReport(FaultData faultData, Path acceptedFaults) throws IOException {
+		this.acceptedFaults = acceptedFaults;
+		date = faultData.date();
 		warning = faultData.warning();
 	}
 
@@ -39,24 +42,57 @@ final class ScanReport {
 		results.put(sbom, new Result(notAccepted, known.stream().filter(fault -> !notAccepted.contains(fault)).toList()));
 	}
 
+	/** The date of the fault data, or null if it is unknown. */
+	LocalDate date() {
+		return date;
+	}
+
+	private String dateText() {
+		return date == null ? "an unknown date" : date.toString();
+	}
+
+	/** The accepted faults file of the scan, or null. */
+	Path acceptedFaults() {
+		return acceptedFaults;
+	}
+
+	/** The result of each SBOM, in the sequence of the scan. */
+	Map<FinishedSbom, Result> results() {
+		return results;
+	}
+
 	boolean hasFaults() {
 		return results.values().stream().anyMatch(result -> !result.notAccepted().isEmpty());
 	}
 
 	void print(PrintStream out) {
-		out.println("Fault data of " + date);
-		if (warning != null) {
-			out.println("WARNING: " + warning);
-		}
+		printDate(out);
 		results.forEach((sbom, result) -> {
-			out.println(sbom.productAndVersion() + ": known faults: " + result.notAccepted().size() + ", accepted faults: "
-					+ result.accepted().size() + ", examined libraries: " + sbom.examined() + ", not checked: "
-					+ sbom.notChecked().size());
+			out.println(sbom.productAndVersion() + ": " + numbers(sbom, result));
 			print(out, "  known fault: ", result.notAccepted());
 			print(out, "  accepted fault: ", result.accepted());
 			sbom.notChecked()
 					.forEach(library -> out.println("  not checked: " + library.library() + ": " + library.reason()));
 		});
+	}
+
+	/** Prints only the numbers of each product. */
+	void printNumbers(PrintStream out) {
+		printDate(out);
+		results.forEach((sbom, result) -> out.println(sbom.productAndVersion() + ": " + numbers(sbom, result)));
+	}
+
+	private void printDate(PrintStream out) {
+		out.println("Fault data of " + dateText());
+		if (warning != null) {
+			out.println("WARNING: " + warning);
+		}
+	}
+
+	/** The numbers of a product in one line. A fault of a library that is in two bundles counts one time. */
+	static String numbers(FinishedSbom sbom, Result result) {
+		return "known faults: " + result.notAccepted().size() + ", accepted faults: " + result.accepted().size()
+				+ ", examined libraries: " + sbom.examined() + ", not checked: " + sbom.notChecked().size();
 	}
 
 	private static void print(PrintStream out, String start, List<KnownFault> faults) {
@@ -91,7 +127,7 @@ final class ScanReport {
 		start(xml, "testsuite", "name", sbom.product(), "tests", String.valueOf(faults.size() + skipped),
 				"failures", String.valueOf(faults.size()), "errors", "0", "skipped", String.valueOf(skipped));
 		start(xml, "properties");
-		writeProperty(xml, "fault-data-date", date);
+		writeProperty(xml, "fault-data-date", dateText());
 		writeProperty(xml, "accepted-faults", String.valueOf(result.accepted().size()));
 		writeProperty(xml, "product-version", sbom.version());
 		if (warning != null) {

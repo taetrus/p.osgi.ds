@@ -7,7 +7,7 @@ import java.util.Map;
 
 import com.kk.sbom.json.Json;
 
-/** What an entry of an SBOM tells about its library. The command {@code finish} writes it, and {@code scan} reads it. */
+/** What an entry of an SBOM tells about its library. The command {@code finish} writes it, and {@code scan} and {@code view} read it. */
 final class SbomEntry {
 
 	/** The property that keeps the name of the bundle, because the name field gets the Maven name. */

@@ -30,6 +30,16 @@ final class AcceptedFaults {
 	private AcceptedFaults() {
 	}
 
+	/** An entry of the file. */
+	record Entry(String id, String reviewDate, String reason) {
+	}
+
+	/** Each entry of a file that is complete. */
+	static List<Entry> entries(Path file) throws IOException {
+		return read(file).stream().map(entry -> new Entry(entry.get("id"), entry.get("effectiveUntil"), entry.get("reason")))
+				.toList();
+	}
+
 	/** What is missing in the entries: each entry without a reason or without a review date. */
 	static List<String> incompleteEntries(Path file) throws IOException {
 		if (!Files.isRegularFile(file)) {
@@ -89,7 +99,8 @@ final class AcceptedFaults {
 		Matcher field = date.matches() ? date : TEXT.matcher(line);
 		check(field.matches(), "write one of these: [[IgnoredVulns]], id = \"...\", effectiveUntil = 2027-06-30 or reason = \"...\"");
 		String name = field.group(1);
-		String value = field.group(2);
+		// A text can contain a quotation mark or a backslash, with a backslash before it.
+		String value = field.group(2).replaceAll("\\\\([\"\\\\])", "$1");
 		check(!entries.isEmpty(), "write [[IgnoredVulns]] before the first " + name);
 		check(field != date || isDate(value), "there is no date " + value);
 		// This is the value of an empty date in the language Go. In the time zone UTC, such an entry never ends.

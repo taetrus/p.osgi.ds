@@ -97,6 +97,9 @@ short tutorial.
 
 # Line editor and settings rules of the Terminal page (JavaScript, Node 22, no packages). The Maven build does not run it.
 node --test com.kk.pde.ds.webconsole.terminal/res_test/terminal-logic.test.js
+
+# Rules of the SBOM page (JavaScript, Node 22, no packages). The Maven build does not run it.
+node --test tools/sbom/src/test/js/sbom-page.test.js
 ```
 
 - **`-pl <module> -am` does not work.** Maven cannot see OSGi manifest dependencies. Thus `-am`
@@ -144,7 +147,7 @@ distribution           → p2 repository + product builds
 settings/mcp.json      → MCP client config. The build copies it into the product. No code reads it.
 fatjar                 → Fat JAR: carries the built main product and starts it (built separately, not in the reactor)
 tools/pde2tycho        → PDE-workspace-to-Tycho migration CLI (plain Maven, not in the reactor)
-tools/sbom             → SBOM tool: makes the finished SBOM of a product and scans it for known faults (plain Maven, not in the reactor)
+tools/sbom             → SBOM tool: makes the finished SBOM of a product, scans it for known faults and shows it on an HTML page (plain Maven, not in the reactor)
 tools/sbom/import-kit.ps1 → Makes the import kit for a closed network: scanner, fault data, generator (docs/sbom-closed-network.md)
 tools/sbom/gitlab       → Example pipeline for GitLab with Windows runners, for a different project (docs/sbom-gitlab.md)
 tools/sbom/folder-product → Test product of the SBOM tool: all bundles come from one folder (separate build, docs/sbom.md)
